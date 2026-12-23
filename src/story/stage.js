@@ -6,6 +6,9 @@ import { $ } from '../core/kit.js';
 import { GLOW_MAT } from '../core/glow-points.js';
 import { scene } from '../world/map.js';
 import { PR, camera, renderer } from '../engine/renderer.js';
+import { RIG } from '../engine/lighting.js';
+import { drawFrame, postStep } from '../engine/post/pipeline.js';
+import { TICKS } from '../core/culling.js';
 import { SOFT_MAT } from '../fx/particles.js';
 import { SHC } from '../player/controller.js';
 import { STORY, coStep } from './clock.js';
@@ -16,7 +19,7 @@ export let ALT = null; // {scene,camera,step(dt)}
 export function setAlt(a) {
   ALT = a;
   if (!a) {
-    renderer.toneMappingExposure = 1.23 * MOOD.exp;
+    renderer.toneMappingExposure = RIG.exposure * MOOD.exp;
     renderer.shadowMap.needsUpdate = true;
     SHC.x = 1e9;
     GLOW_MAT.uniforms.uScale.value = SOFT_MAT.uniforms.uScale.value;
@@ -37,19 +40,23 @@ function altScale(c) {
   c.updateProjectionMatrix();
   return h / (2 * Math.tan((c.fov * Math.PI) / 360));
 }
+TICKS.push(dt => postStep(dt, camera, late.SC.on && !late.TOUR.cam ? late.SC.l : null));
 function storyRender() {
   if (ALT) {
     const s = altScale(ALT.camera);
     SOFT_MAT.uniforms.uScale.value = s;
     GLOW_MAT.uniforms.uScale.value = s;
-    renderer.render(ALT.scene, ALT.camera);
-  } else renderer.render(scene, camera);
+    drawFrame(ALT.scene, ALT.camera);
+  } else drawFrame(scene, camera);
 }
 function storyFrame(dt) {
   if (!ALT) return false;
   STORY.t = (STORY.t || 0) + dt;
   coStep(dt);
-  if (ALT) ALT.step(dt);
+  if (ALT) {
+    ALT.step(dt);
+    if (ALT) postStep(dt, ALT.camera, ALT.focus);
+  }
   late.uiStep(dt);
   if (live.toastT > 0 && (live.toastT -= dt) <= 0) $('#toast').classList.remove('on');
   return true;

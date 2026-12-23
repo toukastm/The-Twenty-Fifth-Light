@@ -4,7 +4,8 @@ import { damp } from '../core/kit.js';
 import { GLOW_MAT } from '../core/glow-points.js';
 import { scene } from '../world/map.js';
 import { renderer } from '../engine/renderer.js';
-import { A, hemi, moonL, rimLight } from '../engine/lighting.js';
+import { A, RIG, hemi, moonL, rimLight } from '../engine/lighting.js';
+import { post } from '../engine/post/pipeline.js';
 
 /* ---------- light levels: the whole town is dimmed and lit through these ---------- */
 export const MOOD = { glow: 1, tree: 1, lamp: 1, star: 1, amb: 1, moon: 1, env: 1, exp: 1, bulb: 1 },
@@ -20,7 +21,7 @@ export const moodTo = (o, k = 1.2) => {
     Object.assign(MOODT, o);
     Object.assign(MOOD, o);
   };
-export const DARK = { glow: 0.05, tree: 0, lamp: 0.02, star: 0, amb: 0.74, moon: 0.88, env: 0.66, exp: 0.9, bulb: 0 };
+export const DARK = { glow: 0.05, tree: 0, lamp: 0.02, star: 0, amb: 0.74, moon: 0.8, env: 0.66, exp: 0.86, bulb: 0 };
 export const DUSK = [
   { glow: 0.05, lamp: 0.02 },
   { glow: 0.2, lamp: 0.07, exp: 0.94, env: 0.7 },
@@ -34,12 +35,13 @@ export function moodStep(dt) {
   for (const k in MOOD) MOOD[k] = damp(MOOD[k], MOODT[k], MOODK.k, dt);
   A.uniforms.uGlow.value = BASE.glow * MOOD.glow;
   A.uniforms.uLamp.value = BASE.lamp * MOOD.lamp;
-  A.uniforms.uHaze.value = BASE.haze * Math.min(1, MOOD.lamp * 1.4);
-  hemi.intensity = 1.03 * MOOD.amb;
-  moonL.intensity = 1.48 * MOOD.moon;
-  rimLight.intensity = 0.63 * MOOD.amb;
-  scene.environmentIntensity = 1.32 * MOOD.env;
-  if (!late.ALT) renderer.toneMappingExposure = 1.23 * MOOD.exp;
+  /* the painted haze round a lantern steps back where the air itself is lit */
+  A.uniforms.uHaze.value = BASE.haze * Math.min(1, MOOD.lamp * 1.4) * (post.air ? 0.4 : 1);
+  hemi.intensity = RIG.sky * MOOD.amb;
+  moonL.intensity = RIG.moon * MOOD.moon;
+  rimLight.intensity = RIG.rim * MOOD.amb;
+  scene.environmentIntensity = RIG.env * MOOD.env;
+  if (!late.ALT) renderer.toneMappingExposure = RIG.exposure * MOOD.exp;
   GLOW_MAT.uniforms.uOn.value = MOOD.bulb;
   GLOW_MAT.uniforms.uWave.value.set(WAVE.x, WAVE.z, WAVE.r);
 }

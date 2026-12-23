@@ -74,10 +74,14 @@ for (const [i, a] of MAP.lampAnchors.entries()) {
   CULL.add(m, a.x, a.z, 4, 102);
   freezeBranch(m);
   const lp = m.getObjectByName('anchor:light').getWorldPosition(new Vec());
-  addSource(new Vec(a.x, lp.y - 0.42, a.z), 0xffb46c, 27, 19, 1.5);
+  const lamp = addSource(new Vec(a.x, lp.y - 0.42, a.z), 0xffb46c, 27, 19, 1.5);
+  lamp.heads = [lp];
   colCircle(a.x, a.z, 0.23, 'lamp');
   BULBS.add(lp.x, lp.y, lp.z, 0xffce8b, 1.23, -1);
-  if (special || i % 5 === 0) BULBS.add(a.x * 2 - lp.x, lp.y, a.z * 2 - lp.z, 0xffce8b, 1.23, -1);
+  if (special || i % 5 === 0) {
+    BULBS.add(a.x * 2 - lp.x, lp.y, a.z * 2 - lp.z, 0xffce8b, 1.23, -1);
+    lamp.heads.push(new Vec(a.x * 2 - lp.x, lp.y, a.z * 2 - lp.z));
+  }
 }
 
 /* ---------- festoons over the avenue and King Street, snow banks along the kerbs ---------- */

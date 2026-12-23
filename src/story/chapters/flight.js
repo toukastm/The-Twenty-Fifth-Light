@@ -15,6 +15,7 @@ import { NOTE, musicUI, toggleMute } from '../../audio/music.js';
 import { RUNNER_TIPS, SLEIGH } from '../../spectacle/sleigh.js';
 import { _sq, _sv, gallop, reinsUpdate, seatWorld, sleighPose } from '../../spectacle/spectacle.js';
 import { STORY, ease, esc, marks, tween, until, wait } from '../clock.js';
+import { compileFor } from '../../engine/post/pipeline.js';
 import { altCam, setAlt } from '../stage.js';
 import { bars, cap, capEl, fade, ffEl } from '../dialogue.js';
 import { save } from '../save.js';
@@ -1755,7 +1756,7 @@ export const WORLD = (() => {
     cam.position.set(sx - 18, sy + 9, 0);
     setAlt({ scene: S, camera: cam, step });
     renderer.toneMappingExposure = 1.25;
-    renderer.compile(S, cam);
+    compileFor(S, cam);
     if (from === 'lit') {
       sx = W / 2 + 170;
       sy = 50;

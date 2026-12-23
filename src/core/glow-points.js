@@ -41,7 +41,14 @@ export const GLOW_MAT = new THREE.ShaderMaterial({
   void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);float tw=phase<0.0?1.0:0.5+0.5*sin(uT*(1.2+fract(phase*7.13)*2.4)+phase*6.2832);
     float fog=exp(-${(TCFG.fogDensity * 1.05).toFixed(5)}*length(mv.xyz));float wd=uWave.z-length(position.xz-uWave.xy);vC=color*fog*(1.0+1.6*smoothstep(9.0,0.0,abs(wd-5.0)));vA=tw*uOn*smoothstep(0.0,9.0,wd);gl_PointSize=max(1.5,size*uBig*uScale/(-mv.z));gl_Position=projectionMatrix*mv;}`,
   fragmentShader: `varying vec3 vC;varying float vA;void main(){float r=length(gl_PointCoord-0.5)*2.0;if(r>1.0)discard;
-    float halo=pow(1.0-r,2.2);float core=smoothstep(0.32,0.0,r);gl_FragColor=vec4(vC*halo*vA*0.85+vec3(1.0,0.97,0.9)*core*vA*0.75,1.0);}`,
+    float halo=pow(1.0-r,2.2);float core=smoothstep(0.32,0.0,r);
+    #ifdef TONE_MAPPING
+    gl_FragColor=vec4(vC*halo*vA*0.85+vec3(1.0,0.97,0.9)*core*vA*0.75,1.0);
+    #else
+    /* into the light buffer: a small, really bright filament. The bloom makes the halo, so only a trace of it is painted */
+    gl_FragColor=vec4(vC*(halo*halo*0.35+core*3.2)*vA+vec3(1.0,0.9,0.75)*core*core*vA*0.8,1.0);
+    #endif
+    }`,
   transparent: true,
   depthWrite: false,
   blending: THREE.AdditiveBlending

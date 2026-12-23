@@ -137,5 +137,6 @@ export function twoShot(a, b, o = {}) {
 
 /* reached from modules that load before this one */
 provide({
+  SC,
   storyCam
 });

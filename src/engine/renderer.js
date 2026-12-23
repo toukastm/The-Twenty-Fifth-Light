@@ -5,6 +5,7 @@ import { $, IS_SMALL, IS_TOUCH, lerp } from '../core/kit.js';
 import { TCFG } from '../core/collision.js';
 import { GLOW_MAT } from '../core/glow-points.js';
 import { FOG_COL } from '../world/map.js';
+import './post/film.js'; // before any material is compiled
 
 export const canvas = $('#c');
 export const renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_SMALL, powerPreference: 'high-performance' });
