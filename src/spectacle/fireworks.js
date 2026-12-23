@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import '../characters/townsfolk.js'; // evaluation order: the loader awaits that module first
-import { IS_SMALL, R, RI, TAU, rand } from '../core/kit.js';
+import { IS_SMALL, R, TAU, rand } from '../core/kit.js';
 import { camera } from '../engine/renderer.js';
 import { CRUISE_ALTITUDE } from '../world/landmark.js';
 import { ADD_MAT, pointPool } from '../fx/particles.js';
-import { AC, boom, fwInit, fwNoise, fwOut, fwSpot, ok, whoosh } from '../audio/sound.js';
+import { boom, crackle, pop, whoosh } from '../audio/sound.js';
 
 /* ---------- each gift's fireworks: shells with their own patterns, bursting at the sleigh's height ---------- */
 export const XF_N = IS_SMALL ? 4200 : 7600,
@@ -252,7 +252,7 @@ const SHELL = {
             );
           }
           xstar(px, py, pz, 0, 0, 0, 0.16, 0, 0, K_FLASH, pal[1], null, 4);
-          xPop(px, py, pz, 0.55);
+          pop(px, py, pz, 0.55);
         }
       });
     }
@@ -353,26 +353,7 @@ export function xLaunch(tx, ty, tz, shell, pal, opt) {
 function xBurst(r) {
   const kind = SHELL[r.shell](r.x, r.y, r.z, r.pal);
   boom(r);
-  if (kind === 'crackle') XLATE.push({ t: R(1.0, 1.5), fn: () => xCrackle(r.x, r.y, r.z, RI(26, 40)) });
-}
-/* small sound for petal pops; a long crackle for strobes */
-function xPop(x, y, z, v) {
-  if (!ok()) return;
-  fwInit();
-  const sp = fwSpot(x, y, z),
-    t = AC.currentTime + Math.min(sp.d / 340, 0.3),
-    out = fwOut(sp.pan, 0.4);
-  fwNoise(t, 0.06, 0.5 * v * sp.vol, 'highpass', 1800, 0, out, 0.001);
-  fwNoise(t, 0.5, 0.25 * v * sp.vol, 'lowpass', 1400, 180, out, 0.004);
-}
-function xCrackle(x, y, z, n) {
-  if (!ok()) return;
-  fwInit();
-  const sp = fwSpot(x, y, z),
-    t = AC.currentTime + Math.min(sp.d / 340, 0.3),
-    out = fwOut(sp.pan, 0.45);
-  for (let k = 0; k < n; k++)
-    fwNoise(t + R(0, 1.2), R(0.01, 0.03), R(0.08, 0.25) * sp.vol, 'highpass', R(2600, 5200), 0, out, 0.001);
+  if (kind === 'crackle') XLATE.push({ t: R(1.0, 1.5), fn: () => crackle(r.x, r.y, r.z) });
 }
 export function updateXF(dt, t) {
   for (let k = XLATE.length - 1; k >= 0; k--) {
@@ -418,7 +399,7 @@ export function updateXF(dt, t) {
       if (r.comet) {
         SHELL.cometHead(r.x, r.y, r.z, r.pal);
         boom(r);
-        XLATE.push({ t: R(0.6, 1.0), fn: () => xCrackle(r.x, r.y, r.z, 18) });
+        XLATE.push({ t: R(0.6, 1.0), fn: () => crackle(r.x, r.y, r.z) });
       } else xBurst(r);
     }
   }

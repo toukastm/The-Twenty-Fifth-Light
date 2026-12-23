@@ -26,6 +26,8 @@ import './world/bus.js';
 import './fx/particles.js';
 import './audio/sound.js';
 import './audio/music.js';
+import './audio/foley.js';
+import './audio/ambience.js';
 import './ui/hud.js';
 import './ui/minimap.js';
 import './player/navigation.js';

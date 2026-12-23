@@ -11,7 +11,8 @@ import { DU, dom } from './landmark.js';
 import { CHARS, CHOIR_BEAT, Char, randomLook } from '../characters/character.js';
 import { P, player } from '../player/input.js';
 import { sparkle } from '../fx/particles.js';
-import { AC, impulse, master, noiseBuf, ok } from '../audio/sound.js';
+import { G as amp, begin, choirBus, panned, spaceIn, sustain } from '../audio/engine.js';
+import { AC, noise, ok } from '../audio/sound.js';
 import { toast } from '../ui/hud.js';
 
 /* ---- p6c_cathedral.js ---- */
@@ -45,7 +46,10 @@ export const CATH = {
   lineKey: '',
   verseA: 0,
   lightOn: false,
-  entered: false
+  entered: false,
+  said: 0,
+  saidIn: null,
+  back: null
 };
 /* Silent Night (Gruber, 1818; public domain), C major, 3/4. [midi, beats] per note, bar by bar */
 export const HYMN = {
@@ -154,38 +158,65 @@ HYMN.events = (() => {
   return ev.sort((a, b) => a.t - b.t);
 })();
 
-/* ---------- the organ and the choir in Web Audio ---------- */
-live.townBus = null;
+/* ---------- the organ and the choir in Web Audio ----------
+   Two places in the nave: the singers on their steps, the pipes on the west gallery behind you as you walk in. Both feed
+   the minster's seven seconds of echo. Through the closed doors only the low half gets out */
 export let orgBus = null;
-let orgIn = null;
+let orgIn = null,
+  choirIn = null,
+  door = null;
+const seats = [];
 export let ORGW = null;
 const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+function standAt(x, y, z, ref) {
+  const p = AC.createPanner();
+  p.panningModel = 'equalpower';
+  p.distanceModel = 'inverse';
+  p.refDistance = ref;
+  p.rolloffFactor = 0.55;
+  if (p.positionX) {
+    p.positionX.value = x;
+    p.positionY.value = y;
+    p.positionZ.value = z;
+  } else p.setPosition(x, y, z);
+  return p;
+}
 export function orgInit() {
-  if (orgIn || !AC) return;
-  const comp = AC.createDynamicsCompressor();
-  comp.threshold.value = -12;
-  comp.ratio.value = 3;
-  comp.attack.value = 0.01;
-  comp.release.value = 0.3;
-  comp.connect(master);
-  orgBus = AC.createGain();
-  orgBus.gain.value = 0;
-  const dry = AC.createGain();
-  dry.gain.value = 0.5;
-  const cv = AC.createConvolver();
-  cv.buffer = impulse(5.4);
-  const wet = AC.createGain();
-  wet.gain.value = 0.8;
-  orgBus.connect(dry);
-  dry.connect(comp);
-  orgBus.connect(cv);
-  cv.connect(wet);
-  wet.connect(comp);
+  if (!AC || (orgIn && orgIn.context === AC)) return;
+  orgBus = amp(0);
+  door = AC.createBiquadFilter();
+  door.type = 'lowpass';
+  door.Q.value = 0;
+  door.frequency.value = 480;
+  orgBus.connect(door);
+  door.connect(choirBus);
   orgIn = AC.createBiquadFilter();
   orgIn.type = 'lowpass';
   orgIn.frequency.value = 5600;
   orgIn.Q.value = 0.4;
-  orgIn.connect(orgBus);
+  const pipes = standAt(CATH.px, 9, CATH.pz + 22.7, 16),
+    steps = standAt(CATH.px, 2.6, CATH.pz + 1.4, 12),
+    stone = amp(0.8),
+    air = amp(0.95);
+  choirIn = amp();
+  orgIn.connect(pipes);
+  choirIn.connect(steps);
+  pipes.connect(orgBus);
+  steps.connect(orgBus);
+  /* what the walls give back does not weaken as you walk away */
+  const back = amp(0);
+  orgIn.connect(stone);
+  choirIn.connect(air);
+  stone.connect(back);
+  air.connect(back);
+  back.connect(spaceIn);
+  seats.length = 0;
+  for (const pan of [-0.5, -0.18, 0.2, 0.52]) {
+    const g = amp();
+    panned(g, pan).connect(choirIn);
+    seats.push(g);
+  }
+  CATH.back = back;
   /* stops as harmonic recipes: principal chorus (8' 4' 2 2/3' 2' and a little mixture), a soft flute, a 16'+8' pedal */
   const wave = h => {
     const n = Math.max(...Object.keys(h).map(Number)) + 1,
@@ -200,96 +231,46 @@ export function orgInit() {
     pedal: wave({ 1: 1, 2: 0.75, 3: 0.12, 4: 0.22, 6: 0.05 })
   };
 }
-export function orgNote(f, t0, dur, vol, w, det) {
+export function orgNote(f, t0, dur, v, w, det) {
   const o = AC.createOscillator(),
-    g = AC.createGain();
+    g = amp(0);
   if (w && o.setPeriodicWave) o.setPeriodicWave(w);
   else o.type = 'triangle';
   o.frequency.value = f;
   if (det && o.detune) o.detune.value = det;
   g.gain.setValueAtTime(0, t0);
-  g.gain.linearRampToValueAtTime(vol * 1.15, t0 + 0.035);
-  g.gain.linearRampToValueAtTime(vol, t0 + 0.11);
-  g.gain.setValueAtTime(vol, t0 + dur);
+  g.gain.linearRampToValueAtTime(v * 1.12, t0 + 0.045);
+  g.gain.linearRampToValueAtTime(v, t0 + 0.13);
+  g.gain.setValueAtTime(v, t0 + dur);
   g.gain.linearRampToValueAtTime(0, t0 + dur + 0.16);
   o.connect(g);
   g.connect(orgIn);
-  o.start(t0);
-  o.stop(t0 + dur + 0.25);
+  begin(o, g, t0, t0 + dur + 0.2, 3);
 }
-function orgChiff(f, t0, vol) {
-  const s = AC.createBufferSource();
-  s.buffer = noiseBuf;
-  const bp = AC.createBiquadFilter();
-  bp.type = 'bandpass';
-  bp.frequency.value = Math.min(9000, f * 3);
-  bp.Q.value = 3;
-  const g = AC.createGain();
-  g.gain.setValueAtTime(vol, t0);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.06);
-  s.connect(bp);
-  bp.connect(g);
-  g.connect(orgIn);
-  s.start(t0);
-  s.stop(t0 + 0.08);
+/* the breath of air before a pipe speaks */
+const orgChiff = (f, t0, v) => noise(t0, 0.07, v, Math.min(9000, f * 3), 'bandpass', orgIn);
+/* one part of the choir: soprano, alto, tenor or bass, left to right */
+export function choirVoice(f, t0, dur, v, part = f > 380 ? 0 : f > 250 ? 1 : f > 180 ? 2 : 3) {
+  if (sustain('ah', f, t0, dur, v * 4.2, seats[part], { a: 0.34, r: 0.6, pri: 4 }) === null)
+    orgNote(f, t0, dur, v * 0.5, ORGW.flute);
 }
-/* a soft "ah": a bright tone with vibrato through three vowel formants */
-export function choirVoice(f, t0, dur, vol) {
-  const o = AC.createOscillator(),
-    lfo = AC.createOscillator(),
-    lg = AC.createGain();
-  o.type = 'sawtooth';
-  o.frequency.value = f;
-  lfo.frequency.value = 4.6 + Math.random() * 1.2;
-  lg.gain.value = 7;
-  lfo.connect(lg);
-  if (o.detune) {
-    lg.connect(o.detune);
-    o.detune.value = (Math.random() - 0.5) * 9;
-  }
-  const env = AC.createGain();
-  env.gain.setValueAtTime(0, t0);
-  env.gain.linearRampToValueAtTime(vol, t0 + 0.32);
-  env.gain.setValueAtTime(vol, t0 + dur);
-  env.gain.linearRampToValueAtTime(0, t0 + dur + 0.55);
-  const lp = AC.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.frequency.value = 3200;
-  o.connect(lp);
-  for (const [ff, q, gv] of [
-    [800, 5, 1],
-    [1150, 6, 0.55],
-    [2800, 9, 0.22]
-  ]) {
-    const bp = AC.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = ff;
-    bp.Q.value = q;
-    const g = AC.createGain();
-    g.gain.value = gv;
-    lp.connect(bp);
-    bp.connect(g);
-    g.connect(env);
-  }
-  env.connect(orgIn);
-  o.start(t0);
-  lfo.start(t0);
-  o.stop(t0 + dur + 0.7);
-  lfo.stop(t0 + dur + 0.7);
-}
-function hymnEvent(e, at) {
+/* three verses: the choir almost alone; with the organ; with the full organ and a high voice above the tune */
+function hymnEvent(e, at, verse) {
+  const v = verse % 3,
+    k = [0.55, 0.85, 1.1][v];
   if (e.k === 'mel') {
     const f = mf(e.m);
-    orgNote(f, at, e.d * 0.96, 0.085, ORGW.prin);
-    orgChiff(f, at, 0.03);
-    choirVoice(f, at, e.d * 0.95, 0.05);
+    orgNote(f, at, e.d * 0.96, 0.075 * k, v ? ORGW.prin : ORGW.flute);
+    if (v) orgChiff(f, at, 0.03);
+    choirVoice(f, at, e.d * 0.98, 0.062, 0);
+    if (v === 2) choirVoice(f * 2 > 1300 ? f : f * 2, at, e.d * 0.98, 0.018, 1);
   } else {
     for (const m of e.c.org) {
-      orgNote(mf(m), at, e.d * 0.985, 0.04, ORGW.flute);
-      orgNote(mf(m), at, e.d * 0.985, 0.018, ORGW.flute, 5);
+      orgNote(mf(m), at, e.d * 0.985, 0.036 * k, ORGW.flute);
+      orgNote(mf(m), at, e.d * 0.985, 0.016 * k, ORGW.flute, 5);
     }
-    orgNote(mf(e.c.bass) / 2, at, e.d * 0.985, 0.12, ORGW.pedal);
-    for (const m of e.c.ch) choirVoice(mf(m), at, e.d * 0.97, 0.028);
+    orgNote(mf(e.c.bass) / 2, at, e.d * 0.985, 0.1 * k, ORGW.pedal);
+    e.c.ch.forEach((m, i) => choirVoice(mf(m), at, e.d * 0.97, 0.034, 3 - i));
   }
 }
 function hymnSchedule() {
@@ -301,20 +282,38 @@ function hymnSchedule() {
   for (let k = Math.floor(CATH.sched / L); k <= Math.floor(end / L); k++)
     for (const e of HYMN.events) {
       const ts = k * L + e.t;
-      if (ts >= CATH.sched && ts < end) hymnEvent(e, now + Math.max(0.02, ts - CATH.songT));
+      if (ts >= CATH.sched && ts < end) hymnEvent(e, now + Math.max(0.02, ts - CATH.songT), k);
     }
   CATH.sched = end;
 }
+/* the choir has its tune again once Ella's bells have been rung (and always, when there is no story) */
+const canSing = () => !late.STORY.on || late.STORY.free || !!late.STORY.done.voice;
+/* how much of it is heard from here: all of it inside; near the west door a little, through the wood */
+function heard() {
+  if (P.dom) return canSing() ? 1 : 0;
+  if (!canSing()) return late.STORY.org; // the bells' last phrase, when the choir first joins in
+  const k = clamp(1 - (CATH.dDoor - 3) / 55, 0, 1);
+  return 0.42 * k * k;
+}
 /* the crossfade: the town's music and the gift carols duck inside; the organ swells */
 function cathAudio() {
-  if (!AC) return;
-  if (!live.townBus) return;
-  if (!orgIn && CATH.orgK < 0.001 && CATH.inK < 0.001) return;
+  if (!ok() || !live.townBus) return;
+  if (CATH.orgK < 0.002 && CATH.inK < 0.001 && CATH.said === 0) {
+    CATH.sched = CATH.songT;
+    return;
+  }
   orgInit();
-  const tn = AC.currentTime;
-  live.townBus.gain.setTargetAtTime(1 - CATH.inK, tn, 0.45);
-  orgBus.gain.setTargetAtTime(CATH.orgK, tn, 0.45);
-  if (CATH.orgK > 0.001 && ok()) hymnSchedule();
+  const tn = AC.currentTime,
+    key = Math.round(CATH.orgK * 60) + Math.round(CATH.inK * 60) * 100;
+  if (key !== CATH.said || orgIn.context !== CATH.saidIn) {
+    CATH.said = key;
+    CATH.saidIn = orgIn.context;
+    live.townBus.gain.setTargetAtTime(1 - CATH.inK, tn, 0.2);
+    orgBus.gain.setTargetAtTime(CATH.orgK, tn, 0.2);
+    CATH.back.gain.setTargetAtTime(CATH.orgK * (0.12 + 0.88 * CATH.inK), tn, 0.3);
+    door.frequency.setTargetAtTime(late.STORY.org && !canSing() ? 2600 : 480 + 11000 * CATH.inK, tn, 0.3);
+  }
+  if (CATH.orgK > 0.002 && canSing()) hymnSchedule();
   else CATH.sched = CATH.songT;
 }
 
@@ -495,15 +494,10 @@ TICKS.push((dt, t) => {
   CATH.snowCut = showInt;
   CATH.furn.visible = showInt;
   CATH.inK = damp(CATH.inK, P.dom ? 1 : 0, 2.68, dt);
-  CATH.orgK = damp(
-    CATH.orgK,
-    P.dom ? (late.STORY.on && !late.STORY.free && !late.STORY.done.voice ? 0 : 1) : 0,
-    2.68,
-    dt
-  );
+  CATH.orgK = damp(CATH.orgK, heard(), 2.68, dt);
 
   /* the hymn's clock: it starts again from the first bar after she has been away a while */
-  if (showInt) {
+  if (showInt || CATH.orgK > 0.004) {
     if (CATH.idle > 12) {
       CATH.songT = 0;
       CATH.sched = 0;

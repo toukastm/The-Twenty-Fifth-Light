@@ -14,7 +14,8 @@ import { pavement } from '../world/streets.js';
 import { CHARS } from '../characters/character.js';
 import { CAM, P, btn, joy, keys, player } from '../player/input.js';
 import { SOFT_MAT, sparkle } from '../fx/particles.js';
-import { AC, bell, cardBus, cel, fwInit, jingle, noise, noiseLong, ok, sfxBus } from '../audio/sound.js';
+import { AC, bell, cardBus, cel, jingle, ok, sfxBus } from '../audio/sound.js';
+import { take } from '../audio/engine.js';
 import { showBubble, toast } from '../ui/hud.js';
 import { camHit } from '../player/navigation.js';
 import { SHC } from '../player/controller.js';
@@ -68,8 +69,6 @@ export const TOUR = {
   quat: new THREE.Quaternion(),
   fi: 0,
   blend: null,
-  bellT: 0,
-  wind: null,
   label: '',
   runs: 0,
   ground: null
@@ -122,39 +121,6 @@ export function hopSound() {
   bell(1568, t, 0.08);
   bell(2093, t + 0.08, 0.07);
   jingle(0.08, 0, sfxBus);
-}
-function windStart() {
-  if (!ok() || TOUR.wind) return;
-  fwInit();
-  const s = AC.createBufferSource();
-  s.buffer = noiseLong;
-  s.loop = true;
-  const f = AC.createBiquadFilter();
-  f.type = 'bandpass';
-  f.frequency.value = 500;
-  f.Q.value = 0.6;
-  const g = AC.createGain();
-  g.gain.value = 0;
-  s.connect(f);
-  f.connect(g);
-  g.connect(sfxBus);
-  s.start();
-  TOUR.wind = { s, f, g };
-}
-function windSet(k) {
-  const w = TOUR.wind;
-  if (!w || !AC) return;
-  w.f.frequency.setTargetAtTime(380 + k * 1300, AC.currentTime, 0.2);
-  w.g.gain.setTargetAtTime(0.03 + k * 0.16, AC.currentTime, 0.2);
-}
-function windStop() {
-  const w = TOUR.wind;
-  if (!w) return;
-  TOUR.wind = null;
-  try {
-    w.g.gain.setTargetAtTime(0, AC.currentTime, 0.35);
-    w.s.stop(AC.currentTime + 1.6);
-  } catch (e) {}
 }
 /* touching a gift starts it all */
 function spectacleStart(i) {
@@ -241,7 +207,6 @@ export function startBlend(dur) {
 function tourLand() {
   TOUR.phase = 'disembark';
   TOUR.t = 0;
-  windStop();
   const ld = SPX.land,
     side = new THREE.Vector3(Math.cos(ld.heading), 0, -Math.sin(ld.heading)); // the sleigh's left side
   const p = { x: ld.x + side.x * 2.3, z: ld.z + side.z * 2.3 + 0.6 };
@@ -249,8 +214,7 @@ function tourLand() {
   TOUR.to = new THREE.Vector3(p.x, 0, p.z);
   TOUR.from = seatWorld().clone();
   if (ok()) {
-    const t = AC.currentTime;
-    noise(t, 0.25, 0.08, 500);
+    take('fresh', sfxBus, AC.currentTime, 0.5, 0.6); // the runners sink in
     jingle(0.12, 0, sfxBus);
   }
 }
@@ -384,7 +348,6 @@ export function spxUpdate(dt, t) {
       TOUR.phase = 'fly';
       TOUR.t = 0;
       TOUR.tourT = 0;
-      windStart();
       pillEl.hidden = false;
       toast(
         `<span class="zh">${IS_TOUCH ? '拖动屏幕' : '拖动鼠标或用方向键'}，自由环顾小镇和烟花</span><span class="en">${IS_TOUCH ? 'Drag' : 'Drag or use the arrow keys'} to look around at the town and the fireworks</span>`,
@@ -408,13 +371,7 @@ export function spxUpdate(dt, t) {
     gallop(dt, v > 4 ? 11 : 6);
     ground = _sv2.y < 0.5 ? 1 : 0;
     TOUR.speedK = damp(TOUR.speedK, clamp((v - RIDE.vAvg * 0.8) / (RIDE.vAvg * 0.55), 0, 1), 2.5, dt);
-    windSet(clamp(v / (RIDE.vAvg * 1.4), 0, 1));
     emitDust(dt, clamp(v / 20, 0.3, 1.6));
-    TOUR.bellT -= dt;
-    if (TOUR.bellT <= 0) {
-      TOUR.bellT = R(0.16, 0.3);
-      if (ok()) jingle(R(0.04, 0.07), R(-0.3, 0.3), sfxBus);
-    }
     const k = RIDE.near[clamp(i, 0, RIDE.N)],
       r = k >= 0 ? SPX.route[k] : null,
       lbl =
