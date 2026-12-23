@@ -1,0 +1,162 @@
+import * as THREE from 'three';
+import { late, provide } from '../core/late.js';
+import { live } from '../core/live.js';
+import { FINALE_AT } from '../config/card.js';
+import { $, clamp } from '../core/kit.js';
+import { camera } from '../engine/renderer.js';
+import { STAR } from '../world/christmas-tree.js';
+import { LANGS } from '../characters/lines.js';
+import { NPCS } from '../characters/townsfolk.js';
+import { wishSound } from '../audio/sound.js';
+import { toggleBgm } from '../audio/music.js';
+
+/* ---------- UI: bubbles, toasts, map, letter ---------- */
+export const bubLayer = $('#bubbles'),
+  ACTIVE = new Set();
+export function showBubble(n, l) {
+  if (!n.bub) {
+    const el = document.createElement('div'),
+      mk = (t, p) => {
+        const e = document.createElement(t);
+        p.appendChild(e);
+        return e;
+      };
+    el.className = 'bub';
+    const b = mk('b', el);
+    n.bubEl = { name: mk('span', b), tag: mk('i', b), main: mk('p', el), sub: mk('p', el) };
+    bubLayer.appendChild(el);
+    n.bub = el;
+  }
+  const el = n.bub,
+    E = n.bubEl,
+    lang = n.lang || 'zh',
+    subZh = lang === 'en';
+  E.name.textContent = n.label || '';
+  E.tag.textContent = (LANGS[lang] || LANGS.zh).tag;
+  E.main.className = lang === 'zh' ? 'zh' : 'lat';
+  E.main.textContent = l[0];
+  E.sub.className = subZh ? 'zhs' : 'en';
+  E.sub.textContent = l[1];
+  n.bubT = Math.max(5.2, 2.2 + (lang === 'zh' ? l[0].length * 0.16 : l[0].length * 0.06));
+  n.bubW = 0;
+  el.classList.remove('on');
+  void el.offsetWidth;
+  el.classList.add('on');
+  ACTIVE.add(n);
+  if (ACTIVE.size > 3) {
+    let o = null;
+    for (const a of ACTIVE) if (a !== n && (!o || a.bubT < o.bubT)) o = a;
+    if (o) {
+      o.bubT = 0;
+    }
+  }
+}
+const _bp = new THREE.Vector3();
+export function updateBubbles(dt) {
+  const W = innerWidth,
+    H = innerHeight;
+  for (const n of ACTIVE) {
+    n.bubT -= dt;
+    const el = n.bub;
+    if (n.bubT <= 0 || !n.c.root.visible) {
+      el.classList.remove('on');
+      ACTIVE.delete(n);
+      continue;
+    }
+    _bp.set(n.c.x, n.c.y + (n.c.lift || 0) + 2.25 * n.c.scale + 0.25, n.c.z).project(camera);
+    if (_bp.z > 1) {
+      el.style.opacity = 0;
+      continue;
+    }
+    el.style.opacity = '';
+    if (!n.bubW) n.bubW = el.offsetWidth || 200;
+    const hw = n.bubW / 2 + 8;
+    const x = clamp((_bp.x * 0.5 + 0.5) * W, hw, W - hw),
+      y = clamp((-_bp.y * 0.5 + 0.5) * H, 90, H - 10);
+    el.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+  }
+}
+live.toastT = 0;
+export function toast(html, ms) {
+  const t = $('#toast');
+  t.innerHTML = html;
+  t.classList.add('on');
+  live.toastT = (ms || 2600) / 1000;
+}
+const wEl = $('#wcount'),
+  wTot = $('#wtotal');
+export function updateHUD() {
+  wEl.textContent = live.wishes;
+  wTot.textContent = live.finaleDone ? NPCS.length : FINALE_AT;
+}
+export function onWish(n) {
+  live.wishes++;
+  updateHUD();
+  const pill = $('#wish');
+  pill.classList.remove('bump');
+  void pill.offsetWidth;
+  pill.classList.add('bump');
+  wishSound();
+  const nm = n.label ? n.label.split(' · ') : ['', ''];
+  if (live.wishes < FINALE_AT)
+    toast(
+      `<span class="zh">收到一份祝福 ${live.wishes}/${FINALE_AT}</span><span class="en">A wish from ${nm[1] || 'a friend'}</span>`,
+      2400
+    );
+  else if (live.wishes === FINALE_AT) setTimeout(finale, 1200);
+  else if (live.wishes === NPCS.length)
+    toast(`<span class="zh">全镇的祝福都收到了！</span><span class="en">You've met everyone in town!</span>`, 4200);
+  else
+    toast(
+      `<span class="zh">又一份祝福 ${live.wishes}/${NPCS.length}</span><span class="en">One more wish</span>`,
+      1800
+    );
+}
+function finale() {
+  if (late.TOUR.lock || late.STORY.lock || late.ALT || document.hidden) {
+    setTimeout(finale, 350);
+    return;
+  }
+  live.finaleDone = true;
+  late.save();
+  updateHUD();
+  live.fwT = 38;
+  live.fwNext = 0.2;
+  live.cinT = 14;
+  STAR.userData.flare = 6;
+  setTimeout(() => {
+    $('#letterRest').textContent = NPCS.length - live.wishes;
+    $('#letter').hidden = false;
+    requestAnimationFrame(() => $('#letter').classList.add('on'));
+  }, 8000);
+  $('#bFire').hidden = false;
+}
+$('#letterClose').addEventListener('click', () => {
+  $('#letter').classList.remove('on');
+  setTimeout(() => ($('#letter').hidden = true), 500);
+});
+$('#bFire').addEventListener('click', () => {
+  live.fwT = Math.max(live.fwT, 20);
+  live.fwNext = 0;
+  live.cinT = 14;
+});
+function toggleHelp() {
+  late.navMenu.hidden = true;
+  toggleBgm(false);
+  const h = $('#help');
+  h.hidden = !h.hidden;
+}
+$('#bHelp').addEventListener('click', toggleHelp);
+$('#help').addEventListener('click', toggleHelp);
+$('#bMute').addEventListener('click', e => {
+  e.stopPropagation();
+  toggleBgm();
+});
+
+/* minimap: centred on the player, 70 m around her (tap it for the whole town); landmarks stay pinned to the rim when off the map */
+
+/* reached from modules that load before this one */
+provide({
+  toast,
+  toggleHelp
+});
