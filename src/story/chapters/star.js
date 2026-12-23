@@ -19,7 +19,7 @@ import { LIT, MOOD, MOODK, MOODT, WAVE, moodSet, moodTo } from '../mood.js';
 import { SC, shot } from '../camera.js';
 import { cap, choose, fade, fadeEl, hold, say } from '../dialogue.js';
 import { setGoal, spot, unspot } from '../goals.js';
-import { faceTo, goHome, stand, walkTo } from '../blocking.js';
+import { closer, converse, goHome, stand, walkTo } from '../blocking.js';
 import { at, chord, hohoho, music, rnd, toll } from '../score.js';
 import { dress } from '../wardrobe.js';
 import { GL, _gv } from '../glim.js';
@@ -58,6 +58,19 @@ export function gather() {
       r = 11.4 + (i % 3) * 2;
     put(n, Math.sin(a) * r, Math.cos(a) * r);
   });
+}
+/* the ones who have something to say come forward, in a half circle, while everybody else is looking up */
+export function comeForward() {
+  for (const [n, x, z] of [
+    [CAST.bei, -2.3, 8.1],
+    [CAST.chen, 0.3, 10.9],
+    [CAST.zhou, 2, 9.7],
+    [CAST.snowman, 3, 7.9]
+  ]) {
+    stand(n, x, z, Math.atan2(-x, 7.7 - z));
+    n.quiet = true;
+    if (!crowd.includes(n)) crowd.push(n);
+  }
 }
 export function scatter() {
   for (const n of crowd) {
@@ -253,6 +266,7 @@ async function ascend() {
   await fade(1, 0.28);
   GL.on = false;
   late.starMesh(true);
+  comeForward();
   moodSet({ star: 1, tree: 1 });
   MOODT.star = 1;
   STORY.done.star = true;
@@ -384,14 +398,14 @@ async function ascend() {
     await wait(0.75);
   }
   wait(3).then(() => document.body.classList.remove('shout'));
-  const S = CAST.snowman.c;
-  shot(new Vec(player.x + 2.1, 1.7, player.z + 3.9), new Vec(player.x + 0.5, 1.1, player.z), 1.5);
-  S.yaw = faceTo(S, player.x, player.z);
+  converse(CAST.zhou, 1.5);
+  await wait(0.9);
   await say(
     'zhou',
     '没有迟到。十二点整。……差点没认出来，对不起啊。',
     'Not late at all. Twelve on the dot. …I nearly didn’t know you. I’m sorry.'
   );
+  converse(CAST.snowman, 1.5, { d: 4 });
   await say(
     'snowman',
     '等一下。圣诞老人不是应该有胡子吗？我这儿有的是雪。',
@@ -407,7 +421,8 @@ async function ascend() {
     sparkle(player.x, 1.6, player.z, 30, [0.95, 0.97, 1]);
     dress('santa');
     player.happyT = 3;
-    await wait(0.6);
+    closer(player, CAST.snowman, 1.1);
+    await wait(1.5);
     await say('snowman', '完美。别靠近炉子就行。', 'Perfect. Just keep it away from the stove.');
   } else await say('snowman', '也对。圣诞老人又不是一把胡子。', 'Fair enough. Santa was never about the beard.');
   await late.packing();

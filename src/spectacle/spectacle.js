@@ -3,7 +3,7 @@ import { late, provide } from '../core/late.js';
 import { live } from '../core/live.js';
 import { TOUR_DURATION } from '../config/card.js';
 import '../characters/townsfolk.js'; // evaluation order: the loader awaits that module first
-import { $, IS_SMALL, IS_TOUCH, R, RI, TAU, angWrap, clamp, damp, dampAng, lerp, pick, rand } from '../core/kit.js';
+import { $, IS_SMALL, R, RI, TAU, angWrap, clamp, damp, dampAng, lerp, pick, rand } from '../core/kit.js';
 import { TCFG, resolve } from '../core/collision.js';
 import { GLOW_MAT } from '../core/glow-points.js';
 import { scene } from '../world/map.js';
@@ -15,6 +15,7 @@ import { CHARS } from '../characters/character.js';
 import { CAM, P, btn, joy, keys, player } from '../player/input.js';
 import { SOFT_MAT, sparkle } from '../fx/particles.js';
 import { AC, bell, cardBus, cel, fwInit, jingle, noise, noiseLong, ok, sfxBus } from '../audio/sound.js';
+import { byDevice } from '../ui/device.js';
 import { showBubble, toast } from '../ui/hud.js';
 import { camHit } from '../player/navigation.js';
 import { SHC } from '../player/controller.js';
@@ -387,7 +388,7 @@ export function spxUpdate(dt, t) {
       windStart();
       pillEl.hidden = false;
       toast(
-        `<span class="zh">${IS_TOUCH ? '拖动屏幕' : '拖动鼠标或用方向键'}，自由环顾小镇和烟花</span><span class="en">${IS_TOUCH ? 'Drag' : 'Drag or use the arrow keys'} to look around at the town and the fireworks</span>`,
+        `<span class="zh">${byDevice({ keys: '拖动鼠标或用方向键', touch: '拖动屏幕', pad: '用右摇杆' })}，自由环顾小镇和烟花</span><span class="en">${byDevice({ keys: 'Drag or use the arrow keys', touch: 'Drag', pad: 'Use the right stick' })} to look around at the town and the fireworks</span>`,
         3400
       );
     }

@@ -1,0 +1,28 @@
+/* ===== a calmer picture: asked for in Help, or by the system (see ui/prefs.js, which also stills the camera) ===== */
+.calm *,
+.calm *::before,
+.calm *::after {
+  animation-duration: 0.01s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.12s !important;
+}
+/* these say something, so they stay, only without the movement */
+.calm #tags span {
+  animation: calmTag 2.3s both !important;
+}
+.calm #flight.show .land {
+  animation: calmTag 6.5s both !important;
+}
+.calm .rname.blow i {
+  animation: calmTag 2.5s both reverse !important;
+}
+@keyframes calmTag {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  14%,
+  78% {
+    opacity: 1;
+  }
+}

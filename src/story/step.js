@@ -9,7 +9,7 @@ import { moodStep } from './mood.js';
 import { ALT } from './stage.js';
 import { SC } from './camera.js';
 import { findSpot, uiStep } from './goals.js';
-import { SAVES, loadSave } from './save.js';
+import { SAVES, chapterOf, loadSave } from './save.js';
 import { glimStep } from './glim.js';
 import { threadStep } from './thread.js';
 import { noteEl, paperStep } from './paper-stars.js';
@@ -56,9 +56,11 @@ function storyStep(dt, t) {
   const s = loadSave(),
     g = $('#go');
   if (s) {
+    const [zh, en] = chapterOf(s);
     $('#goT').textContent = '继续旅程';
     $('#goE').textContent = 'Continue';
     $('#again').hidden = false;
+    $('#saveNote').innerHTML = '上次停在 ' + zh + '<small>You were at ' + en[0].toLowerCase() + en.slice(1) + '</small>';
   }
   g.addEventListener('click', () => {
     if (live.started || g.disabled) return;
@@ -82,7 +84,7 @@ function storyStep(dt, t) {
     const e = $('#saveNote');
     e.classList.add('nosave');
     e.innerHTML =
-      '一个可以玩的圣诞故事，大约半小时<br><i>A story you can play, about half an hour</i><br>这里存不了进度，请一次玩完 · Progress can’t be saved here, so keep this page open';
+      '一个可以玩的圣诞故事，大约半小时。这里存不了进度，请一次玩完<small>A story you can play, about half an hour. Progress can’t be saved here, so keep this page open.</small>';
   }
   $('#wander').onclick = () => {
     if (live.started || g.disabled) return;

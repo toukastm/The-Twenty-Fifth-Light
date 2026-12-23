@@ -2,17 +2,18 @@ import { late, provide } from '../../core/late.js';
 import '../../engine/lod.js'; // evaluation order: the loader awaits that module first
 import { G, torusG } from '../../core/kit.js';
 import { bench } from '../../world/scenery.js';
-import { STORY } from '../clock.js';
 import { cap, fade } from '../dialogue.js';
 import { music } from '../score.js';
 import { FACE } from '../wardrobe.js';
 import { MEM, RED } from '../memory-stage.js';
 import { CAST } from '../cast.js';
 
-/* ---------- memories ---------- */
-export async function memory(id) {
+/* ---------- memories ----------
+   `meanwhile` runs while the light is up, so whoever comes back from the memory finds the scene as it should be */
+export async function memory(id, meanwhile) {
   const M = MEM;
   await fade(1, 0.7, '#fff4dc');
+  meanwhile?.();
   M.open();
   music('s-box');
   if (id === 'hear') {
@@ -88,8 +89,11 @@ export async function memory(id) {
     f.g.rotation.y = 1.2;
     M.fire(-0.4, 0.9, 0.6, 5);
     f.M = M;
-    const r = M.actor(RED(), 1.05, 1.45, -2.2);
-    M.cam([2.1, 1.7, 5.4], [-0.1, 0.9, 0.2], [1.3, 1.4, 4.9], [-0.1, 0.9, 0.2], 13);
+    /* down in the snow, no taller than the fawn */
+    const r = M.actor(RED(), 0.95, 1.25, -2.2);
+    r.pose = 'sit';
+    r.lift = -0.3;
+    M.cam([2.3, 1.5, 5.2], [-0.1, 0.75, 0.2], [1.5, 1.2, 4.6], [-0.1, 0.75, 0.2], 13);
     M.step(0.2);
     await fade(0, 1);
     await cap(
@@ -190,8 +194,7 @@ export async function memory(id) {
   if (id === 'night') return M;
   await fade(1, 0.8, '#fff4dc');
   M.close();
-  music(STORY.gear >= 3 ? 's-hope' : 's-still');
-  if (id === 'hear') music('s-hope');
+  music('s-hope');
   await fade(0, 1.1);
   return M;
 }

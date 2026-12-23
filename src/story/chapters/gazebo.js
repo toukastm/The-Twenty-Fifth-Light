@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { late, provide } from '../../core/late.js';
 import '../../engine/lod.js'; // evaluation order: the loader awaits that module first
 import { G, TAU, damp, lerp } from '../../core/kit.js';
-import { colCircle } from '../../core/collision.js';
+import { blocked, colCircle } from '../../core/collision.js';
 import { Vec, sources } from '../../engine/lighting.js';
 import { warmGlow } from '../../world/christmas-tree.js';
 import { GAZEBO } from '../../world/parks.js';
@@ -175,6 +175,10 @@ function ringOpen() {
       fn: () => ringTouch(i)
     });
   });
+  STORY.wish = 'ring';
+  ringGoal();
+}
+function ringGoal() {
   setGoal('让五盏灯同时亮着', 'Get all five lanterns lit at once', () => RINGL.list.filter((l, i) => !RINGL.s[i]), {
     path: false
   });
@@ -227,11 +231,21 @@ async function ringTouch(i) {
     }, 6000);
   }
 }
+/* far enough back to see all five, from a side where no fir stands in front of the lens */
+function aside() {
+  for (const a of [0.77, 0.45, 1.1, 0.15, 1.4, -0.3, -0.7, 1.8]) {
+    const x = Math.sin(a),
+      z = Math.cos(a);
+    if ([6.6, 8.2, 9.8, 11].every(r => !blocked(GAZEBO.x + x * r, GAZEBO.z + z * r, 2.3)))
+      return new Vec(GAZEBO.x + x * 10.8, 3.2, GAZEBO.z + z * 10.8);
+  }
+  return new Vec(GAZEBO.x + 7.5, 3.2, GAZEBO.z + 7.8);
+}
 async function gazDone() {
   hold();
   unspot(CAST.lady.sp);
   chord(['F4', 'A4', 'C5', 'F5'], 0.06, 0.08);
-  shot(new Vec(GAZEBO.x + 7.5, 3.2, GAZEBO.z + 7.8), new Vec(GAZEBO.x, 1.5, GAZEBO.z), 2.6);
+  shot(aside(), new Vec(GAZEBO.x, 1.5, GAZEBO.z), 2.6);
   await wait(2.4);
   for (const q of RINGL.list) sparkle(q.x, 1.7, q.z, 12, [1, 0.8, 0.4]);
   CAST.lady.c.happyT = CAST.man.c.happyT = 5;
@@ -258,5 +272,6 @@ async function gazDone() {
 
 /* reached from modules that load before this one */
 provide({
+  ringGoal,
   gazStage
 });

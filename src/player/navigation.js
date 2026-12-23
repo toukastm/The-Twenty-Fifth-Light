@@ -1,7 +1,8 @@
 import { late, provide } from '../core/late.js';
 import { live } from '../core/live.js';
 import '../characters/townsfolk.js'; // evaluation order: the loader awaits that module first
-import { $, IS_TOUCH, clamp } from '../core/kit.js';
+import { $, clamp } from '../core/kit.js';
+import { byDevice } from '../ui/device.js';
 import { TA } from '../core/collision.js';
 import { dims } from '../world/map.js';
 import { renderer } from '../engine/renderer.js';
@@ -32,7 +33,7 @@ export function toggleView(v) {
   if (!viewTipped || !live.FP) {
     toast(
       live.FP
-        ? `<span class="zh">第一人称 · 用她的眼睛看小镇</span><span class="en">First person: ${IS_TOUCH ? 'drag to look around, 👁 to switch back' : 'drag to look around, V to switch back'}</span>`
+        ? `<span class="zh">第一人称 · 用她的眼睛看小镇</span><span class="en">First person: drag to look around${byDevice({ keys: ', V to switch back', touch: ', the eye to switch back', pad: ', RB to switch back' })}</span>`
         : `<span class="zh">第三人称</span><span class="en">Third person</span>`,
       live.FP ? 3200 : 1200
     );

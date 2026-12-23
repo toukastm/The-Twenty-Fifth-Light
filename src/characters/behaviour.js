@@ -1,6 +1,7 @@
 import { late, provide } from '../core/late.js';
 import { live } from '../core/live.js';
-import { $, IS_TOUCH } from '../core/kit.js';
+import { $ } from '../core/kit.js';
+import { byDevice, glyph } from '../ui/device.js';
 import { TCFG } from '../core/collision.js';
 import { camera } from '../engine/renderer.js';
 import { pavement } from '../world/streets.js';
@@ -122,12 +123,10 @@ export function updateNPCs(dt) {
     (giftNear < 0
       ? ''
       : MUS.gift === giftNear
-        ? IS_TOUCH
-          ? '点礼物或按「停止」，音乐会停<small>Tap the gift or press Stop to end its music</small>'
-          : '按 E 合上礼物，音乐会停<small>Press E to close the gift and stop its music</small>'
-        : IS_TOUCH
-          ? '点礼物或按「打开」<small>Tap the gift or press Open</small>'
-          : '按 E 打开礼物<small>Press E to open the gift</small>');
+        ? byDevice({ keys: glyph('act') + '合上礼物', touch: '点礼物或按「停止」', pad: glyph('act') + '合上礼物' }) +
+          '，音乐会停<small>Close the gift and its music stops</small>'
+        : byDevice({ keys: glyph('act') + '打开礼物', touch: '点礼物或按「打开」', pad: glyph('act') + '打开礼物' }) +
+          '<small>Open the gift</small>');
   if (gh !== ghTxt) {
     ghTxt = gh;
     ghEl.innerHTML = gh;

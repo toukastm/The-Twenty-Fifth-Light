@@ -1,0 +1,338 @@
+/* ===== the cover, and the page shown when the town cannot open ===== */
+#intro {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  overflow-y: auto;
+  touch-action: pan-y;
+  isolation: isolate;
+  padding: var(--st) var(--sr) var(--sb) max(clamp(22px, 5.5vw, 112px), env(safe-area-inset-left));
+  background: linear-gradient(90deg, rgb(4 11 27 / 0.94), rgb(5 14 32 / 0.86) 26%, rgb(6 15 34 / 0.5) 44%, transparent 72%);
+  transition: opacity 0.9s;
+}
+#intro.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+/* until the town can be drawn there is a night sky with a little snow in it */
+#intro::before,
+.twilights {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  transition: opacity 1.25s;
+}
+#intro::before {
+  background:
+    radial-gradient(ellipse at 81% 82%, #4d4465, transparent 52%), radial-gradient(ellipse at 64% 28%, #182f57, #071126 85%);
+}
+.twilights {
+  inset: -55% -10%;
+  background-image:
+    radial-gradient(1.6px 1.6px at 15% 18%, #fff8dc, transparent), radial-gradient(1px 1px at 83% 14%, #ffe2b2, transparent),
+    radial-gradient(1.6px 1.6px at 41% 82%, #c8dcffaa, transparent),
+    radial-gradient(3px 3px at 87% 75%, #f7e5c6c9, transparent);
+  background-size:
+    131px 97px,
+    67px 89px,
+    173px 187px,
+    353px 317px;
+  animation: snowDust 30s linear infinite;
+}
+@keyframes snowDust {
+  to {
+    transform: translate(-5%, 24%);
+  }
+}
+.ready #intro::before,
+.ready .twilights {
+  opacity: 0;
+}
+
+.cover {
+  width: clamp(340px, 38vw, 500px);
+  margin-block: auto;
+  text-align: center;
+  text-shadow: 0 2px 14px rgb(2 8 22 / 0.9);
+}
+.cover .fleur {
+  display: block;
+  width: clamp(150px, 15vw, 206px);
+  margin: 0 auto 10px;
+  color: var(--gilt);
+}
+.cover .place {
+  color: var(--gilt);
+  font: 400 var(--t-body) / 1.5 var(--serif);
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+}
+.cover .place span {
+  font: italic var(--t-small) / 1.5 var(--latin);
+  letter-spacing: 0.08em;
+}
+.cover h1 {
+  margin: 2px 0 0;
+  font: 600 clamp(38px, 4.7vw, 66px) / 1.32 var(--serif);
+  letter-spacing: 0.08em;
+  text-indent: 0.08em;
+  color: #fff0d0;
+  text-shadow: 0 0 34px rgb(255 190 100 / 0.34), 0 2px 12px rgb(2 8 22 / 0.8);
+}
+.cover .sub {
+  font: italic clamp(16px, 1.5vw, 21px) / 1.5 var(--latin);
+  letter-spacing: 0.05em;
+  color: var(--gilt-hi);
+}
+.cover .to {
+  margin: clamp(16px, 3.6vh, 38px) 0 10px;
+  font: 400 20px/1.4 var(--serif);
+  color: var(--gilt-hi);
+}
+.cover .rname {
+  font: italic 27px/1.2 var(--latin);
+  letter-spacing: 0.02em;
+}
+.cover .zh {
+  margin: 0;
+  font: 400 clamp(15px, 1.3vw, 18px) / 1.95 var(--serif);
+  letter-spacing: 0.04em;
+}
+.cover .en {
+  margin: 6px 0 0;
+  font: italic clamp(13.5px, 1.05vw, 15.5px) / 1.55 var(--latin);
+  color: var(--moon);
+}
+#go,
+#loading {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 270px;
+  height: 56px;
+  margin: clamp(16px, 3.6vh, 38px) auto 12px;
+  border-radius: var(--r-s);
+  font-size: var(--t-lead);
+  letter-spacing: 0.08em;
+}
+#go {
+  background: var(--gilt-plate);
+  color: var(--on-gilt);
+  font-weight: 600;
+  text-shadow: none;
+  box-shadow: inset 0 0 0 1px #fff2cf, inset 0 0 0 5px rgb(160 110 40 / 0.16), 0 8px 30px rgb(3 8 24 / 0.5);
+  transition: transform var(--mid) var(--ease);
+}
+#go em {
+  font: italic 400 var(--t-body) / 1 var(--latin);
+  letter-spacing: 0.01em;
+}
+#go svg {
+  width: 21px;
+  transition: transform var(--mid) var(--ease);
+}
+#go:hover {
+  transform: translateY(-2px);
+}
+#go:hover svg {
+  transform: translateX(4px);
+}
+#go:disabled {
+  opacity: 0.7;
+}
+#loading {
+  overflow: hidden;
+  border: 1px solid var(--hair);
+  background: linear-gradient(90deg, rgb(232 198 132 / 0.2) var(--load, 0%), rgb(12 24 48 / 0.5) var(--load, 0%));
+  color: var(--gilt-hi);
+  font-size: var(--t-body);
+  cursor: default;
+}
+#loading::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--load, 0%);
+  height: 3px;
+  background: var(--gilt-hi);
+  box-shadow: 0 -2px 15px #f6bf5b;
+  transition: width var(--mid);
+}
+#job {
+  min-height: 20px;
+  font-size: var(--t-small);
+  color: var(--moon-dim);
+}
+.cover .about {
+  font-size: var(--t-small);
+  line-height: 1.6;
+  letter-spacing: 0.03em;
+  color: var(--cream);
+}
+.cover .about small {
+  color: var(--moon);
+}
+.cover .about.nosave {
+  color: #ffd9a0;
+}
+.cover .also {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 22px;
+  margin-top: 8px;
+}
+.cover .also button {
+  min-height: var(--tap);
+  padding: 0 2px;
+  font-size: var(--t-small);
+  color: var(--moon);
+  text-decoration: underline;
+  text-decoration-color: rgb(232 198 132 / 0.45);
+  text-underline-offset: 6px;
+}
+.cover .also button:hover {
+  color: #fff;
+}
+body:not(.ready) .cover .also,
+body:not(.ready) .cover .about {
+  visibility: hidden;
+}
+/* only when the picture is really being drawn without a graphics card */
+#softNote {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  margin: 8px auto 0;
+  padding: 9px 16px;
+  min-height: var(--tap);
+  border-radius: var(--r-s);
+  border: 1px solid rgb(255 178 150 / 0.5);
+  background: rgb(60 24 26 / 0.62);
+  color: #ffdccc;
+  font-size: var(--t-small);
+  line-height: 1.5;
+}
+
+/* leaving: everything goes but the name, and the name blows away like snow */
+#intro.leaving .cover > *:not(.to) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.6s;
+}
+.rname i {
+  display: inline-block;
+  font-style: inherit;
+}
+.rname.blow i {
+  animation: blowAway 2.5s calc(var(--i) * 0.26s) both cubic-bezier(0.4, 0, 0.8, 0.4);
+}
+@keyframes blowAway {
+  25% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(160px, -120px) rotate(46deg) scale(0.4);
+    filter: blur(7px);
+  }
+}
+
+@media (max-aspect-ratio: 1.08) and (min-height: 501px) {
+  #intro {
+    justify-content: center;
+    align-items: flex-end;
+    padding: 18px 16px max(14px, env(safe-area-inset-bottom));
+    background: linear-gradient(0deg, #050f23 2%, rgb(6 20 44 / 0.93) 34%, rgb(6 18 40 / 0.62) 54%, transparent 78%);
+  }
+  .cover {
+    width: min(100%, 470px);
+    margin-block: auto 0;
+  }
+  .cover .fleur {
+    width: 132px;
+    margin-bottom: 4px;
+  }
+  .cover h1 {
+    font-size: clamp(36px, 10.6vw, 56px);
+  }
+  .cover .to {
+    margin: 14px 0 6px;
+  }
+  .cover .zh {
+    line-height: 1.8;
+  }
+  #go,
+  #loading {
+    margin: 16px auto 10px;
+  }
+}
+@media (max-height: 700px) {
+  .cover .fleur {
+    display: none;
+  }
+}
+@media (max-height: 500px) {
+  .cover {
+    width: min(430px, 54vw);
+  }
+  .cover .place {
+    display: none;
+  }
+  .cover h1 {
+    font-size: 32px;
+    line-height: 1.2;
+  }
+  .cover .sub {
+    font-size: 15px;
+  }
+  .cover .to {
+    margin: 6px 0 2px;
+    font-size: 16px;
+  }
+  .cover .rname {
+    font-size: 21px;
+  }
+  .cover .zh {
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+  .cover .en {
+    margin-top: 2px;
+    line-height: 1.4;
+  }
+  #go,
+  #loading {
+    height: 46px;
+    margin: 8px auto 6px;
+  }
+  .cover .about br {
+    display: none;
+  }
+  .cover .also {
+    margin-top: 0;
+  }
+}
+
+#err {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  text-align: center;
+  line-height: 1.8;
+  background: var(--night-1);
+}
+#err > div {
+  max-width: 34em;
+}

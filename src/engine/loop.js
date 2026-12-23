@@ -128,6 +128,16 @@ export function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
+  if (live.paused) {
+    /* the quiet pause: the picture stands still and is drawn again only if the window changes shape */
+    clock.last = now;
+    if (screenDirty) {
+      commitSize();
+      late.storyRender();
+    }
+    requestAnimationFrame(frame);
+    return;
+  }
   if (innerWidth < 1 || innerHeight < 1 || (!screenDirty && !live.started && elapsed < 0.045)) {
     requestAnimationFrame(frame);
     return;

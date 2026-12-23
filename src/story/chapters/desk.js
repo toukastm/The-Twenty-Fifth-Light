@@ -13,6 +13,7 @@ import { NPCS } from '../../characters/townsfolk.js';
 import { player } from '../../player/input.js';
 import { SOFT_MAT, pointPool } from '../../fx/particles.js';
 import { bands, farDom } from '../../engine/lod.js';
+import { calm } from '../../ui/prefs.js';
 import { STORY, ease, easeIn, wait } from '../clock.js';
 import { BASE, MOOD, MOODT } from '../mood.js';
 import { altCam, setAlt } from '../stage.js';
@@ -713,7 +714,7 @@ const DESK = (() => {
         const u = ease(Math.min(1, mv.t / mv.T));
         cam.position.lerpVectors(mv.p0, mv.p1, u);
         mv.l.lerpVectors(mv.l0, mv.l1, u);
-        cam.position.y += Math.sin(clk * 0.5) * 0.012;
+        if (!calm()) cam.position.y += Math.sin(clk * 0.5) * 0.012;
         cam.lookAt(mv.l);
       }
       cam.updateMatrixWorld();

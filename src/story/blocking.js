@@ -1,10 +1,11 @@
 import { live } from '../core/live.js';
 import '../engine/lod.js'; // evaluation order: the loader awaits that module first
-import { angWrap, dampAng, lerp } from '../core/kit.js';
+import { angWrap, clamp, dampAng, lerp } from '../core/kit.js';
 import { pavement } from '../world/streets.js';
 import { P, player } from '../player/input.js';
 import { setPlace } from '../player/navigation.js';
 import { SHC } from '../player/controller.js';
+import { closeShot, shot, twoShot } from './camera.js';
 import { tween } from './clock.js';
 
 /* ---------- moving people about for a scene ---------- */
@@ -100,3 +101,27 @@ function turnTo(yaw, T = 0.35) {
   });
 }
 export const faceChar = (c, T) => turnTo(faceTo(player, c.x, c.z), T);
+/* Two people talking. They face each other, and both lean a little towards the lens, as actors do, so neither is only a
+   back of a head. Lines that matter are played closer: see closer() */
+const open_ = (c, other, eye, much) => {
+  const to = faceTo(c, other.x, other.z);
+  return to + clamp(angWrap(faceTo(c, eye.x, eye.z) - to), -much, much);
+};
+export function converse(n, T = 1.2, o = {}) {
+  const c = n.c || n,
+    s = twoShot(player, c, o);
+  shot(s.p, s.l, T);
+  turnTo(open_(player, c, s.p, 0.5));
+  if (n.c) {
+    n.focusT = 0;
+    n.baseYaw = open_(c, player, s.p, 0.5);
+  }
+  return s;
+}
+/* move in on the one who is speaking; `who` and `other` are people or the player */
+export function closer(who, other = player, T = 2.6, o = {}) {
+  const c = who.c || who,
+    s = closeShot(c, other.c || other, o);
+  shot(s.p, s.l, T);
+  if (who.c) who.baseYaw = open_(c, other.c || other, s.p, 0.25);
+}

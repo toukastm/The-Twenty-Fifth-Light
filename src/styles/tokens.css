@@ -1,0 +1,167 @@
+/* ===== the material of the interface: midnight, gilt and paper =====
+   Night is for whatever the town itself says to the player: the goal, the talk, the tools. Paper is for whatever a person
+   wrote: letters, notes, the guest book, the words in a bubble. Gilt marks the one thing to press. */
+:root {
+  --night-0: #050a18;
+  --night-1: #0a142b;
+  --night-2: #12213f;
+  --night-3: #21375f;
+  --glass: rgb(9 19 40 / 0.86);
+  --glass-deep: rgb(8 16 34 / 0.95);
+  --cream: #fff4dc;
+  --moon: #d5e0f3;
+  --moon-dim: #a9bad6;
+
+  --gilt: #e8c684;
+  --gilt-hi: #ffe2a6;
+  --gilt-plate: linear-gradient(172deg, #ffecc0, #e2b872);
+  --hair: rgb(232 198 132 / 0.36);
+  --hair-2: rgb(232 198 132 / 0.15);
+  --on-gilt: #2e2013;
+
+  --paper: #fbf4e2;
+  --paper-2: #f0e3c6;
+  --ink: #3f2b1f;
+  --ink-2: #6a5040;
+  --seal: #9c2428;
+  --rule: rgb(120 82 50 / 0.2);
+
+  --serif: 'Songti SC', STSong, 'Noto Serif CJK SC', 'Source Han Serif SC', SimSun, Georgia, serif;
+  --latin: Georgia, 'Times New Roman', serif;
+  --sans: -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+
+  /* the type scale: seven sizes, nothing between them. --sub is the reader's own choice of subtitle size (ui/prefs.js) */
+  --sub: 1;
+  --t-note: 12px;
+  --t-small: 13.5px;
+  --t-body: 15px;
+  --t-lead: 17px;
+  --t-voice: 21px;
+  --t-title: 26px;
+  --t-scene: 32px;
+
+  --r-s: 9px;
+  --r-m: 14px;
+  --r-l: 20px;
+  --pill: 999px;
+  --tap: 44px;
+
+  --fast: 0.16s;
+  --mid: 0.32s;
+  --slow: 0.7s;
+  --ease: cubic-bezier(0.22, 0.72, 0.2, 1);
+
+  --drop: 0 10px 30px rgb(3 7 20 / 0.4);
+  --drop-far: 0 24px 70px rgb(2 5 16 / 0.6);
+
+  /* edges that keep clear of notches and home bars */
+  --st: max(14px, env(safe-area-inset-top));
+  --sr: max(14px, env(safe-area-inset-right));
+  --sb: max(16px, env(safe-area-inset-bottom));
+  --sl: max(14px, env(safe-area-inset-left));
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--night-0);
+  color: var(--cream);
+  font-family: var(--sans);
+  font-size: var(--t-body);
+  -webkit-text-size-adjust: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+#c {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  outline: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+small {
+  display: block;
+  font: italic 400 var(--t-small) / 1.45 var(--latin);
+  letter-spacing: 0;
+}
+:focus {
+  outline: none;
+}
+:focus-visible {
+  outline: 2px solid var(--gilt-hi);
+  outline-offset: 3px;
+}
+#c:focus-visible {
+  outline: none;
+}
+
+/* a key, or the button of a pad: drawn the same everywhere a prompt names one */
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid rgb(232 198 132 / 0.6);
+  border-bottom-width: 2px;
+  background: rgb(5 10 24 / 0.55);
+  color: var(--gilt-hi);
+  font: 600 12px/1 var(--sans);
+  vertical-align: 1px;
+}
+kbd.pad {
+  border-radius: 50%;
+  padding: 0;
+  border-width: 1.5px;
+}
+
+.nb {
+  white-space: nowrap;
+}
+
+/* a surface of night with a double gilt line, as on the inside of an old card */
+.night {
+  background: linear-gradient(165deg, rgb(18 34 66 / 0.97), rgb(8 16 34 / 0.98));
+  border: 1px solid var(--hair);
+  outline: 1px solid var(--hair-2);
+  outline-offset: -7px;
+  color: var(--cream);
+  box-shadow: var(--drop-far);
+}
+
+@keyframes bump {
+  30% {
+    transform: scale(1.14);
+  }
+}
+@keyframes breathe {
+  50% {
+    transform: scale(1.35);
+    opacity: 0.7;
+  }
+}
