@@ -9,7 +9,9 @@ import { BULBS, STATIC, scene } from './map.js';
 import { A } from '../engine/lighting.js';
 import { parkTrees, streetRoot } from './streets.js';
 import { freezeBranch, sectors } from './forest.js';
-import { bench, festoon, pine, snowman } from './scenery.js';
+import { pine } from './scenery.js';
+import { burn, glow, place } from './dressing/field.js';
+import { POND_SPAN } from '../assets/props/landmarks.js';
 import { PINE, warmGlow } from './christmas-tree.js';
 import { GIFTS } from './gifts.js';
 
@@ -23,9 +25,10 @@ export const PK = {
 };
 export const POND = { x: PK.pond.x, z: PK.pond.z, r: 7.2 };
 export const GAZEBO = { x: PK.gaz.x, z: PK.gaz.z };
-function parkEdge(p, b) {
-  /* low snowy hedge round a park, open in the middle of each side */
+/* clipped yew round a park with a gate in the middle of each side: stone piers, lanterns, a trodden path to the middle */
+function parkEdge(p, inner) {
   const { x0, x1, z0, z1 } = p.rect;
+  let v = 0;
   for (const [ax, az, bx, bz] of [
     [x0, z0, x1, z0],
     [x0, z1, x1, z1],
@@ -33,31 +36,103 @@ function parkEdge(p, b) {
     [x1, z0, x1, z1]
   ]) {
     const L = Math.hypot(bx - ax, bz - az),
-      n = Math.round(L / 1.4);
-    for (let i = 0; i <= n; i++) {
-      const t = i / n;
-      if (Math.abs(t - 0.5) < 0.13) continue;
-      const x = lerp(ax, bx, t),
-        z = lerp(az, bz, t);
-      b.add(G.sphL, x, 0.25, z, 0.85, 0.6, 0.85, 0x2f5a46, { ry: rand() });
-      b.add(G.sphL, x, 0.62, z, 0.75, 0.28, 0.75, 0xf4f7ff);
+      along = ax === bx,
+      ry = along ? Math.PI / 2 : 0,
+      at = t => [lerp(ax, bx, t), lerp(az, bz, t)],
+      gate = 2.1 / L,
+      n = Math.round((L * (0.5 - gate) - 0.5) / 1.78);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < n; i++) {
+        const t = 0.5 + s * (gate + 0.55 / L + ((i + 0.5) * (0.5 - gate - 0.4 / L)) / n),
+          [x, z] = at(t);
+        place('hedge-' + (1 + (v++ % 3)), x, z, ry + (v % 2 ? Math.PI : 0), { y: 0, solid: false });
+      }
+      const [px, pz] = at(0.5 + s * gate);
+      place('hedge-post', px, pz, ry, { y: 0 });
+      const [ex, ez] = at(0.5 + s * 0.5),
+        [gx, gz] = at(0.5 + s * (gate + 0.3 / L)),
+        h = 0.42;
+      if (along) colBox(ax - h, Math.min(ez, gz), ax + h, Math.max(ez, gz));
+      else colBox(Math.min(ex, gx), az - h, Math.max(ex, gx), az + h);
     }
-    const hz = 0.6;
-    if (ax === bx) {
-      colBox(ax - hz, az, ax + hz, lerp(az, bz, 0.37));
-      colBox(ax - hz, lerp(az, bz, 0.63), ax + hz, bz);
-    } else {
-      colBox(ax, az - hz, lerp(ax, bx, 0.37), az + hz);
-      colBox(lerp(ax, bx, 0.63), az - hz, bx, az + hz);
-    }
+    /* the shared generator once filled these hedges */
+    for (let i = 0, m = Math.round(L / 1.4); i <= m; i++) if (Math.abs(i / m - 0.5) >= 0.13) burn(1);
+    const [mx, mz] = at(0.5);
+    path(mx, mz, p.x, p.z, inner);
   }
+  for (const [x, z] of [
+    [x0, z0],
+    [x1, z0],
+    [x0, z1],
+    [x1, z1]
+  ])
+    place('hedge-post', x, z, 0, { y: 0 });
+}
+/* worn setts under thin snow, from a gate towards the middle, stopping short of what stands there; low banks beside it */
+const pathGeo = [];
+function path(ax, az, bx, bz, inner) {
+  const L = Math.hypot(bx - ax, bz - az) - inner,
+    dx = (bx - ax) / (L + inner),
+    dz = (bz - az) / (L + inner),
+    n = Math.max(1, Math.round(L / 1.5)),
+    ry = Math.atan2(dx, dz);
+  pathGeo.push([ax - dx * 0.5, az - dz * 0.5, dx, dz, L + 0.5]);
+  for (let i = 0; i < n; i++)
+    for (const s of [-1, 1]) {
+      const d = 1.1 + (i + 0.5) * ((L - 1.2) / n);
+      place('path-bank', ax + dx * d - dz * 1.22 * s, az + dz * d + dx * 1.22 * s, ry + (s < 0 ? Math.PI : 0), {
+        y: 0,
+        shade: false
+      });
+    }
+}
+function pathMesh() {
+  const P = [],
+    U = [],
+    A_ = [],
+    N = [];
+  for (const [x, z, dx, dz, L] of pathGeo) {
+    const n = Math.max(2, Math.round(L)),
+      w = 1.12;
+    for (let i = 0; i < n; i++)
+      for (const [t, s] of [
+        [i, -1],
+        [i, 1],
+        [i + 1, 1],
+        [i, -1],
+        [i + 1, 1],
+        [i + 1, -1]
+      ]) {
+        const d = (t / n) * L,
+          px = x + dx * d + dz * w * s,
+          pz = z + dz * d - dx * w * s;
+        P.push(px, 0.022, pz);
+        N.push(0, 1, 0);
+        U.push(px / 1.6, pz / 1.6);
+        A_.push(s * 0.92, d);
+      }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  g.setAttribute('aRoad', new THREE.Float32BufferAttribute(A_, 2));
+  const m = new THREE.Mesh(g, A.utils.materialLibrary.setts.mat);
+  m.name = 'park paths';
+  m.receiveShadow = true;
+  scene.add(m);
+  freezeBranch(m);
 }
 {
   const b = STATIC;
-  for (const p of MAP.parks) {
-    parkEdge(p, b);
-    b.add(G.box, p.x, 0.012, p.z, p.rect.x1 - p.rect.x0 - 1, 0.02, p.rect.z1 - p.rect.z0 - 1, 0xf2f6ff);
-  }
+  for (const [p, inner] of [
+    [PK.pond, 8.6],
+    [PK.snow, 4.4],
+    [PK.gaz, 3.9],
+    [PK.grove, 4.2]
+  ])
+    parkEdge(p, inner);
+  pathMesh();
   /* skating pond */
   b.add(G.cyl, POND.x, 0.04, POND.z, POND.r, 0.06, POND.r, 0xbfe0f2, { glow: 0.18 });
   b.add(torusG(0.12, TAU, 6, 40), POND.x, 0.06, POND.z, POND.r + 0.15, POND.r + 0.15, POND.r + 0.15, 0xf4f7ff, {
@@ -67,70 +142,82 @@ function parkEdge(p, b) {
     const a = (i / 10) * TAU,
       x = POND.x + Math.cos(a) * (POND.r + 1.2),
       z = POND.z + Math.sin(a) * (POND.r + 1.2);
-    b.add(G.cylL, x, 0.75, z, 0.07, 1.5, 0.07, 0x6b4528);
-    b.add(G.sphL, x, 1.55, z, 0.1, 0.06, 0.1, 0xf4f7ff);
-    colCircle(x, z, 0.15, 'post');
+    place('pond-post', x, z, a, { y: 0 });
     const a2 = ((i + 1) / 10) * TAU;
     const x2 = POND.x + Math.cos(a2) * (POND.r + 1.2),
       z2 = POND.z + Math.sin(a2) * (POND.r + 1.2);
-    festoon(x, z, x2, z2, 1.45, 6);
+    /* a gap in the ring faces each gate, so that skaters can step on */
+    if (i % 5 !== 2) {
+      const L = Math.hypot(x2 - x, z2 - z),
+        ry = Math.atan2(-(z2 - z), x2 - x);
+      place('pond-bulbs', (x + x2) / 2, (z + z2) / 2, ry, { y: 0, shade: false, s: L / POND_SPAN });
+      for (let k = 0; k < 7; k++) {
+        const u = (k + 0.5) / 7;
+        glow(
+          lerp(x, x2, u),
+          1.4 - 0.34 * 4 * u * (1 - u) * 0.9,
+          lerp(z, z2, u),
+          0.34,
+          k % 3 ? 0xffc068 : 0xff7a4a,
+          k % 2 > 0
+        );
+      }
+    }
+    burn(7);
   }
-  bench(b, POND.x, POND.z + 9.6, Math.PI);
-  colBox(POND.x - 1, POND.z + 9.2, POND.x + 1, POND.z + 10, 'bench');
+  for (const s of [-1, 1]) place('park-bench', POND.x + s * 3.1, POND.z + 9.5, Math.PI);
+  place('skates', POND.x + 2.4, POND.z + 9.26, 0, { y: 0.72, solid: false });
   for (const [dx, dz, s] of [
     [-9, -8, 1.0],
     [9, -8, 1.1],
     [9, 8, 1.0]
   ]) {
-    pine(b, POND.x + dx, POND.z + dz, s, true);
+    pine(POND.x + dx, POND.z + dz, s, true);
     colCircle(POND.x + dx, POND.z + dz, 0.7 * s, 'pine');
   }
-  /* snowman family and a sled */
+  /* the snow family; the child is still working on the smallest */
   const S = PK.snow;
-  snowman(b, S.x - 2, S.z - 1, 1.3, 0.4);
-  snowman(b, S.x + 0.4, S.z + 0.2, 1.0, 0.2);
-  snowman(b, S.x + 2.2, S.z - 0.8, 0.7, -0.2);
-  for (const [x, z, r] of [
-    [S.x - 2, S.z - 1, 0.9],
-    [S.x + 0.4, S.z + 0.2, 0.7],
-    [S.x + 2.2, S.z - 0.8, 0.5]
-  ])
-    colCircle(x, z, r, 'snowman');
-  b.push(S.x, 0, S.z + 4, 0.6);
-  b.add(G.box, 0, 0.32, 0, 0.8, 0.08, 1.5, 0xc8302c);
-  for (const sx of [-0.35, 0.35]) {
-    b.add(G.box, sx, 0.12, 0, 0.06, 0.06, 1.6, 0x2b2b33);
-    b.add(G.box, sx, 0.2, -0.55, 0.06, 0.2, 0.06, 0x2b2b33);
-    b.add(G.box, sx, 0.2, 0.55, 0.06, 0.2, 0.06, 0x2b2b33);
-  }
-  b.pop();
+  place('snow-father', S.x - 2, S.z - 1, 0.4, { y: 0 });
+  place('snow-mother', S.x + 0.4, S.z + 0.2, 0.2, { y: 0 });
+  place('snow-child', S.x + 2.2, S.z - 0.8, -0.2, { y: 0 });
+  place('snowballs', S.x + 3.4, S.z + 1.2, 0, { y: 0 });
+  place('shovel-stuck', S.x + 3.0, S.z + 0.5, 0.8, { y: 0 });
+  place('sledge', S.x + 0.6, S.z + 4.4, 0.6, { y: 0 });
+  place('heap-3', S.x - 1.9, S.z + 3.3, 1, { y: 0 });
+  for (const s of [-1, 1]) place('park-bench', S.x + s * 5.4, S.z - 4.6, 0, { y: 0 });
   for (const [dx, dz, s] of [
     [-8, -7, 1.3],
     [8, -7, 1.0],
     [-8, 7, 1.1],
     [8, 7, 0.9]
   ]) {
-    pine(b, S.x + dx, S.z + dz, s, rand() < 0.6);
+    pine(S.x + dx, S.z + dz, s, rand() < 0.6);
     colCircle(S.x + dx, S.z + dz, 0.7 * s, 'pine');
   }
   /* gazebo */
   const gx = GAZEBO.x,
     gz = GAZEBO.z;
+  place('gazebo', gx, gz, 0, { y: 0 });
   for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * TAU + Math.PI / 8;
-    const x = gx + Math.cos(a) * 3.2,
-      z = gz + Math.sin(a) * 3.2;
-    b.add(G.cylL, x, 1.4, z, 0.13, 2.8, 0.13, 0xf4f2f0);
-    colCircle(x, z, 0.2, 'post');
-    const a2 = ((i + 1) / 8) * TAU + Math.PI / 8;
-    festoon(x, z, gx + Math.cos(a2) * 3.2, gz + Math.sin(a2) * 3.2, 2.75, 5);
+    const a = ((i + 0.5) * TAU) / 8;
+    colCircle(gx + Math.sin(a) * 3.2, gz + Math.cos(a) * 3.2, 0.2, 'post');
+    /* railings close the four corner sides */
+    if (i % 2 === 0)
+      for (const u of [0.22, 0.41, 0.59, 0.78]) {
+        const m = a + Math.PI / 8,
+          t = (u - 0.5) * 2 * 3.2 * Math.sin(Math.PI / 8),
+          r = 3.2 * Math.cos(Math.PI / 8);
+        colCircle(gx + Math.sin(m) * r + Math.cos(m) * t, gz + Math.cos(m) * r - Math.sin(m) * t, 0.2, 'rail');
+      }
+    for (const u of [0.12, 0.3, 0.5, 0.7, 0.88]) {
+      const c = a + (u * TAU) / 8,
+        r = (3.3 * Math.cos(Math.PI / 8)) / Math.cos((u - 0.5) * (Math.PI / 4));
+      glow(gx + Math.sin(c) * r, 2.42 - 0.14 * Math.sin(u * TAU) ** 2, gz + Math.cos(c) * r, 0.3, 0xffc068, i % 2 > 0);
+    }
   }
-  b.add(G.cyl, gx, 0.1, gz, 3.6, 0.2, 3.6, 0xcfc9c0);
-  b.add(G.coneL, gx, 3.6, gz, 4.1, 1.8, 4.1, 0xb8383b, { ry: Math.PI / 8 });
-  b.add(G.coneL, gx, 3.95, gz, 3.3, 1.25, 3.3, 0xf4f7ff, { ry: Math.PI / 8 });
-  b.add(G.sphL, gx, 4.75, gz, 0.2, 0.2, 0.2, 0xffd34d, { glow: 1 });
-  BULBS.add(gx, 4.75, gz, 0xffd86b, 2.2, -1);
-  bench(b, gx - 1.4, gz + 0.2, Math.PI / 2);
+  burn(48);
+  glow(gx, 5.75, gz, 1.3, 0xffd98a);
+  glow(gx, 2.3, gz, 2.4, 0xffa552);
   colBox(gx - 1.75, gz - 0.8, gx - 1.05, gz + 1.2, 'bench');
   for (const [dx, dz, s] of [
     [-8, -7, 1.2],
@@ -138,7 +225,7 @@ function parkEdge(p, b) {
     [-8, 7, 1.0],
     [8, 7, 1.2]
   ]) {
-    pine(b, gx + dx, gz + dz, s, true);
+    pine(gx + dx, gz + dz, s, true);
     colCircle(gx + dx, gz + dz, 0.7 * s, 'pine');
   }
   /* decorated pine grove with giant gifts */
@@ -151,7 +238,7 @@ function parkEdge(p, b) {
     [6, 6, 1.1],
     [0, -3, 0.9]
   ]) {
-    pine(b, V.x + dx, V.z + dz, s, true);
+    pine(V.x + dx, V.z + dz, s, true);
     colCircle(V.x + dx, V.z + dz, 0.7 * s, 'pine');
   }
   const giftForest = new A.utils.Kit();
@@ -178,8 +265,7 @@ function parkEdge(p, b) {
   const presents = giftForest.toGroup('Gift Grove');
   scene.add(presents);
   CULL.add(presents, V.x, V.z, 6, 106);
-  bench(b, V.x, V.z - 9.3, 0);
-  colBox(V.x - 1, V.z - 9.7, V.x + 1, V.z - 8.9, 'bench');
+  for (const s of [-1, 1]) place('park-bench', V.x + s * 3.2, V.z - 9.2, 0, { y: 0 });
   MAP.landmarks.push(
     { key: 'pond', name: 'Skating Pond', zh: '溜冰池', x: POND.x, z: POND.z },
     { key: 'gazebo', name: 'Gazebo', zh: '凉亭', x: gx, z: gz },
