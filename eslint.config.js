@@ -15,6 +15,7 @@ export default [
   },
   {
     files: ['*.js', 'tests/**/*.{js,mjs}', 'tools/**/*.mjs'],
-    languageOptions: { globals: { ...globals.node, ...globals.browser } }
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+    rules: { 'no-empty': ['error', { allowEmptyCatch: true }] }
   }
 ];

@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # the browser is a tool of the tests, not of the game, so it is installed here and not listed in package.json
+  PLAYWRIGHT: playwright@1.63.0
+
+jobs:
+  check:
+    name: lint, unit tests, builds, the card from disk
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:card
+      - run: npm run test:size
+      - name: Install Chromium
+        run: npm install --no-save "$PLAYWRIGHT" && npx playwright install --with-deps chromium
+      - name: The card opens from file:// and the story starts
+        run: node tests/e2e/card.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: card
+          path: dist-card/index.html
+          retention-days: 14
+
+  story:
+    name: the story, ${{ matrix.part }}
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: chapters one to three
+            runs: prologue letters wishes wishes-2 wishes-3 clock
+          - part: chapters four to the end
+            runs: tree flight flight-glim epilogue
+          - part: every save point
+            runs: resume-early resume-late
+          - part: in one sitting
+            runs: whole fast
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npm install --no-save "$PLAYWRIGHT" && npx playwright install --with-deps chromium
+      - name: The seeded town has not moved
+        if: matrix.part == 'chapters one to three'
+        run: node tests/e2e/world.mjs
+      - run: node tests/e2e/playthrough.mjs ${{ matrix.runs }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: pictures ${{ strategy.job-index }}
+          path: .lab/e2e
+          include-hidden-files: true
+          retention-days: 7
