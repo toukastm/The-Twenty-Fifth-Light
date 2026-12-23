@@ -1,6 +1,6 @@
 /* What bodies and things sound like: footsteps on whatever is underfoot, cloth, landing, doors, paper, the tram's bell.
    Hers come from the player module; everything else is noticed here, by watching the state other modules already keep. */
-import { provide } from '../core/late.js';
+import { late, provide } from '../core/late.js';
 import '../characters/townsfolk.js'; // evaluation order: the loader awaits that module first
 import { $, clamp } from '../core/kit.js';
 import { pavement } from '../world/streets.js';
@@ -73,7 +73,16 @@ export function leap() {
   harp(392, t, 0.028, sfxBus);
   harp(587.33, t + 0.06, 0.03, sfxBus);
 }
-let top = 0;
+let top = 0,
+  foot = 0;
+/* in a scene the story walks her about, and the player module is not there to say so */
+function staged() {
+  const s = Math.sign(Math.sin(player.phase));
+  if (s !== foot && s !== 0) {
+    foot = s;
+    if (player.speed > 0.4 && player.y < 0.02) footfall();
+  }
+}
 function landing() {
   if (player.y > 0.02) top = Math.max(top, player.y);
   else if (top > 0) {
@@ -179,7 +188,10 @@ function busBell() {
 }
 
 export function foleyFrame(dt) {
-  landing();
+  if (late.STORY.lock || late.TOUR.phase !== 'idle') {
+    top = 0;
+    staged();
+  } else landing();
   if (LIMIT.voices > 40) neighbours(dt);
   doors();
   paper(dt);

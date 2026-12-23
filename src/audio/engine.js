@@ -167,7 +167,7 @@ function impulseOf(S, rate, seed) {
 const ROOMS = {};
 export let spaceIn = null,
   hallIn = null;
-const SPACE = { snow: 1, street: 0, room: 0, minster: 0, wet: 1 }; // what is wanted now
+const SPACE = { snow: 1, street: 0, room: 0, minster: 0, wet: 1, echo: 0 }; // what is wanted now
 function makeRoom(name, seed) {
   const S = SPACES[name],
     into = AC.createGain(),
@@ -209,7 +209,8 @@ export function setSpace(snow, street, room, minster, wet, dt) {
       r.out.disconnect();
     }
   }
-  echo.gain.setTargetAtTime(0.75 * street + 0.35 * snow, AC.currentTime, 0.5);
+  const e = 0.75 * street + 0.35 * snow;
+  if (Math.abs(e - SPACE.echo) > 0.01) echo.gain.setTargetAtTime((SPACE.echo = e), AC.currentTime, 0.5);
 }
 
 /* ---------- building the graph ---------- */
@@ -323,7 +324,7 @@ export function attach(ctx) {
   MIX.fwOut = G(1.7);
   fc.out.connect(MIX.fwOut);
   MIX.fwOut.connect(MIX.wall);
-  echo = G(0.4);
+  echo = G((SPACE.echo = 0.4));
   fc.out.connect(echo);
   for (const [sec, hz, g, pan] of [
     [0.19, 1500, 0.34, -0.75],

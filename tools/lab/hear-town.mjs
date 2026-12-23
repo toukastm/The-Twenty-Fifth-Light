@@ -13,13 +13,13 @@ import { PAGE, measure, wav } from './listen.mjs';
 const SCENES = {
   /* free play: from the south gate up the avenue to the market */
   avenue: [
-    26,
+    22,
     (T, t, k) => {
-      k.once(0, () => (k.free(), T.playTrack('off'), k.at(0, 60, Math.PI)));
+      k.once(0, () => (k.free(), T.playTrack('off'), k.at(0, 108, Math.PI)));
       k.once(3, () => (T.keys.KeyW = true));
-      k.once(14, () => (T.keys.ShiftLeft = true));
-      k.once(18, () => (T.live.jumpReq = true));
-      k.once(20, () => (T.keys.ShiftLeft = T.keys.KeyW = false));
+      k.once(12, () => (T.keys.ShiftLeft = true));
+      k.once(15, () => (T.live.jumpReq = true));
+      k.once(18, () => (T.keys.ShiftLeft = T.keys.KeyW = false));
     }
   ],
   market: [20, (T, t, k) => k.once(0, () => (k.free(), T.playTrack('box'), k.at(6, 12, 2.4)))],
@@ -221,17 +221,14 @@ export default async ({ page, args }) => {
           };
           const log = [];
           let peakV = 0,
-            n = 0,
-            ms = 0;
+            n = 0;
           const r = await render(
             T,
             sec,
             t => {
               k.t = t;
               go(T, t, k);
-              const a = performance.now();
               if (t > 0) T.advance(0.1, 0.05);
-              ms += performance.now() - a; // the game’s own work per simulated second
               T.late.musicTick();
               T.late.soundIdle();
               T.reap();

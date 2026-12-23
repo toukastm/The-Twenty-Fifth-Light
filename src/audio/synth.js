@@ -696,8 +696,8 @@ function hiss(c, out, t, len, amp, type, hz, q = 0.7) {
 const AH = [
   [700, 5.5, 1],
   [1120, 7, 0.62],
-  [2650, 9, 0.2],
-  [3500, 9, 0.1]
+  [2650, 8, 0.36],
+  [3500, 8, 0.24]
 ];
 const ladder = (lo, hi, step) => {
   const a = [];
@@ -841,7 +841,7 @@ const INSTR = {
   },
   /* nine desks playing together, none quite the same */
   str: {
-    notes: ladder(36, 86, 5),
+    notes: ladder(36, 91, 5),
     len: 4.6,
     fold: 0.9,
     rate: 24000,

@@ -93,7 +93,8 @@ function wind() {
 /* the held minute: a fifth, very high and very quiet, two of its three partials almost in tune with each other */
 function held() {
   if (BEDS.held) return BEDS.held;
-  const g = G(0);
+  const g = G(0),
+    os = [];
   g.connect(ambBus);
   for (const [f, v] of [
     [1760, 0.5],
@@ -107,8 +108,17 @@ function held() {
     o.connect(m);
     m.connect(g);
     o.start();
+    os.push(o);
   }
-  return (BEDS.held = { g, v: 0 });
+  return (BEDS.held = { g, os, v: 0, idle: 0 });
+}
+/* once time runs it is not needed again for a long while */
+function letGo(b, dt) {
+  set(b, 0, 1.2);
+  if ((b.idle += dt) < 9) return;
+  for (const o of b.os) o.stop();
+  b.g.disconnect();
+  delete BEDS.held;
 }
 
 /* ---------- things with a place ----------
@@ -230,7 +240,6 @@ function looped(dt, flow, lit) {
       }
     }
     if (!e.s) continue;
-    if (e.of) moveSlot(e.s, e.x, e.y, e.z);
     airSlot(e.s, e.d, e.wet);
     if (on) {
       e.b.v0 = e.now * (e.of ? 0.8 : e.vol);
@@ -441,8 +450,9 @@ function world(dt) {
   if (q) set(q, P.active && town ? (P.dom ? 0.5 : 0.25) : where === 'desk' ? 0.4 : 0, 0.8);
   if (S.on && flow < 0.6) {
     const b = held();
+    b.idle = 0;
     set(b, town ? (1 - step(flow, 0, 0.35)) * (P.active ? 0.008 : 0.0135) : 0, 1.6);
-  } else if (BEDS.held) set(BEDS.held, 0, 1.2);
+  } else if (BEDS.held) letGo(BEDS.held, dt);
   /* over the world the sleigh is under us all the time, so its bells need no direction */
   const n = bedFor('team', 'harness', ambBus);
   if (n) set(n, where === 'sky' && S.phase === 'world' ? 0.2 : 0, 0.8);
@@ -494,6 +504,7 @@ function frame(dt) {
   sleigh.x = T.pos.x;
   sleigh.y = T.pos.y;
   sleigh.z = T.pos.z;
+  for (const e of LOOPED) if (e.of && e.s) moveSlot(e.s, e.of.x, e.of.y + 1, e.of.z);
   slow += dt;
   if (slow >= 0.12) {
     world(slow);

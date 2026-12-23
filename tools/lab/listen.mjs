@@ -5,13 +5,15 @@
      node tools/lab/listen.mjs tracks [id…]     every piece of music, one full loop and a bar more
      node tools/lab/listen.mjs notes            one note of each instrument, low to high
      node tools/lab/listen.mjs cues             the effects, in a row
-     node tools/lab/listen.mjs world [scene…]   footsteps, weather, fires… in a town made of paper (listen-stubs.js)
+     node tools/lab/listen.mjs hymn             three verses in the minster, from the west door to the choir steps
+     node tools/lab/listen.mjs leak [minutes]   everything at once for that long: do finished sounds leave the graph?
+     node tools/lab/listen.mjs world [scene…]   footsteps, weather, fires… in a town made of paper (listen-stubs.mjs)
      node tools/lab/listen.mjs run <file.mjs>   default export runs in the page: async ({ S, render }) => …
 
    The table shows integrated loudness (LUFS), loudness range, true peak (dBTP), and the stereo correlation. Pictures:
    ffmpeg -i x.wav -lavfi showspectrumpic=s=1200x500:legend=1 x.png. For the sound of the whole game in play, with the
    town loaded, see tools/lab/hear-town.mjs. */
-/* global S, render, peakVoices, document */
+/* global S, render */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -277,10 +279,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   writeFileSync(
     path.join(TMP, 'all.js'),
     [
-      ...['engine', 'synth', 'arrange', 'player', 'carols', 'story-tunes', 'sound', 'foley', 'ambience'].map(f =>
-        path.join(src, f + '.js')
+      ...['engine', 'synth', 'arrange', 'player', 'carols', 'story-tunes', 'sound', 'organ', 'foley', 'ambience'].map(
+        f => path.join(src, f + '.js')
       ),
-      path.join(ROOT, 'tools/lab/listen-stubs.js')
+      path.join(ROOT, 'tools/lab/listen-stubs.mjs')
     ]
       .map(f => `export * from ${JSON.stringify(f)};`)
       .join('\n') +
@@ -292,7 +294,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     enforce: 'pre',
     resolveId: (id, from) =>
       /\/(world|engine|characters|player)\/[\w-]+\.js$/.test(id) && from?.includes('/src/')
-        ? path.join(ROOT, 'tools/lab/listen-stubs.js')
+        ? path.join(ROOT, 'tools/lab/listen-stubs.mjs')
         : null
   };
   await build({
@@ -353,10 +355,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
               if (!on) S.playPiece(p);
               on = true;
               S.tickPlayer();
-              peakVoices = Math.max(peakVoices, S.VOICES.size);
+              window.peakVoices = Math.max(window.peakVoices, S.VOICES.size);
             });
           }, id)
-        ).voices = await page.evaluate(() => peakVoices);
+        ).voices = await page.evaluate(() => window.peakVoices);
     } else if (what === 'notes') {
       const names = await page.evaluate(() => Object.keys(S.BANK));
       for (const n of rest.length ? rest : names)
@@ -373,6 +375,99 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
             });
           }, n)
         );
+    } else if (what === 'hymn')
+      keep(
+        'hymn',
+        await page.evaluate(() =>
+          render(S, S.HYMN.loop * 3 + 6, t => {
+            S.orgInit(0, -99.5);
+            if (t === 0) for (let i = 0; i < 40; i++) S.setSpace(0, 0, 0, 1, 1, 0.1);
+            S.listen(0, 2.6, -74 - Math.min(20, t / 6), 0, 0, -1, 0, 1, 0, 0.1);
+            S.hymnLevel(Math.min(1, t), Math.min(1, t), false);
+            S.hymnTo(t, t < S.HYMN.loop * 3);
+          })
+        )
+      );
+    else if (what === 'leak') {
+      const minutes = +rest[0] || 6;
+      const log = await page.evaluate(async minutes => {
+        const alive = new Set(),
+          con = AudioNode.prototype.connect,
+          dis = AudioNode.prototype.disconnect,
+          log = [],
+          { P, player, late } = S,
+          tunes = Object.values({ ...S.CAROLS, ...S.STORY_TUNES }),
+          end = minutes * 60;
+        AudioNode.prototype.connect = function (...a) {
+          alive.add(this);
+          return con.apply(this, a);
+        };
+        AudioNode.prototype.disconnect = function (...a) {
+          if (!a.length) alive.delete(this);
+          return dis.apply(this, a);
+        };
+        let n = 0,
+          peak = 0,
+          cost = 0;
+        await render(
+          S,
+          end + 40,
+          t => {
+            const a = performance.now(),
+              q = Math.floor(t / 20) % 6,
+              busy = t < end;
+            if (n % 400 === 0) S.playPiece(busy ? tunes[(n / 400) % tunes.length] : null);
+            S.tickPlayer();
+            if (busy) {
+              const h = q === 2 ? S.HOUSES[0] : q === 4 ? S.cathedral : null;
+              Object.assign(P, {
+                active: h,
+                house: h && !h.isDom ? h : null,
+                dom: !!h?.isDom,
+                region: h,
+                floor: h ? 0 : -1
+              });
+              player.x = h ? h.x : 40 * Math.sin(t / 17);
+              player.z = h ? h.z : 40 + 40 * Math.cos(t / 23);
+              player.speed = 5;
+              player.phase += 0.7;
+              if (n % 9 === 0) S.stepSound();
+              if (n % 37 === 0) S.leap();
+              S.HOUSES[1].doorK = n % 90 < 40 ? 1 : 0;
+              if (q === 5 && n % 4 === 0) S.boom({ x: 30, y: 60, z: n % 90 });
+              late.TOUR.phase = q === 3 ? 'fly' : 'idle';
+              late.TOUR.pos.x = (n % 200) - 100;
+              Object.assign(late.STORY, { on: q === 1, flow: q === 1 ? (t % 20) / 20 : 1 });
+              S.BUS.x = (n % 300) - 150;
+              if (n % 50 === 0) S.chime();
+            } else Object.assign(late.TOUR, { phase: 'idle' });
+            if (busy && P.dom) {
+              S.orgInit();
+              S.hymnLevel(1, 1, false);
+              S.hymnTo(t, true);
+            }
+            for (const f of S.TICKS) f(0.1, t);
+            S.reap();
+            cost += performance.now() - a;
+            peak = Math.max(peak, S.VOICES.size);
+            if (n++ % 200 === 0)
+              log.push({
+                t: Math.round(t),
+                voices: S.VOICES.size,
+                nodes: alive.size,
+                ...S.audioState(),
+                rooms: S.audioState().rooms.join(' ')
+              });
+          },
+          16000
+        );
+        AudioNode.prototype.connect = con;
+        AudioNode.prototype.disconnect = dis;
+        log.push({ t: 'end', voices: S.VOICES.size, nodes: alive.size });
+        return { log, peak, perFrame: cost / n };
+      }, minutes);
+      console.table(log.log);
+      console.log('most voices at once', log.peak, '· script time per call', log.perFrame.toFixed(3), 'ms');
     } else if (what === 'world')
       for (const id of rest.length ? rest : Object.keys(PAPER)) {
         const [sec, go] = PAPER[id];
@@ -426,7 +521,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
                   e[13] = (P.house ? 5 : 4) + k.high;
                   e[14] = player.z + (P.house ? 4 : 8);
                   for (const f of S.TICKS) f(0.05, t);
-                  peakVoices = Math.max(peakVoices, S.VOICES.size);
+                  window.peakVoices = Math.max(window.peakVoices, S.VOICES.size);
                 },
                 44100,
                 0.05
@@ -434,7 +529,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
             },
             [sec, go.toString()]
           )
-        ).voices = await page.evaluate(() => peakVoices);
+        ).voices = await page.evaluate(() => window.peakVoices);
       }
     else if (what === 'cues')
       keep(
