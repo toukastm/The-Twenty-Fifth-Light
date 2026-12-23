@@ -99,7 +99,7 @@ export const MEM = (() => {
     },
     open() {
       if (!S) build();
-      for (const c of actors) S.remove(c.root);
+      for (const c of actors) c.leave();
       for (const m of props) S.remove(m);
       actors = [];
       props = [];
@@ -143,9 +143,10 @@ export const MEM = (() => {
 /* the one in red, always seen from behind */
 export const RED = () => ({
   ...FACE,
-  coat: 0xcf2f33,
+  coat: 0xc22b30,
   hat: 'santa',
-  hatCol: 0xd23a3a,
+  hatCol: 0xc22b30,
+  santaCoat: true,
   belt: true,
   trim: 0xf8f8fa,
   cuff: 0xf8f8fa,

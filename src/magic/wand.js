@@ -130,8 +130,8 @@ export function wandHold(on) {
     wand.rotation.set(-0.55, 0, 0);
     wand.scale.setScalar(1);
   } else {
-    wand.position.set(0.12, 0.78, -0.32);
-    wand.rotation.set(-2.5, 0.35, 0.6);
+    wand.position.set(0.17, 0.8, -0.225);
+    wand.rotation.set(-1.66, -0.52, 0);
     wand.scale.setScalar(0.9);
   }
   wand.userData.halo.visible = on;

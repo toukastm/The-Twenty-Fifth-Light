@@ -7,6 +7,7 @@ import { STALLS, hLocal } from '../world/scenery.js';
 import { HOUSES, blockAt } from '../world/houses.js';
 import { GAZEBO, PK, POND } from '../world/parks.js';
 import { Char, HATS, SCARFS, randomLook } from './character.js';
+import { LOOKS } from './people/looks.js';
 import { DOG_LINES, GEN, KID_LINES, LANG_QUOTA, OLD_NAME, nameFor, swap } from './lines.js';
 
 /* ---- p5_npcs.js ---- */
@@ -17,7 +18,7 @@ const SHOP_FOLK = {
     g: 'm',
     lang: 'zh',
     name: ['面包师傅老林', 'Baker Lin'],
-    look: { hat: 'none', apron: true, coat: 0xf2ede2, hairStyle: 'cap' },
+    look: LOOKS.bakery,
     lines: [
       ['面包房的灯，为你亮到最晚。圣诞快乐！', 'The bakery lights stay on latest, just for you. Merry Christmas!'],
       ['新年要好好吃饭，好好睡觉哦。', 'In the new year, eat well and sleep well.']
@@ -27,7 +28,16 @@ const SHOP_FOLK = {
     g: 'm',
     lang: 'zh',
     name: ['书店的苏先生', 'Mr. Su of the bookshop'],
-    look: { hat: 'none', glasses: true, coat: 0x7a4a36, hair: 0xe8e2d8 },
+    look: {
+      hat: 'none',
+      glasses: true,
+      coat: 0x7a4a36,
+      hair: 0xe8e2d8,
+      age: 'old',
+      cut: 'part',
+      whiskers: 'goatee',
+      beardCol: 0xe8e2d8
+    },
     lines: [
       [
         '书架上有一本《古诗十九首》，我猜你会喜欢。',
@@ -54,7 +64,7 @@ const SHOP_FOLK = {
     g: 'f',
     lang: 'en',
     name: ['音乐老师艾拉', 'Ella the music teacher'],
-    look: { hat: 'bow', hatCol: 0xd23a3a, coat: 0x8a5bb8, hairStyle: 'long' },
+    look: LOOKS.music,
     lines: [
       ['Every song tonight is for you. Merry Christmas!', '今晚的每一首歌，都是唱给你听的。圣诞快乐！'],
       [
@@ -68,7 +78,7 @@ const SHOP_FOLK = {
     age: 'old',
     lang: 'zh',
     name: ['玩具匠陈爷爷', 'Grandpa Chen the toymaker'],
-    look: { hat: 'none', glasses: true, hair: 0xe8e2d8, apron: true, coat: 0x3f6fb5 },
+    look: LOOKS.toys,
     lines: [
       ['小火车会一直转，就像好运一直跟着你。', 'The little train goes round and round, like good luck following you.'],
       [
@@ -81,7 +91,7 @@ const SHOP_FOLK = {
     g: 'm',
     lang: 'zh',
     name: ['邮差小北', 'Bei the postman'],
-    look: { hat: 'beanie', hatCol: 0x3c6ad2, coat: 0x3f6fb5, scarf: 0xf2c14e },
+    look: LOOKS.post,
     lines: [
       [
         '这儿有一封寄给你的信，信封上写着：平安喜乐。',
@@ -218,6 +228,7 @@ function lookFor(g, age, opts) {
   opts.g = g;
   if (age === 'child' && !opts.scale) opts.scale = R(0.72, 0.78);
   if (age === 'old') opts.old = true;
+  if (age && !opts.age) opts.age = age;
   return randomLook(opts);
 }
 export function npcLabel(n) {
@@ -233,29 +244,23 @@ function buildNPCs() {
   };
   const L1 = (lang, pair) => ({ lang, lines: [pair] });
   /* gatekeepers */
-  P_(
-    randomLook({ g: 'm', old: true, hat: 'tophat', hatCol: 0xd23a3a, coat: 0x3a7d5c, scarf: 0xd23a3a, trim: 0xf4f2f0 }),
-    {
-      x: -3.2,
-      z: 113.6,
-      yaw: 0.4,
-      name: ['守门人老周', 'Old Zhou the gatekeeper'],
-      g: 'm',
-      age: 'old',
-      lang: 'zh',
-      lines: [
-        [
-          '欢迎来到圣诞小镇，{n}！大家等你好久啦。',
-          'Welcome to Christmas Town, {n}! Everyone has been waiting for you.'
-        ],
-        [
-          '走到谁身边，谁就会跟你打招呼。集齐二十份祝福，会有惊喜哦。',
-          "Walk up to anyone and they'll say hello. Gather twenty wishes for a surprise."
-        ],
-        ['每一扇门都开着，进屋暖和暖和吧。', 'Every door is open. Step inside and warm up.']
-      ]
-    }
-  );
+  P_(randomLook({ ...LOOKS.zhou }), {
+    x: -3.2,
+    z: 113.6,
+    yaw: 0.4,
+    name: ['守门人老周', 'Old Zhou the gatekeeper'],
+    g: 'm',
+    age: 'old',
+    lang: 'zh',
+    lines: [
+      ['欢迎来到圣诞小镇，{n}！大家等你好久啦。', 'Welcome to Christmas Town, {n}! Everyone has been waiting for you.'],
+      [
+        '走到谁身边，谁就会跟你打招呼。集齐二十份祝福，会有惊喜哦。',
+        "Walk up to anyone and they'll say hello. Gather twenty wishes for a surprise."
+      ],
+      ['每一扇门都开着，进屋暖和暖和吧。', 'Every door is open. Step inside and warm up.']
+    ]
+  });
   P_(
     lookFor('f', 'adult', { hat: 'santa', coat: 0x3f6fb5 }),
     Object.assign(
@@ -300,61 +305,41 @@ function buildNPCs() {
     )
   );
   /* Santa, Mr Snowman, carolers in the square */
-  P_(
-    {
-      coat: 0xd23a3a,
-      skin: 0xffdcc6,
-      hair: 0xf4f4f6,
-      hairStyle: 'cap',
-      hat: 'santa',
-      hatCol: 0xd23a3a,
-      beard: true,
-      belt: true,
-      trim: 0xf8f8fa,
-      boots: 0x1e1c24,
-      mitt: 0xf8f8fa,
-      scale: 1.28,
-      fluff: true
-    },
-    {
-      x: -3.6,
-      z: 4.9,
-      yaw: 0.35,
-      name: ['圣诞老人', 'Santa Claus'],
-      greetR: 4.4,
-      g: 'm',
-      age: 'old',
-      lang: 'en',
-      voice: 'santa',
-      lines: [
-        ['呵呵呵！圣诞快乐，{n}！你今年真的很棒。', 'Ho ho ho! Merry Christmas, {n}! You were wonderful this year.'],
-        ['我的名单上，你的名字写在最前面。', 'Your name is right at the top of my list.'],
-        ['愿你想要的都在路上，拥有的都在身边。', 'May all you wish for be on its way, and all you have stay close.']
-      ].map(swap)
-    }
-  );
-  P_(
-    { kind: 'snowman', skin: 0xf6f9ff, coat: 0xf6f9ff, scarf: 0xd23a3a, scarf2: 0x2d7a4e, scale: 1.15 },
-    {
-      x: 6.1,
-      z: 0,
-      yaw: Math.PI / 2,
-      pose: 'hop',
-      name: ['雪人先生', 'Mr. Snowman'],
-      greetR: 3.8,
-      g: 'm',
-      lang: 'en',
-      voice: 'snowman',
-      lines: [
-        [
-          '我是雪人先生！我从不怕冷，可见到你，心里还是一暖。',
-          "I'm Mr. Snowman! I never feel the cold, but seeing you still warms me up."
-        ],
-        ['趁我还没化，先祝你圣诞快乐！', 'Before I melt: Merry Christmas!'],
-        ['胡萝卜鼻子是我最骄傲的地方。', 'My carrot nose is my pride and joy.']
-      ].map(swap)
-    }
-  );
+  P_(LOOKS.santa, {
+    x: -3.6,
+    z: 4.9,
+    yaw: 0.35,
+    name: ['圣诞老人', 'Santa Claus'],
+    greetR: 4.4,
+    g: 'm',
+    age: 'old',
+    lang: 'en',
+    voice: 'santa',
+    lines: [
+      ['呵呵呵！圣诞快乐，{n}！你今年真的很棒。', 'Ho ho ho! Merry Christmas, {n}! You were wonderful this year.'],
+      ['我的名单上，你的名字写在最前面。', 'Your name is right at the top of my list.'],
+      ['愿你想要的都在路上，拥有的都在身边。', 'May all you wish for be on its way, and all you have stay close.']
+    ].map(swap)
+  });
+  P_(LOOKS.snowman, {
+    x: 6.1,
+    z: 0,
+    yaw: Math.PI / 2,
+    pose: 'hop',
+    name: ['雪人先生', 'Mr. Snowman'],
+    greetR: 3.8,
+    g: 'm',
+    lang: 'en',
+    voice: 'snowman',
+    lines: [
+      [
+        '我是雪人先生！我从不怕冷，可见到你，心里还是一暖。',
+        "I'm Mr. Snowman! I never feel the cold, but seeing you still warms me up."
+      ],
+      ['趁我还没化，先祝你圣诞快乐！', 'Before I melt: Merry Christmas!'],
+      ['胡萝卜鼻子是我最骄傲的地方。', 'My carrot nose is my pride and joy.']
+    ].map(swap)
+  });
   const carols = [
     [
       'en',
@@ -513,10 +498,14 @@ function buildNPCs() {
   ].forEach(([r, d, sp], i) => {
     const [lang, g, pair] = skaters[i];
     P_(
-      lookFor(g, 'adult', {
-        hat: pick(g === 'f' ? ['beanie', 'earmuff', 'bow'] : ['beanie', 'earmuff']),
-        scarf: pick(SCARFS)
-      }),
+      Object.assign(
+        lookFor(g, 'adult', {
+          hat: pick(g === 'f' ? ['beanie', 'earmuff', 'bow'] : ['beanie', 'earmuff']),
+          scarf: pick(SCARFS),
+          props: ['skates']
+        }),
+        i ? {} : LOOKS.skater
+      ),
       Object.assign(
         {
           x: POND.x + r,
@@ -538,7 +527,7 @@ function buildNPCs() {
   });
   /* a child making a snowman, a couple in the gazebo */
   P_(
-    lookFor('f', 'child', { hat: 'beanie' }),
+    lookFor('f', 'child', { ...LOOKS.kid }),
     Object.assign(
       {
         x: PK.snow.x - 0.8,
@@ -571,7 +560,7 @@ function buildNPCs() {
   [-0.35, 0.75].forEach((dz, i) => {
     const [g, pair] = gaz[i];
     P_(
-      lookFor(g, 'adult'),
+      Object.assign(lookFor(g, 'adult'), g === 'f' ? LOOKS.lady : LOOKS.man),
       Object.assign(
         {
           x: GAZEBO.x - 1.25,
