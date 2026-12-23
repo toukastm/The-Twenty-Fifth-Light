@@ -130,7 +130,6 @@ async function skyScene() {
   hold();
   noteEl.classList.remove('on');
   live.noteT = 0;
-  const g0 = STORY.goalT;
   music('s-hope');
   await cap('二十四盏，全都找到了。', 'Twenty-four. You found every one.', 2.6);
   SKY.k.fill(0);

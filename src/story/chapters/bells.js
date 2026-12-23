@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { late, provide } from '../../core/late.js';
+import { provide } from '../../core/late.js';
 import '../../engine/lod.js'; // evaluation order: the loader awaits that module first
 import { $, Batch, G, MAT, NI, damp } from '../../core/kit.js';
 import { colBox } from '../../core/collision.js';

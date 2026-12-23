@@ -1,4 +1,4 @@
-import { late, provide } from '../core/late.js';
+import { provide } from '../core/late.js';
 import '../engine/lod.js'; // evaluation order: the loader awaits that module first
 
 /* ---------- the twenty-four paper stars: one advent note each, in order of the days.

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { late, provide } from '../../core/late.js';
+import { provide } from '../../core/late.js';
 import { IS_SMALL, NI, lerp } from '../../core/kit.js';
 import { MAP } from '../../core/collision.js';
 import { ROAD_RECTS, onRoad, scene } from '../../world/map.js';
@@ -208,7 +208,7 @@ const DESK = (() => {
       g.lineWidth = 5;
       g.strokeRect(22, 22, w - 44, h - 44);
     });
-    const b = add(new THREE.BoxGeometry(W, 0.05, D), paper, 0, 0.03, HZ + D / 2);
+    add(new THREE.BoxGeometry(W, 0.05, D), paper, 0, 0.03, HZ + D / 2);
     add(
       new THREE.PlaneGeometry(W - 0.02, D - 0.02).rotateX(-Math.PI / 2),
       std({ map: floor, roughness: 0.95 }),
@@ -378,7 +378,7 @@ const DESK = (() => {
     spotL.target.position.set(0.1, 0, -0.2);
     warm.position.set(2.2, 3.1, 0.4);
     /* things left on the desk */
-    const mug = add(
+    add(
       new THREE.LatheGeometry(
         [
           [0, 0],
@@ -757,7 +757,6 @@ const DESK = (() => {
       A.uniforms.uTime.value += dt;
     },
     async goodnight() {
-      const a = spotL.intensity;
       D.shot(null, null, [0.4, 1.9, 3.2], [0, 0.6, -0.4], 2.6);
       fadeEl.style.background = '#fff4dc';
       await wait(1.2);

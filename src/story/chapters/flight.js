@@ -36,7 +36,6 @@ export const WORLD = (() => {
     DZ = 0,
     W = 0,
     X0 = 0,
-    chars = [],
     lands = [],
     litA = [],
     lit = 0,
@@ -55,14 +54,11 @@ export const WORLD = (() => {
     vy = 0,
     speed = 14,
     tunei = 0,
-    thrown = 0,
     cool = 0,
     spV,
     spI = 0,
-    top = 0,
-    end = 0;
-  const H = 300,
-    SP = 13.6;
+    top = 0;
+  const SP = 13.6;
   const MATW = new THREE.MeshLambertMaterial({ vertexColors: true });
   MATW.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader
@@ -1468,7 +1464,6 @@ export const WORLD = (() => {
       mouse.on = true;
     }
   });
-  const downs = new Map();
   canvas.addEventListener('pointerdown', e => {
     if (!running) return;
     if (e.pointerType === 'mouse' || e.clientX > innerWidth * 0.45) toss();
@@ -1847,7 +1842,6 @@ export const WORLD = (() => {
     /* come round in front: a face, and behind it everything that is lit */
     {
       let k = again ? 0.6 : 0;
-      const z0 = sz;
       camMode = dt => {
         k = Math.min(1, k + dt / 4.2);
         const e = ease(k),

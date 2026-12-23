@@ -1,6 +1,6 @@
 /* The quiet pause. The clock of the game stops, the music with it, and nothing is drawn (see frame() in engine/loop.js),
    so a card left open on a table costs nothing. */
-import { late, provide } from '../core/late.js';
+import { provide } from '../core/late.js';
 import { live } from '../core/live.js';
 import '../engine/lod.js'; // evaluation order: the loader awaits that module first
 import { $ } from '../core/kit.js';

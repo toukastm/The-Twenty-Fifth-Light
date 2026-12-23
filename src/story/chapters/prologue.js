@@ -17,7 +17,7 @@ import { DARK, WAVE, moodSet } from '../mood.js';
 import { shot } from '../camera.js';
 import { cap, capEl, choose, fade, fadeEl, hold, release, say } from '../dialogue.js';
 import { setGoal, spot, unspot } from '../goals.js';
-import { closer, converse, faceTo, putPlayer, stand, walkTo } from '../blocking.js';
+import { closer, converse, putPlayer, stand, walkTo } from '../blocking.js';
 import { save } from '../save.js';
 import { glimSound, music } from '../score.js';
 import { dress } from '../wardrobe.js';

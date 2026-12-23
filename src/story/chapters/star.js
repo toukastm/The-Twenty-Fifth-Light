@@ -1,7 +1,7 @@
 import { late, provide } from '../../core/late.js';
 import { live } from '../../core/live.js';
 import '../../engine/lod.js'; // evaluation order: the loader awaits that module first
-import { $, IS_SMALL, TAU, damp, lerp, pick } from '../../core/kit.js';
+import { $, IS_SMALL, TAU, damp, lerp } from '../../core/kit.js';
 import { canvas, renderer } from '../../engine/renderer.js';
 import { Vec } from '../../engine/lighting.js';
 import { pavement } from '../../world/streets.js';
@@ -11,6 +11,7 @@ import { P, player } from '../../player/input.js';
 import { sparkle } from '../../fx/particles.js';
 import { cardBus, cel, jingle, noise, ok, sfxBus } from '../../audio/sound.js';
 import { NOTE } from '../../audio/music.js';
+import { glyph } from '../../ui/device.js';
 import { showBubble } from '../../ui/hud.js';
 import { clock } from '../../characters/behaviour.js';
 import { dust } from '../../spectacle/trails.js';
@@ -111,7 +112,7 @@ export function treeStage() {
 export const holdEl = $('#holdUI');
 export const HOLDING = { on: false };
 export function holdUI(zh, en) {
-  holdEl.innerHTML = '<b>' + zh + '</b><small>' + en + '</small><i></i>';
+  holdEl.innerHTML = '<b>' + glyph('go') + zh + '</b><small>' + en + '</small><i></i>';
   holdEl.hidden = false;
   HOLDING.on = false;
   const mode = {
@@ -150,7 +151,6 @@ async function ascend() {
   unspot(liftSpot);
   hold();
   setGoal('');
-  const all = Object.values(CAST);
   await walkTo(0, 8.2, 2.4, Math.PI);
   shot(new Vec(5.4, 2.1, 12.6), new Vec(0, 2.1, 6.4), 1.8);
   GL.at = new Vec(0.1, 1.95, 7.5);
@@ -183,8 +183,7 @@ async function ascend() {
   let u = 0,
     idle = 0;
   const done = holdUI('按住，向上', 'Hold to rise'),
-    bar = holdEl.querySelector('i'),
-    y0 = P.baseShow;
+    bar = holdEl.querySelector('i');
   GL.at = () => _gv.set(player.x + Math.sin(player.yaw) * 0.42, player.y + 2.2, player.z + Math.cos(player.yaw) * 0.42);
   const pos = (k, o) => {
       const a = k * TAU * 2.25,
@@ -387,14 +386,15 @@ async function ascend() {
   }
   if (ok()) hohoho();
   document.body.classList.add('shout');
-  for (const [nat, zh, en] of [
-    ['Santa!', '圣诞老人！', 'Santa Claus!'],
-    ['Père Noël !', '是圣诞老人！', 'It’s Father Christmas!'],
-    ['Der Weihnachtsmann!', '真的是圣诞老人！', 'It really is Santa!'],
-    ['Julemanden!', '他来了！', 'He came!']
+  for (const [lang, ...shout] of [
+    ['en', 'It’s Santa!', '是圣诞老人！'],
+    ['fr', 'Le Père Noël !', 'It’s Father Christmas!', '真的是圣诞老人！'],
+    ['de', 'Der Weihnachtsmann!', 'It really is Santa!', '圣诞老人！是他！'],
+    ['da', 'Julemanden! Han kom!', 'Santa! He came!', '圣诞老人！他来了！']
   ]) {
-    const n = pick(crowd.filter(c => c.c.root.visible) || crowd);
-    showBubble(n, [nat, zh]);
+    const seen = crowd.filter(c => c.c.root.visible && !c.who),
+      own = seen.filter(c => c.lang === lang);
+    showBubble(own.length ? own[Math.floor(Math.random() * own.length)] : (seen[0] ?? crowd[0]), shout);
     await wait(0.75);
   }
   wait(3).then(() => document.body.classList.remove('shout'));

@@ -1,15 +1,16 @@
 import * as THREE from 'three';
 import { late, provide } from '../../core/late.js';
 import '../../engine/lod.js'; // evaluation order: the loader awaits that module first
-import { $, Batch, G, MAT_IN, TAU, angWrap, clamp, lerp } from '../../core/kit.js';
+import { $, Batch, G, MAT_IN, angWrap, clamp, lerp } from '../../core/kit.js';
 import { TICKS } from '../../core/culling.js';
 import { scene } from '../../world/map.js';
 import { Vec } from '../../engine/lighting.js';
 import { dom } from '../../world/landmark.js';
-import { hLocal, hWorld } from '../../world/scenery.js';
+import { hWorld } from '../../world/scenery.js';
 import { P, player } from '../../player/input.js';
 import { sparkle } from '../../fx/particles.js';
 import { cardBus, cel, ok } from '../../audio/sound.js';
+import { glyph } from '../../ui/device.js';
 import { NOTE } from '../../audio/music.js';
 import { STORY, tween, until, wait } from '../clock.js';
 import { roomView, shot } from '../camera.js';
@@ -145,7 +146,8 @@ async function chenTalk() {
     1.6,
     { sway: 0.012 }
   );
-  const keep = until(() => {
+  /* the seat is higher than the floor, for as long as you are in it */
+  until(() => {
     if (!P.house) return true;
     player.y = 0.16;
     P.vy = 0;
@@ -232,7 +234,6 @@ async function chenTalk() {
   music('off');
   await wait(0.2);
   await fade(0, 1);
-  let wound = false;
   const q = await choose([
     ['这块表……是我的。', 'That watch… it’s mine.'],
     ['她都讲了些什么？', 'What did she talk about?'],
@@ -316,6 +317,7 @@ async function windBox() {
   };
   STORY.mode = mode;
   hEl.querySelector('p').innerHTML = '他递给你一只八音盒。<small>He hands you a music box.</small>';
+  hEl.querySelector('b').innerHTML = glyph('go') + '上一圈发条 · Wind it';
   while (n < N.length) {
     let T = 0;
     await until(dt => {

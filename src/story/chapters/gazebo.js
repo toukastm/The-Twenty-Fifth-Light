@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { late, provide } from '../../core/late.js';
+import { provide } from '../../core/late.js';
 import '../../engine/lod.js'; // evaluation order: the loader awaits that module first
 import { G, TAU, damp, lerp } from '../../core/kit.js';
 import { blocked, colCircle } from '../../core/collision.js';
@@ -119,8 +119,6 @@ function gazStage() {
   if (STORY.done.gazMet) ringOpen();
 }
 async function gazTalk() {
-  const L = CAST.lady,
-    M = CAST.man;
   hold();
   const n = innerWidth < innerHeight;
   shot(

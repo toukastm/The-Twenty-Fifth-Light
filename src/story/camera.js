@@ -162,8 +162,7 @@ export function closeShot(who, other, o = {}) {
 /* inside a house: a camera that looks into a face, past whoever sits or stands opposite, with nothing hanging, standing or built
    in between. Every candidate is checked with real rays from the eyes, so garlands and chandeliers count as much as walls do */
 export function roomView(h, who, seat, y, more = []) {
-  const u = h.asset.userData,
-    n = innerWidth < innerHeight,
+  const n = innerWidth < innerHeight,
     m = { x: (who.x + seat.x) / 2, z: (who.z + seat.z) / 2 },
     list = [],
     solid = [];

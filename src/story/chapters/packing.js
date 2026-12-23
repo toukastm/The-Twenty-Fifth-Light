@@ -220,8 +220,7 @@ async function packing(from = 'packing') {
     await wait(0.6);
     await say('chen', '来得及。这一夜，已经还回来了。', 'There’s time. The night has been given back.');
   }
-  const r = SLEIGH.root,
-    x = -9.2,
+  const x = -9.2,
     z = 13.6;
   shot(new Vec(-4.4, 2.4, 20.6), new Vec(x + 1, 1.3, z), from === 'packing' ? 1.8 : 0);
   await wait(1);

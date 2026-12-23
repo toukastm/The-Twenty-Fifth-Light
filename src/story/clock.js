@@ -1,6 +1,5 @@
-import { late, provide } from '../core/late.js';
+import { provide } from '../core/late.js';
 import '../engine/lod.js'; // evaluation order: the loader awaits that module first
-import { $ } from '../core/kit.js';
 
 /* =====================================================================================
    第二十五盏灯 · THE TWENTY-FIFTH LIGHT
@@ -45,7 +44,6 @@ export const STORY = {
   blank: true,
   goal: null
 };
-const BEL = $('#story');
 export const ease = x => x * x * (3 - 2 * x),
   easeOut = x => 1 - Math.pow(1 - x, 3),
   easeIn = x => x * x * x;

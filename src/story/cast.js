@@ -96,7 +96,7 @@ function storyGreet(n) {
     n.cool = 4;
     return true;
   }
-  n.focusT = 2.4;
+  n.focusT = n.pose === 'sit' ? 0 : 2.4; // someone in a chair answers without turning the chair round
   n.cool = 26;
   n.ready = false;
   if (STORY.done.night) n.c.happyT = 1.6;

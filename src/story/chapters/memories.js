@@ -140,7 +140,7 @@ export async function memory(id, meanwhile) {
       c.lift = 0.28;
       c.wt = i;
     });
-    const e = M.actor(CAST.ella.c.look, 0, 0.95, Math.PI);
+    M.actor(CAST.ella.c.look, 0, 0.95, Math.PI);
     const r = M.actor(RED(), -0.95, 1.75, Math.PI - 0.5);
     M.cam([0.8, 1.5, 5.2], [0, 1.2, 0], [-1.5, 1.4, 4], [0, 1.25, 0], 13);
     M.step(0.2);

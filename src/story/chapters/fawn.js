@@ -401,7 +401,6 @@ function fawnBolt() {
 }
 function fawnNext() {
   const F = FAWN,
-    a = FAWN_AT[F.stage],
     b = FAWN_AT[++F.stage];
   F.hop = 0.5;
   F.st = 'run';
