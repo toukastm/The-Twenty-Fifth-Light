@@ -41,7 +41,7 @@ function storyStep(dt, t) {
   ringStep(dt, t);
   tickStep(dt);
   wishStep();
-  nearStep(dt, t);
+  nearStep(dt);
   uiStep(dt);
   if (live.noteT > 0 && (live.noteT -= dt) <= 0) {
     noteEl.classList.remove('on');

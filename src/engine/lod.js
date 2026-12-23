@@ -350,7 +350,8 @@ await stage(88, '整理林带 · Winter forest');
 const wood = [],
   sceneryRoad = [],
   treeNodes = [];
-for (const root of [forest, parkConifers]) {
+staticSet(forest); // chooses its own likenesses, see world/forest.js
+for (const root of [parkConifers]) {
   root.traverse(o => {
     if (!o.isMesh) return;
     const name = o.name.split('·')[0],

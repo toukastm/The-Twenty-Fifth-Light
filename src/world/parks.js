@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import { late } from '../core/late.js';
 import { live } from '../core/live.js';
 import './houses.js'; // evaluation order: the loader awaits that module first
-import { G, MAT, TAU, lerp, rand, torusG } from '../core/kit.js';
+import { G, MAT, TAU, lerp, rand } from '../core/kit.js';
 import { MAP, TCFG, colBox, colCircle } from '../core/collision.js';
+import { GLOW_MAT } from '../core/glow-points.js';
 import { CULL, chunkedMesh } from '../core/culling.js';
-import { BULBS, STATIC, scene } from './map.js';
+import { BULBS, LIGHT_COLS, STATIC, scene } from './map.js';
 import { A } from '../engine/lighting.js';
 import { parkTrees, streetRoot } from './streets.js';
+import { pondBank } from './terrain/relief.js';
 import { freezeBranch, sectors } from './forest.js';
 import { bench, festoon, pine, snowman } from './scenery.js';
 import { PINE, warmGlow } from './christmas-tree.js';
@@ -54,15 +56,49 @@ function parkEdge(p, b) {
 }
 {
   const b = STATIC;
-  for (const p of MAP.parks) {
-    parkEdge(p, b);
-    b.add(G.box, p.x, 0.012, p.z, p.rect.x1 - p.rect.x0 - 1, 0.02, p.rect.z1 - p.rect.z0 - 1, 0xf2f6ff);
-  }
+  for (const p of MAP.parks) parkEdge(p, b);
   /* skating pond */
-  b.add(G.cyl, POND.x, 0.04, POND.z, POND.r, 0.06, POND.r, 0xbfe0f2, { glow: 0.18 });
-  b.add(torusG(0.12, TAU, 6, 40), POND.x, 0.06, POND.z, POND.r + 0.15, POND.r + 0.15, POND.r + 0.15, 0xf4f7ff, {
-    rx: Math.PI / 2
-  });
+  scene.add(
+    A.createPondIce({
+      radius: POND.r + 0.4,
+      ring: {
+        radius: POND.r + 1.2,
+        height: 1.38,
+        sag: 0.7,
+        spans: 10,
+        bulbs: 6,
+        colours: LIGHT_COLS,
+        on: GLOW_MAT.uniforms.uOn
+      }
+    }).userData.place(POND.x, 0.071, POND.z),
+    A.createSnowRing({
+      x: POND.x,
+      z: POND.z,
+      r0: 6.6,
+      r1: 9.25,
+      height: (x, z) => pondBank(Math.hypot(x - POND.x, z - POND.z), x, z)
+    })
+  );
+  /* last summer's reeds stand frozen in at the two quiet ends */
+  {
+    const r = A.utils.rng(806);
+    for (const [cx, cz, n] of [
+      [POND.x - 5.9, POND.z - 4.4, 17],
+      [POND.x + 5.2, POND.z - 5.3, 12]
+    ])
+      for (let i = 0; i < n; i++) {
+        const x = cx + r(-1, 1) * r(0.2, 1),
+          z = cz + r(-1, 1) * r(0.2, 1),
+          h = r(0.7, 1.5),
+          tilt = { rx: r(-0.13, 0.13), rz: r(-0.13, 0.13) };
+        b.add(G.cylL, x, 0.05 + h / 2, z, 0.009, h, 0.009, 0x8d7a56, tilt);
+        if (r() < 0.55) {
+          const at = [x - Math.sin(tilt.rz) * h * 0.5, 0.05 + h, z + Math.sin(tilt.rx) * h * 0.5];
+          b.add(G.cylL, at[0], at[1], at[2], 0.024, 0.2, 0.024, 0x3f2a1c, tilt);
+          b.add(G.sphL, at[0], at[1] + 0.11, at[2], 0.03, 0.026, 0.03, 0xe6ecfa);
+        }
+      }
+  }
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * TAU,
       x = POND.x + Math.cos(a) * (POND.r + 1.2),

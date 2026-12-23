@@ -5,6 +5,7 @@ import { MAP } from '../core/collision.js';
 import { CULL } from '../core/culling.js';
 import { scene } from './map.js';
 import { A, stage } from '../engine/lighting.js';
+import { gridLines, inField, pondBank, snowCover, snowHeight } from './terrain/relief.js';
 
 export const parkTrees = [],
   roadBands = [],
@@ -78,7 +79,7 @@ for (const [j, r] of MAP.roads.entries()) {
   span(a, r.a1);
   await stage(40 + ((j + 1) / MAP.roads.length) * 6, '铺设街道 · ' + r.name);
 }
-export function pavement(x, z) {
+function paving(x, z) {
   const rr = x * x + z * z;
   if (rr < 23.95 ** 2) return 0.019 + 0.03 * (1 - rr / 576);
   for (const a of roadBands) {
@@ -88,9 +89,20 @@ export function pavement(x, z) {
     return q > a.hw + 0.03 ? 0.18 + 0.012 * (q - a.hw) : Math.max(0.033, 0.118 - 0.075 * (q / a.hw) ** 2);
   }
   for (const a of junctions) if (Math.abs(a.x - x) < a.w / 2 && Math.abs(a.z - z) < a.d / 2) return a.y;
-  if (Math.hypot(x - 32, z - 31) < 7.2) return 0.071;
-  if (Math.hypot(x + 32, z - 93) < 3.6) return 0.201;
-  return 0;
+  return -1;
 }
-export const ground = A.createSnowGround({ flat: 208, y0: -0.012, seed: 4.4 });
+/** where a foot comes to rest: on ice, on boards, on setts, or on whatever snow lies there */
+export function pavement(x, z) {
+  if (Math.hypot(x + 32, z - 93) < 3.6) return 0.201;
+  const pond = Math.hypot(x - 32, z - 31);
+  if (pond < 9.3) return Math.max(0.071, pondBank(pond, x, z));
+  return Math.max(paving(x, z), ground.userData.heightAt(x, z));
+}
+export const ground = A.createSnowfield({
+  xs: gridLines('x'),
+  zs: gridLines('z'),
+  height: snowHeight,
+  cover: snowCover,
+  within: inField
+});
 scene.add(ground);
