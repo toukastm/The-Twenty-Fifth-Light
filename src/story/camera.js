@@ -10,7 +10,7 @@ import { hLocal, hWorld } from '../world/scenery.js';
 import { NPCS } from '../characters/townsfolk.js';
 import { CAM, P, player } from '../player/input.js';
 import { calm } from '../ui/prefs.js';
-import { camHit } from '../player/navigation.js';
+import { FRONT, camHit } from '../player/navigation.js';
 import { clock } from '../characters/behaviour.js';
 import { TOUR, startBlend } from '../spectacle/spectacle.js';
 import { STORY, ease, until } from './clock.js';
@@ -97,8 +97,8 @@ function clearView() {
       dz = c.z - cz,
       a = dx * ux + dz * uz;
     if (n.quiet || n.staged || n.focusT > 5) {
-      /* people with a place in the scene stay in it, unless they are a back of the head against the lens */
-      if (Math.hypot(dx, dz) < 2 && Math.hypot(c.x - SC.l.x, c.z - SC.l.z) > 1.3) c.root.visible = false;
+      /* people with a place in the scene stay in it, unless they are a silent back of the head against the lens */
+      if (c.talkT <= 0 && Math.hypot(dx, dz) < 2 && Math.hypot(c.x - SC.l.x, c.z - SC.l.z) > 1.3) c.root.visible = false;
       continue;
     }
     if (Math.hypot(dx, dz) < 2.7 || (a > 0 && a < far && Math.abs(dx * uz - dz * ux) < 0.9 + a * 0.28))
@@ -188,15 +188,19 @@ export function closeShot(who, other, o = {}) {
   };
 }
 /* inside a house: a camera that looks into a face, past whoever sits or stands opposite, with nothing hanging, standing or built
-   in between. Every candidate is checked with real rays from the eyes, so garlands and chandeliers count as much as walls do */
-export function roomView(h, who, seat, y, more = []) {
+   in between. Every candidate is checked with real rays from the eyes, so garlands and chandeliers count as much as walls do.
+   `back` is how much of what is right behind the one opposite may be in the way: a chair she sits in, but not a wall */
+export function roomView(h, who, seat, y, more = [], back = 0.75) {
   const n = innerWidth < innerHeight,
     m = { x: (who.x + seat.x) / 2, z: (who.z + seat.z) / 2 },
     list = [],
     solid = [];
+  const leaf = h.asset.userData.parts.door;
+  leaf.visible = false; // it is about to fall shut
   h.asset.traverseVisible(o => {
     if (o.isMesh && !o.material.transparent) solid.push(o);
   });
+  leaf.visible = true;
   solid.push(...more);
   who.root.updateWorldMatrix(true, true);
   const hb = new THREE.Box3().setFromObject(who.headMesh),
@@ -216,7 +220,7 @@ export function roomView(h, who, seat, y, more = []) {
         const a = (k * TAU) / 48,
           w = { x: m.x + Math.sin(a) * R, z: m.z + Math.cos(a) * R },
           l = hLocal(h, w.x, w.z);
-        if (Math.abs(l.x) > h.W / 2 - 0.42 || l.z > h.D / 2 - 0.42 || l.z < -h.D / 2 + 0.42) continue;
+        if (Math.abs(l.x) > h.W / 2 - 0.42 || l.z > FRONT[h.v] - 0.42 || l.z < -h.D / 2 + 0.42) continue;
         const th = Math.abs(angWrap(Math.atan2(w.x - who.x, w.z - who.z) - who.yaw)),
           sep = Math.abs(angWrap(Math.atan2(who.x - w.x, who.z - w.z) - Math.atan2(seat.x - w.x, seat.z - w.z)));
         if (th > 1.35 || sep < (n ? 0.26 : 0.3) || sep > (n ? 0.62 : 0.95)) continue;
@@ -243,7 +247,7 @@ export function roomView(h, who, seat, y, more = []) {
       d.copy(cam_).sub(p);
       const L = d.length();
       ray.set(p, d.multiplyScalar(1 / L));
-      ray.near = p === other ? 0.75 : 0.04;
+      ray.near = p === other ? back : 0.04;
       ray.far = L + 0.25;
       if (ray.intersectObjects(solid, false).length) {
         ok_ = false;

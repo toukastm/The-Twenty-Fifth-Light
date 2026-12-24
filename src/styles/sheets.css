@@ -132,6 +132,11 @@
 #bag .sent {
   opacity: 0.4;
 }
+/* on a small screen the letters scroll and the way out stays in reach */
+#bag .plate {
+  position: sticky;
+  bottom: 0;
+}
 #bag .tip {
   text-align: center;
 }
@@ -632,7 +637,7 @@
     margin-bottom: 9px;
   }
 }
-@media (max-height: 500px) {
+@media (max-height: 500px), (max-height: 640px) and (min-width: 821px) {
   .over {
     padding-block: 8px;
   }

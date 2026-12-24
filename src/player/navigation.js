@@ -125,11 +125,13 @@ export function updateDoors(dt) {
       h.near = false;
       continue;
     }
-    const trigger = !late.TOUR.lock && h.nav.door(footpoint),
+    const l = hLocal(h, player.x, player.z),
+      /* while two people talk indoors the door falls shut: it keeps the cold out, and itself out of the picture */
+      shut = late.TOUR.lock || (late.STORY.lock && h === P.house && l.z < FRONT[h.v] - 0.9),
+      trigger = !shut && h.nav.door(footpoint),
       prev = h.doorK;
     let approaching = false;
-    if (!trigger && P.base < 1.2 && !late.TOUR.lock) {
-      const l = hLocal(h, player.x, player.z);
+    if (!shut && !trigger && P.base < 1.2) {
       approaching = u.entrances.some(
         e => Math.abs(l.x - e.position.x) < e.width * 0.5 + 0.44 && l.z > e.position.z - 2.2 && l.z < e.outside.z + 1.1
       );
@@ -143,6 +145,8 @@ export function updateDoors(dt) {
     h.near = u.interiorGroup.visible = h.doorK > 0 || P.active === h || !!h.restore;
   }
 }
+/* how far the front of each kind of house stands from its middle */
+export const FRONT = [5.2, 5.2, 5.42, 4.35, 5.2];
 export function camHit(x, y, z) {
   const dx = x - BUS.x,
     dz = z - BUS.z,
@@ -157,7 +161,7 @@ export function camHit(x, y, z) {
       if (Math.abs(Math.abs(x) - 7.5) < 4.9 && Math.abs(l - 22.3) < 5 && y < 64) return true;
     } else if (y < h.H) {
       const q = hLocal(h, x, z);
-      if (Math.abs(q.x) < h.W * 0.5 - 0.18 && q.z > -5.18 && q.z < [5.2, 5.2, 5.42, 4.35, 5.2][h.v]) return true;
+      if (Math.abs(q.x) < h.W * 0.5 - 0.18 && q.z > -5.18 && q.z < FRONT[h.v]) return true;
     }
   }
   return (hyp(x, z) < 3.75 && y < 18.83) || behindProp(x, y, z);

@@ -219,7 +219,7 @@ async function giveLetter(n) {
     faceChar(n.c);
     n.baseYaw = Math.atan2(player.x - n.c.x, player.z - n.c.z);
     n.c.yaw = n.baseYaw;
-    shot(roomView(n.house, n.c, player, n.c.lift), new Vec(n.c.x, n.c.lift + 1.08, n.c.z), 0.9, { sway: 0.012 });
+    shot(roomView(n.house, n.c, player, n.c.lift, [], 0.3), new Vec(n.c.x, n.c.lift + 1.08, n.c.z), 0.9, { sway: 0.012 });
   } else converse(n, 0.9);
   const done = () => {
     n.role = was.role;

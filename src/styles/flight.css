@@ -104,6 +104,10 @@
   font-size: var(--t-small);
   line-height: 1.7;
 }
+/* on a low screen the words would run into the line of keys below them */
+body.fly:not(.cine) #cap {
+  bottom: max(12.5vh, calc(var(--sb) + 76px));
+}
 body.flown #flight .keys {
   opacity: 0;
   transition: opacity var(--slow);
