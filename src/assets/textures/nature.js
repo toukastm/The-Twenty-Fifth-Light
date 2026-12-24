@@ -1,6 +1,16 @@
 import * as THREE from 'three';
 import { TAU, clamp, hash2, lerp, phoneScreen, rng, smooth } from '../core/geometry.js';
-import { makeCanvas, mixTexel, noiseFields, sampleNoise, setTexel, surface, texOf, textures, twoChannels } from './masonry.js';
+import {
+  makeCanvas,
+  mixTexel,
+  noiseFields,
+  sampleNoise,
+  setTexel,
+  surface,
+  texOf,
+  textures,
+  twoChannels
+} from './masonry.js';
 const { PI, sin, cos, sqrt, abs, min, max, floor, pow } = Math;
 
 /* ---------- Procedural textures: needles, bark, iron, ribbon, gift wrap ---------- */

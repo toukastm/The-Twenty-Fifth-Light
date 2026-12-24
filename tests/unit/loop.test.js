@@ -66,6 +66,7 @@ describe('the main loop', () => {
         storyStep: dt => count('storyStep', [dt]),
         storyFrame: dt => !!fakes.late.ALT && (count('storyFrame', [dt]), true),
         storyCam: () => true,
+        warmStep() {},
         storyRender: () => count('storyRender', [])
       }
     };
