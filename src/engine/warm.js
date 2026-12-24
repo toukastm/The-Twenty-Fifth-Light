@@ -7,6 +7,8 @@ import { camera, renderer } from './renderer.js';
 import { SOFTWARE } from './post/means.js';
 import { compileFor, forPicture, post } from './post/pipeline.js';
 import { likenesses } from './lod.js';
+import { tuneRooms } from '../audio/engine.js';
+import { cutPatterns } from '../characters/people/crowd.js';
 import { pictures } from './thrift.js';
 import { SLEIGH } from '../spectacle/sleigh.js';
 import { MEM } from '../story/memory-stage.js';
@@ -79,6 +81,8 @@ function* cast(sc, cam, guests = []) {
   }
 }
 export function* programme() {
+  yield* tuneRooms();
+  yield* cutPatterns();
   for (const t of pictures) {
     renderer.initTexture(t);
     yield;

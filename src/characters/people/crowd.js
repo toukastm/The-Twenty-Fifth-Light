@@ -9,12 +9,12 @@ import { PEOPLE_MAT, RIG_TEX, ROWS, TONE_TEX } from './fabric.js';
 import { figureGeometry } from './figure.js';
 import { FACE_TEXEL, RIG_TEXELS, TONE_TEXELS } from './skeleton.js';
 
+export const EVERYBODY = [];
 const RIG = RIG_TEX.image.data,
   TONES = TONE_TEX.image.data,
   RW = RIG_TEXELS * 4,
   TW = TONE_TEXELS * 4,
   owners = new Array(ROWS).fill(null),
-  EVERYBODY = [],
   KEEP = 26; // how many close meshes are kept at once
 let stamp = 0,
   freed = 0,
@@ -118,6 +118,15 @@ export function unpick(p) {
   p.mesh.count = 0;
   p.mesh.visible = false;
 }
+/* cut every pattern anybody wears ahead of time, one person after another: the first of a kind costs a frame */
+export function* cutPatterns() {
+  for (const p of [...EVERYBODY]) {
+    figureGeometry(p.look, p.shape, 1).dispose();
+    yield;
+    coarse(p);
+    yield;
+  }
+}
 /* leave for good (or until somebody updates them again) */
 export function dismiss(p) {
   release(p);
@@ -134,7 +143,8 @@ export function upClose(p) {
 }
 
 /* ---------- the rest of the town ---------- */
-export const CROWD = new THREE.BatchedMesh(ROWS, 250000, 900000, PEOPLE_MAT);
+/* room for the two hundred who live here, each in clothes of their own; it grows if a story brings many more */
+export const CROWD = new THREE.BatchedMesh(ROWS, 350000, 1400000, PEOPLE_MAT);
 CROWD.name = 'townsfolk far away';
 CROWD.frustumCulled = CROWD.perObjectFrustumCulled = CROWD.sortObjects = false;
 CROWD.receiveShadow = true;
@@ -146,8 +156,15 @@ scene.add(CROWD);
   for (let i = 0; i < ROWS; i++) CROWD.setVisibleAt(CROWD.addInstance(id), false);
 }
 function coarse(p) {
-  if (p.farShape < 0) p.farShape = CROWD.addGeometry(figureGeometry(p.look, p.shape, 0));
-  return p.farShape;
+  if (p.farShape >= 0) return p.farShape;
+  const g = figureGeometry(p.look, p.shape, 0),
+    v = g.attributes.position.count,
+    i = g.index.count;
+  if (CROWD.unusedVertexCount < v || CROWD.unusedIndexCount < i) {
+    const has = CROWD.geometry;
+    CROWD.setGeometrySize(Math.ceil(has.attributes.position.count * 1.25) + v, Math.ceil(has.index.count * 1.25) + i);
+  }
+  return (p.farShape = CROWD.addGeometry(g));
 }
 
 const _p = new THREE.Vector3(),

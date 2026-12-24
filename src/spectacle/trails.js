@@ -216,7 +216,7 @@ export function spsUpdate(dt, t) {
       z = S.p[j + 2];
     const dx = x - cx,
       dz = z - cz,
-      rr = Math.hypot(dx, dz) + 1;
+      rr = Math.sqrt(dx * dx + dz * dz) + 1;
     const sw = Math.sin(t * 1.3 + S.ph[i]) * ps.sway,
       vt = ps.vortex * (0.6 + rr / 30);
     x += (sw * 0.6 + (-dz / rr) * vt + 0.15) * dt;

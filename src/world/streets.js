@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import './landmark.js'; // evaluation order: the loader awaits that module first
-import { lerp } from '../core/kit.js';
+import { hyp, lerp } from '../core/kit.js';
 import { MAP } from '../core/collision.js';
 import { CULL } from '../core/culling.js';
 import { scene } from './map.js';
@@ -93,8 +93,8 @@ function paving(x, z) {
 }
 /** where a foot comes to rest: on ice, on boards, on setts, or on whatever snow lies there */
 export function pavement(x, z) {
-  if (Math.hypot(x + 32, z - 93) < 3.6) return 0.201;
-  const pond = Math.hypot(x - 32, z - 31);
+  if (hyp(x + 32, z - 93) < 3.6) return 0.201;
+  const pond = hyp(x - 32, z - 31);
   if (pond < 9.3) return Math.max(0.071, pondBank(pond, x, z));
   return Math.max(paving(x, z), ground.userData.heightAt(x, z));
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ChristmasAssets, ChristmasAnimals } from '../assets/index.js';
 import { late } from '../core/late.js';
 import { live } from '../core/live.js';
-import { $, IS_SMALL, damp } from '../core/kit.js';
+import { $, IS_SMALL, damp, hyp } from '../core/kit.js';
 import { TCFG } from '../core/collision.js';
 import { scene } from '../world/map.js';
 import { commitSize, renderer } from './renderer.js';
@@ -96,7 +96,7 @@ export function lightStep(dt, t) {
   if (live.lightTick <= 0) {
     live.lightTick = 0.12;
     for (const s of sources) {
-      const d = Math.hypot(s.p.x - late.player.x, s.p.z - late.player.z, s.p.y - late.P.base);
+      const d = hyp(s.p.x - late.player.x, s.p.z - late.player.z, s.p.y - late.P.base);
       s.weight =
         s.kind === 'glim'
           ? late.GL.k > 0.05

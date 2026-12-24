@@ -3,11 +3,12 @@
      node tools/lab/lab.mjs eval --port 9500 tools/lab/scripts/perf.mjs views [auto|full|low] [view…]
           draw calls, triangles, programs, textures and memory for the standard views, with the largest contributors
      … perf.mjs step      processor time of one step() by module and by function, and what it allocates
+     … perf.mjs spikes    a walk round the town: the steps that took much longer than their neighbours, and what they did
      … perf.mjs load      where the time goes between the first line of code and "ready"
      … perf.mjs programs  every compiled shader program, grouped, with what tells it from its neighbours
      … perf.mjs soak [minutes]   what grows during a long evening in town
 
-   Several can be asked for at once. step and load rebuild dist/ without minifying, to be able to name functions; `lab.mjs reload` puts the real build back.
+   Several can be asked for at once. step, spikes and load rebuild dist/ without minifying, to be able to name functions; `lab.mjs reload` puts the real build back.
    Numbers of record are kept in docs/PERFORMANCE.md. */
 import { readFileSync, readdirSync } from 'node:fs';
 import { SourceMap } from 'node:module';
@@ -257,15 +258,88 @@ async function step(page) {
   const heap = (await cdp.send('HeapProfiler.stopSampling')).profile;
   const places = new Map();
   let all = 0;
-  (function visit(n) {
-    const k = (n.callFrame.functionName || '(anonymous)') + '  ' + fileOf(n.callFrame);
+  // what the engine's own functions allocate is on the account of whoever called them
+  (function visit(n, caller) {
+    const own = n.callFrame.functionName || '(anonymous)',
+      k = n.callFrame.url || !caller ? own + '  ' + fileOf(n.callFrame) : caller + '  ' + own + '()';
     places.set(k, (places.get(k) || 0) + n.selfSize);
     all += n.selfSize;
-    n.children.forEach(visit);
-  })(heap.head);
+    n.children.forEach(c => visit(c, n.callFrame.url ? k : caller));
+  })(heap.head, '');
   console.log(`\nallocated: ${(all / N / 1024).toFixed(1)} kB a step`);
-  for (const [k, v] of [...places].sort((a, b) => b[1] - a[1]).slice(0, 26))
+  for (const [k, v] of [...places].sort((a, b) => b[1] - a[1]).slice(0, 44))
     console.log(pad((v / N).toFixed(0), 9) + ' B  ' + k);
+}
+async function spikes(page) {
+  const fileOf = await readable(page),
+    cdp = await page.context().newCDPSession(page);
+  await cdp.send('Profiler.enable');
+  await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
+  await cdp.send('Profiler.start');
+  const { marker, times } = await page.evaluate(() => {
+    const T = window.__T;
+    T.graphicsMode(0, false);
+    // a busy loop with a name, to lay the profiler's clock over the page's
+    const t0 = performance.now();
+    (function markTheClock() {
+      while (performance.now() < t0 + 40);
+    })();
+    const times = [];
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ShiftLeft' }));
+    for (let i = 0; i < 9000; i++) {
+      if (i % 900 === 0) {
+        const r = T.routes[(i / 900) % T.routes.length][2];
+        T.travel(r);
+      }
+      const at = performance.now();
+      T.step(1 / 60);
+      T.scene.updateMatrixWorld();
+      times.push([at, performance.now() - at, i]);
+    }
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ShiftLeft' }));
+    return { marker: t0, times };
+  });
+  const { profile } = await cdp.send('Profiler.stop');
+  const nodes = new Map(profile.nodes.map(n => [n.id, n])),
+    up = new Map();
+  for (const n of profile.nodes) for (const c of n.children || []) up.set(c, n.id);
+  const at = [];
+  let clock = profile.startTime;
+  profile.samples.forEach((id, i) => at.push([(clock += profile.timeDeltas[i]) / 1000, id]));
+  const first = at.find(([, id]) => {
+    for (let n = id; n; n = up.get(n)) if (nodes.get(n).callFrame.functionName === 'markTheClock') return true;
+  });
+  const shift = first[0] - marker;
+  const sorted = times.map(t => t[1]).sort((a, b) => a - b),
+    q = k => sorted[Math.floor((sorted.length - 1) * k)].toFixed(2);
+  console.log(`steps: median ${q(0.5)} ms, 95 % ${q(0.95)}, 99 % ${q(0.99)}, 99.9 % ${q(0.999)}, longest ${q(1)}`);
+  for (const [start, long, i] of times
+    .filter(t => t[2] % 900 > 2) // not the jump to the next place
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 14)) {
+    const total = new Map();
+    let last = 0;
+    for (const [t, id] of at) {
+      const here = t - shift;
+      if (here >= start && here <= start + long) {
+        const own = new Set();
+        for (let n = id; n; n = up.get(n)) {
+          const f = nodes.get(n).callFrame;
+          if (f.functionName) own.add(f.functionName + '  ' + fileOf(f));
+        }
+        for (const k of own) total.set(k, (total.get(k) || 0) + (here - Math.max(last, start)));
+      }
+      last = here;
+    }
+    const top = [...total]
+      .filter(([k]) => !/engine\)|evaluate|^\(|^step |^dressScene|^act/.test(k) || /garbage/.test(k))
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6);
+    console.log(`\nstep ${i}: ${long.toFixed(1)} ms`);
+    for (const [k, v] of top) console.log(pad(v.toFixed(1), 8) + '  ' + k);
+  }
 }
 async function loading(page) {
   const fileOf = await readable(page, false),
@@ -343,7 +417,7 @@ async function soak(page, args) {
   console.table(rows);
 }
 
-const REPORTS = { views, programs, step, load: loading, soak };
+const REPORTS = { views, programs, step, spikes, load: loading, soak };
 export default async function ({ page, args }) {
   // several reports in one go: `views full programs step` is views(full), programs(), step()
   const jobs = [];

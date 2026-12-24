@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { late } from '../core/late.js';
+import { hyp } from '../core/kit.js';
 import { MAP } from '../core/collision.js';
 import { CULL } from '../core/culling.js';
 import { scene } from '../world/map.js';
@@ -574,7 +575,7 @@ export function chooseDetail(indoor) {
     if (l.far && late.frustum.intersectsSphere(late.spHere)) lampsFar[v].add(o.matrixWorld);
   }
   for (const b of bands) b.commit();
-  const towerD = Math.hypot(eye.x, eye.z - dom.position.z);
+  const towerD = hyp(eye.x, eye.z - dom.position.z);
   farChurch = !P.dom && !DU.interiorGroup.visible && towerD > (fast ? 46 : 57) * DC + (farChurch ? -3 : 3);
   farDom.visible = dom.visible && farChurch;
   if (farDom.visible) {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { live } from '../core/live.js';
 import '../engine/lod.js'; // evaluation order: the loader awaits that module first
-import { clamp, damp } from '../core/kit.js';
+import { clamp, damp, hyp } from '../core/kit.js';
 import { GLOW_MAT } from '../core/glow-points.js';
 import { dims, scene } from '../world/map.js';
 import { camera } from '../engine/renderer.js';
@@ -41,7 +41,7 @@ export function wakeStep(dt) {
   }
   WAKE.pool.pts.visible = true;
   WAKE.src.forEach((s, i) => {
-    if (!s.want && !STORY.lock && !P.house && Math.hypot(s.p.x - player.x, s.p.z - player.z) < 8.5) {
+    if (!s.want && !STORY.lock && !P.house && hyp(s.p.x - player.x, s.p.z - player.z) < 8.5) {
       s.want = 1;
       kindle(WAKE.n++, 0.045);
       sparkle(s.p.x, s.p.y + 0.4, s.p.z, 8, [1, 0.8, 0.4]);
@@ -101,7 +101,7 @@ export function shineStep() {
   S.m.uniforms.uN.value = 0.5 - 0.35 * MOOD.bulb;
   let ch = false;
   S.L.forEach((s, i) => {
-    const d = Math.hypot(s.p.x - WAVE.x, s.p.z - WAVE.z),
+    const d = hyp(s.p.x - WAVE.x, s.p.z - WAVE.z),
       v = Math.max(MOOD.bulb * clamp((WAVE.r - d) / 7, 0, 1), s.on || 0);
     if (Math.abs(v - S.on.array[i]) > 0.004) {
       S.on.array[i] = v;
@@ -110,13 +110,13 @@ export function shineStep() {
   });
   if (ch) S.on.needsUpdate = true;
   HOUSES.forEach((h, i) => {
-    const d = Math.hypot(h.x - cx, h.z - cz),
+    const d = hyp(h.x - cx, h.z - cz),
       k =
         h === P.active || !h.node
           ? 0
           : clamp((d - 13) / 16, 0, 1) *
             MOOD.glow *
-            (STORY.on && STORY.phase === 'cover' ? clamp((WAVE.r - Math.hypot(h.x, h.z)) / 8, 0, 1) : 1) *
+            (STORY.on && STORY.phase === 'cover' ? clamp((WAVE.r - hyp(h.x, h.z)) / 8, 0, 1) : 1) *
             0.3;
     S.H.a[i * 2] = k;
     S.H.a[i * 2 + 1] = k * 0.8;

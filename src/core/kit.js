@@ -6,6 +6,8 @@ import * as THREE from 'three';
 export const TAU = Math.PI * 2;
 export const IS_TOUCH = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 export const IS_SMALL = Math.min(innerWidth, innerHeight) < 600;
+/* Math.hypot packs its arguments into a list each time; this runs thousands of times a frame and must leave nothing behind */
+export const hyp = (x, y, z = 0) => Math.sqrt(x * x + y * y + z * z);
 export function mulberry32(a) {
   return function () {
     a |= 0;

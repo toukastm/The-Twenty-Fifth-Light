@@ -3,11 +3,12 @@
    now and then, too seldom for anything that walks.) */
 import * as THREE from 'three';
 import { late } from '../../core/late.js';
+import { hyp } from '../../core/kit.js';
 import { scene } from '../../world/map.js';
 import { MOON_DIR, moonL, sources } from '../../engine/lighting.js';
 
 const MOST = 224,
-  flat = Math.hypot(MOON_DIR.x, MOON_DIR.z) || 1,
+  flat = hyp(MOON_DIR.x, MOON_DIR.z) || 1,
   AX = -MOON_DIR.x / flat,
   AZ = -MOON_DIR.z / flat,
   STRETCH = Math.min(2.2, (flat / Math.max(0.2, MOON_DIR.y)) * 0.92);
@@ -110,7 +111,7 @@ export function shadowOf(x, y, z, size, up, outdoors, close) {
   for (let i = 0; i < sources.length && i < 8; i++) {
     const s = sources[i];
     if (s.kind !== 'lamp') continue;
-    const d = Math.hypot(x - s.p.x, z - s.p.z),
+    const d = hyp(x - s.p.x, z - s.p.z),
       lit = Math.max(late.MOOD.lamp, s.on || 0) * Math.max(0, 1 - d / 9);
     if (lit > most) {
       most = lit;
@@ -120,7 +121,7 @@ export function shadowOf(x, y, z, size, up, outdoors, close) {
   if (!best) return;
   const dx = x - best.p.x,
     dz = z - best.p.z,
-    d = Math.hypot(dx, dz) || 1,
+    d = hyp(dx, dz) || 1,
     tall = 1.9 * size;
   put(
     x,

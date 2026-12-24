@@ -1,7 +1,7 @@
 import { late, provide } from '../core/late.js';
 import { live } from '../core/live.js';
 import '../characters/townsfolk.js'; // evaluation order: the loader awaits that module first
-import { $, clamp } from '../core/kit.js';
+import { $, clamp, hyp } from '../core/kit.js';
 import { byDevice } from '../ui/device.js';
 import { TA } from '../core/collision.js';
 import { dims } from '../world/map.js';
@@ -47,7 +47,7 @@ live.guide = null;
 Object.assign(P, { base: 0, baseShow: 0, floor: -1, dom: false, active: null, region: null });
 const footpoint = new Vec();
 export function refreshNear() {
-  NEAR_H = HOUSES.filter(h => Math.hypot(h.x - player.x, h.z - player.z) < 34);
+  NEAR_H = HOUSES.filter(h => hyp(h.x - player.x, h.z - player.z) < 34);
   for (const h of HOUSES) h.near = h === P.house || h.doorK > 0.01;
 }
 export function applyHouseView() {
@@ -160,7 +160,7 @@ export function camHit(x, y, z) {
       if (Math.abs(q.x) < h.W * 0.5 - 0.18 && q.z > -5.18 && q.z < [5.2, 5.2, 5.42, 4.35, 5.2][h.v]) return true;
     }
   }
-  return (Math.hypot(x, z) < 3.75 && y < 18.83) || behindProp(x, y, z);
+  return (hyp(x, z) < 3.75 && y < 18.83) || behindProp(x, y, z);
 }
 export function navStep(pos, dt) {
   const b = P.active || blockAt(pos.x, pos.z) || blockAt(player.x, player.z);
@@ -211,7 +211,7 @@ export function trace(h) {
     for (let i = 0; i < 650; i++) {
       const dx = p.x - q.x,
         dz = p.z - q.z,
-        d = Math.hypot(dx, dz);
+        d = hyp(dx, dz);
       if (d < 0.045) break;
       const step = Math.min(d, 0.046);
       h.nav.move(q, (dx / d) * step, (dz / d) * step);
@@ -297,7 +297,7 @@ export function beginGuide(dir) {
   const end = stops[f + 1 + dir],
     p0 = new Vec(player.x, P.base, player.z);
   const targets = out
-    .map(([x, y, z], i) => ({ i, d: Math.hypot(x - l.x, 2.7 * (y - P.base), z - l.z) }))
+    .map(([x, y, z], i) => ({ i, d: hyp(x - l.x, 2.7 * (y - P.base), z - l.z) }))
     .sort((a, b) => a.d - b.d);
   let pts = [],
     at = -1;
@@ -310,7 +310,7 @@ export function beginGuide(dir) {
     for (let j = 0; j < 720; j++) {
       let dx = target.x - p.x,
         dz = target.z - p.z,
-        d = Math.hypot(dx, dz);
+        d = hyp(dx, dz);
       if (d < 0.058 || d0 - d < 0.0002) break;
       d0 = d;
       h.nav.move(p, (0.046 * dx) / d, (0.046 * dz) / d);

@@ -1,5 +1,5 @@
 import { RECIPIENT } from '../config/card.js';
-import { R, RI, damp, dampAng, lerp, pick, rand } from '../core/kit.js';
+import { R, RI, damp, dampAng, hyp, lerp, pick, rand } from '../core/kit.js';
 import { BND, MAP } from '../core/collision.js';
 import { Vec, Zoo, stage } from '../engine/lighting.js';
 import { pavement } from '../world/streets.js';
@@ -215,7 +215,7 @@ function laneTarget(a, b, lane) {
     B = GRAPH[b];
   const dx = B.x - A.x,
     dz = B.z - A.z,
-    l = Math.hypot(dx, dz) || 1;
+    l = hyp(dx, dz) || 1;
   const w = A.w[A.n.indexOf(b)];
   const base = w === 'ring' ? 1.3 : w >= 14 ? 3.2 : w / 2 - 1.0;
   const ln = base + lane;
@@ -590,7 +590,7 @@ function buildNPCs() {
         [-1, 0]
       ][NPCS.filter(n => n.dogWalker).length];
       a = GRAPH.findIndex(p => p.x === pair[0] * MARKET_RING && p.z === pair[1] * MARKET_RING);
-      b = GRAPH[a].n.find(i => Math.hypot(GRAPH[i].x, GRAPH[i].z) > MARKET_RING + 0.2) ?? GRAPH[a].n[0];
+      b = GRAPH[a].n.find(i => hyp(GRAPH[i].x, GRAPH[i].z) > MARKET_RING + 0.2) ?? GRAPH[a].n[0];
     }
     let nm = nameFor(lang, g);
     while (age === 'child' && OLD_NAME.test(nm[0])) nm = nameFor(lang, g);
@@ -741,7 +741,7 @@ export function npcUpdate(n, dt, P) {
       const t = laneTarget(n.from, n.to, n.lane);
       const dx = t.x - c.x,
         dz = t.z - c.z,
-        d = Math.hypot(dx, dz);
+        d = hyp(dx, dz);
       if (d < 0.5) {
         const B = GRAPH[n.to];
         let nx = B.n.filter(j => j !== n.from);
@@ -783,13 +783,13 @@ export function npcUpdate(n, dt, P) {
       const s = n.house.spots[n.spot];
       const dx = s.x - c.x,
         dz = s.z - c.z,
-        d = Math.hypot(dx, dz);
+        d = hyp(dx, dz);
       if (d > 0.25) {
         c.yaw = dampAng(c.yaw, Math.atan2(dx, dz), 7, dt);
         c.speed = damp(c.speed, 0.95, 6, dt);
         const p = new Vec(c.x, n.house.asset.userData.floorLevels[0], c.z);
         n.house.nav.move(p, Math.sin(c.yaw) * c.speed * dt, Math.cos(c.yaw) * c.speed * dt);
-        if (p.y === n.house.asset.userData.floorLevels[0] && Math.hypot(c.x - p.x, c.z - p.z) > 0.002) {
+        if (p.y === n.house.asset.userData.floorLevels[0] && hyp(c.x - p.x, c.z - p.z) > 0.002) {
           c.x = p.x;
           c.z = p.z;
         } else n.spot = (n.spot + 1) % n.house.spots.length;

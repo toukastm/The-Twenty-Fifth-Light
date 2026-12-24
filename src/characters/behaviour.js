@@ -1,6 +1,6 @@
 import { late, provide } from '../core/late.js';
 import { live } from '../core/live.js';
-import { $, clamp, damp } from '../core/kit.js';
+import { $, clamp, damp, hyp } from '../core/kit.js';
 import { byDevice, glyph } from '../ui/device.js';
 import { TCFG } from '../core/collision.js';
 import { camera } from '../engine/renderer.js';
@@ -75,7 +75,7 @@ export function updateNPCs(dt) {
     const c = n.c;
     let vis = n.away ? false : n.house ? n.house.near : true;
     /* far townsfolk outdoors are hidden and only stepped four times a second */
-    if (vis && !n.house && Math.hypot(c.x - cxm, c.z - czm) > farN) {
+    if (vis && !n.house && hyp(c.x - cxm, c.z - czm) > farN) {
       c.root.visible = false;
       n.acc = (n.acc || 0) + dt;
       if (n.acc > 0.25) {
@@ -92,8 +92,8 @@ export function updateNPCs(dt) {
     }
     npcUpdate(n, dt, player);
     if (n.pose !== 'sit') c.lift = n.house ? n.house.asset.userData.floorLevels[0] : pavement(c.x, c.z);
-    const dc = Math.hypot(c.x - camera.position.x, c.z - camera.position.z);
-    attend(n, n.house === P.house ? Math.hypot(c.x - px, c.z - pz) : 99, frost, dt);
+    const dc = hyp(c.x - camera.position.x, c.z - camera.position.z);
+    attend(n, n.house === P.house ? hyp(c.x - px, c.z - pz) : 99, frost, dt);
     if (c.talkT > 0 && dc < 9 && (!speaker || c.talkT > speaker.talkT)) speaker = c;
     c.update(dt, dc);
     if (
@@ -107,7 +107,7 @@ export function updateNPCs(dt) {
       !$('#letter').hidden
     )
       continue;
-    const d = Math.hypot(c.x - px, c.z - pz);
+    const d = hyp(c.x - px, c.z - pz);
     if (d > n.greetR + 2) n.ready = true;
     if (d < n.greetR && n.ready && n.cool <= 0) greet(n);
     /* somebody the story knows by name is easier to address than somebody who happens to pass between */
@@ -126,7 +126,7 @@ export function updateNPCs(dt) {
   if (!P.house && !P.dom && !late.TOUR.lock) {
     let gd = 2.5;
     for (const g of GIFTS) {
-      const d = Math.hypot(g.x - px, g.z - pz) - 0.6;
+      const d = hyp(g.x - px, g.z - pz) - 0.6;
       if (d < gd && (!nearest || d < nd)) {
         gd = d;
         giftNear = g.i;
@@ -150,7 +150,7 @@ export function updateNPCs(dt) {
     sparkle(player.x, P.base + 2.2, player.z, 6, [1, 0.7, 0.8]);
     for (const n of NPCS) {
       if (n.house !== P.house || !n.c.root.visible || P.dom || (P.house && P.floor !== 0)) continue;
-      if (Math.hypot(n.c.x - px, n.c.z - pz) < 8) {
+      if (hyp(n.c.x - px, n.c.z - pz) < 8) {
         if (!n.met || n.cool <= 0) greet(n);
         else {
           n.c.waveT = 1.4;
