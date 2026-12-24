@@ -162,7 +162,7 @@ function readySleigh() {
   SLEIGH.root.visible = true;
   SLEIGH.snow.visible = false;
   SLEIGH.seat.position.set(0, 0.6, 0.42);
-  SLEIGH.reins.visible = true;
+  SLEIGH.reins.visible = SLEIGH.load.visible = true;
   for (const l of SLEIGH.lamps) l.visible = true;
   SLEIGH.team.forEach((d, i) => {
     d.g.visible = true;
@@ -231,7 +231,7 @@ async function packing(from = 'packing') {
   for (let k = 0; k < 5; k++) sparkle(x + rnd(-1, 1), 1 + rnd(0, 1), z + rnd(-1.6, 1.6), 16, [0.95, 0.97, 1]);
   SLEIGH.snow.visible = false;
   SLEIGH.seat.position.set(0, 0.6, 0.42);
-  SLEIGH.reins.visible = true;
+  SLEIGH.reins.visible = SLEIGH.load.visible = true;
   for (const l of SLEIGH.lamps) l.visible = true;
   for (const [i, d] of SLEIGH.team.entries()) {
     d.g.visible = true;
