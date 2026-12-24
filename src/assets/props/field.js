@@ -229,7 +229,8 @@ export class PropField {
       geo.computeBoundingSphere();
       box.union(geo.boundingBox);
       let far = null;
-      if (kind.far > kind.near && !kind.drop.includes(key)) {
+      if (key === 'foliage' && k.sprays && kind.far > kind.near) far = spraysGeometry(k.sprays, true);
+      else if (kind.far > kind.near && !kind.drop.includes(key)) {
         far = plain ? plain.get(key) || null : kind.cell ? coarse(geo, kind.cell) : geo;
         if (far && far !== geo) far.computeBoundingSphere();
       }

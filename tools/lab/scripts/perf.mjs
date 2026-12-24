@@ -42,12 +42,17 @@ function account([p, l, quality]) {
   renderer.info.reset();
   renderer.renderBufferDirect = function (camera, sc, g, m, o, group) {
     draw.call(this, camera, sc, g, m, o, group);
-    const n = Math.min(
-        g.index ? g.index.count : g.attributes.position?.count || 0,
-        group ? group.count : Infinity,
-        g.drawRange.count
-      ),
-      triangles = o.isMesh ? (n / 3) * (o.isInstancedMesh ? o.count : 1) : 0,
+    let n = Math.min(
+      g.index ? g.index.count : g.attributes.position?.count || 0,
+      group ? group.count : Infinity,
+      g.drawRange.count
+    );
+    // a batch draws only the ranges it has chosen
+    if (o.isBatchedMesh) {
+      n = 0;
+      for (let i = 0; i < o._multiDrawCount; i++) n += o._multiDrawCounts[i];
+    }
+    const triangles = o.isMesh ? (n / 3) * (o.isInstancedMesh ? o.count : 1) : 0,
       k = pass[sc ? 'picture' : 'shadow'],
       key = nameOf(o) + (sc ? '' : '  (shadow)');
     if (o.isInstancedMesh && !o.count) return;

@@ -78,6 +78,7 @@ import './magic/spell.js';
 import './ui/places.js';
 import './engine/cutaway.js';
 import './engine/lod.js';
+import './engine/moonlight.js';
 import './engine/visibility.js';
 import './engine/loop.js';
 import './story/clock.js';
