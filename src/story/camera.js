@@ -92,10 +92,15 @@ function clearView() {
     far = Math.min(L + 0.7, 8);
   for (const n of NPCS) {
     const c = n.c;
-    if (!c.root.visible || n.quiet || n.staged || n.focusT > 5 || n.house !== P.house) continue;
+    if (!c.root.visible || n.house !== P.house) continue;
     const dx = c.x - cx,
       dz = c.z - cz,
       a = dx * ux + dz * uz;
+    if (n.quiet || n.staged || n.focusT > 5) {
+      /* people with a place in the scene stay in it, unless they are a back of the head against the lens */
+      if (Math.hypot(dx, dz) < 2 && Math.hypot(c.x - SC.l.x, c.z - SC.l.z) > 1.3) c.root.visible = false;
+      continue;
+    }
     if (Math.hypot(dx, dz) < 2.7 || (a > 0 && a < far && Math.abs(dx * uz - dz * ux) < 0.9 + a * 0.28))
       c.root.visible = false;
   }
