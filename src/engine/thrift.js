@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import './lod.js'; // evaluation order: the loader awaits that module first
+import { measure } from '../assets/core/geometry.js';
 import { IS_SMALL, IS_TOUCH } from '../core/kit.js';
 import { scene } from '../world/map.js';
 import { canvas } from './renderer.js';
@@ -69,7 +70,7 @@ const seen = new Set();
 function thin(g, keep) {
   if (!g?.attributes.position || seen.has(g)) return;
   seen.add(g);
-  if (!g.boundingSphere) g.computeBoundingSphere();
+  if (!g.boundingSphere) measure(g);
   for (const [name, a] of Object.entries(g.attributes)) {
     if (a.isInstancedBufferAttribute || a.isInterleavedBufferAttribute || a.usage !== THREE.StaticDrawUsage) continue;
     const to = LIGHT[name];

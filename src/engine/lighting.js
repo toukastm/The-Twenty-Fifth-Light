@@ -11,10 +11,13 @@ import { commitSize, renderer } from './renderer.js';
 export const A = ChristmasAssets,
   Zoo = ChristmasAnimals,
   Vec = THREE.Vector3;
-const yieldStep = () => new Promise(r => setTimeout(r, 12));
+/* let the page breathe between two pieces of work, but not more often than anybody could see */
+let breath = 0;
 export const stage = async (n, s) => {
   progress(n, s);
-  await yieldStep();
+  if (performance.now() - breath < 45) return;
+  await new Promise(r => setTimeout(r, 0));
+  breath = performance.now();
 };
 export function progress(n, s) {
   const b = $('#loading');

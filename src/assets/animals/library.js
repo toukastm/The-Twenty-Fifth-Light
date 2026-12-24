@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { S, TAU, clamp, hash1, lerp, rng, vadd, vcross, vnorm, vsub } from './maths.js';
 import { DETAIL, TAIL_N, buildAnatomy } from './anatomy.js';
 import { Builder, buildCollar, makeCanvas } from './coat.js';
+import { framed } from '../textures/hang.js';
 import { drawBreed } from './drawing.js';
 import { CAT_BREEDS, DOG_BREEDS, SHEETS } from './breeds.js';
 import { REST_STATES, TRAIL, applyPose, legData, makeSkeleton, poseRest, poseWalk, settleRest } from './motion.js';
@@ -108,7 +109,9 @@ function getBreed(id, quality) {
   if (!A.isCat) A.collar = buildCollar(A);
   const { height, pictures, shapes } = delivered.get(key) || drawBreed(id, q);
   delivered.delete(key);
-  const [map, relief, wMap, wRel, wGlow] = pictures.map((p, i) => canvasTexture(p, i === 0 || i === 2 || i === 4));
+  const [map, relief, wMap, wRel, wGlow] = pictures.map((p, i) =>
+    canvasTexture(framed(p), i === 0 || i === 2 || i === 4)
+  );
   const furMat = furMaterial(
     {
       map,

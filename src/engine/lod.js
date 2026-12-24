@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { late } from '../core/late.js';
+import { measure } from '../assets/core/geometry.js';
 import { hyp } from '../core/kit.js';
 import { MAP } from '../core/collision.js';
 import { CULL } from '../core/culling.js';
@@ -179,13 +180,30 @@ function shellBatches(root, choose) {
         normal.getNormalMatrix(mat);
         if (o.instanceColor) o.getColorAt(a, tint);
         else tint.setRGB(1, 1, 1);
-        const f = mat.elements;
+        const f = mat.elements,
+          e = normal.elements;
         for (let j = 0; j < N; j++, cursor++) {
           const vi = idx ? idx[j] : j,
             k = vi * 3,
             q = cursor * 3;
-          v.fromArray(p, k).applyMatrix4(mat).toArray(out.position, q);
-          if (out.normal && nn) v.fromArray(nn, k).applyMatrix3(normal).normalize().toArray(out.normal, q);
+          let x = p[k],
+            y = p[k + 1],
+            z = p[k + 2];
+          out.position[q] = f[0] * x + f[4] * y + f[8] * z + f[12];
+          out.position[q + 1] = f[1] * x + f[5] * y + f[9] * z + f[13];
+          out.position[q + 2] = f[2] * x + f[6] * y + f[10] * z + f[14];
+          if (out.normal && nn) {
+            x = nn[k];
+            y = nn[k + 1];
+            z = nn[k + 2];
+            const nx = e[0] * x + e[3] * y + e[6] * z,
+              ny = e[1] * x + e[4] * y + e[7] * z,
+              nz = e[2] * x + e[5] * y + e[8] * z,
+              l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+            out.normal[q] = nx * l;
+            out.normal[q + 1] = ny * l;
+            out.normal[q + 2] = nz * l;
+          }
           if (out.color) {
             out.color[q] = (rgb ? rgb[k] : 1) * tint.r;
             out.color[q + 1] = (rgb ? rgb[k + 1] : 1) * tint.g;
@@ -196,9 +214,9 @@ function shellBatches(root, choose) {
             out.uv[cursor * 2 + 1] = uv[vi * 2 + 1];
           }
           if (out.aSnow && d) {
-            const x = d[k],
-              y = d[k + 1],
-              z = d[k + 2];
+            x = d[k];
+            y = d[k + 1];
+            z = d[k + 2];
             out.aSnow[q] = f[0] * x + f[4] * y + f[8] * z;
             out.aSnow[q + 1] = f[1] * x + f[5] * y + f[9] * z;
             out.aSnow[q + 2] = f[2] * x + f[6] * y + f[10] * z;
@@ -206,7 +224,7 @@ function shellBatches(root, choose) {
         }
       }
     }
-    target.computeBoundingSphere();
+    measure(target);
     parts.push([first, target]);
   }
   return parts;

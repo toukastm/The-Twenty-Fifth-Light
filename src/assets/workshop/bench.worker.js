@@ -3,10 +3,13 @@ import { drawBreed, paint, textures, weave } from './jobs.js';
 
 /* A helper at a bench of its own. It gets one job at a time and hands back plain pixels and numbers, which change hands
    without being copied. */
-const pixels = image =>
-  image instanceof ImageData
-    ? image
-    : image.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, image.width, image.height);
+const pixels = image => {
+  const { data, width, height } =
+    image instanceof ImageData
+      ? image
+      : image.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, image.width, image.height);
+  return { data, width, height }; // an ImageData would be copied on the way
+};
 
 self.onmessage = ({ data }) => {
   if (data.phone !== undefined) {
