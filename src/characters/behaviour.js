@@ -110,8 +110,10 @@ export function updateNPCs(dt) {
     const d = Math.hypot(c.x - px, c.z - pz);
     if (d > n.greetR + 2) n.ready = true;
     if (d < n.greetR && n.ready && n.cool <= 0) greet(n);
-    if (d < nd) {
-      nd = d;
+    /* somebody the story knows by name is easier to address than somebody who happens to pass between */
+    const reach = d - (n.who && d < 3 ? 1.1 : 0);
+    if (reach < nd) {
+      nd = reach;
       nearest = n;
     }
   }

@@ -35,6 +35,7 @@ for (const k in CAST) {
   castOf[k] = CAST[k].c;
   CAST[k].who = k;
 }
+CAST.chen.shop = CAST.chen.house; // he will leave it; whoever continues a saved game later still has to find it
 export const PROPS = new THREE.Group();
 PROPS.name = 'story props';
 scene.add(PROPS);

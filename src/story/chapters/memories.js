@@ -37,6 +37,7 @@ export async function memory(id, meanwhile) {
           );
         b.add(G.cylL, 0.66, 0.76, -0.24, 0.045, 0.18, 0.045, 0xfff6df);
         b.add(G.sphL, 0.66, 0.9, -0.24, 0.035, 0.06, 0.035, 0xffc04a, { glow: 1.4 });
+        b.add(G.cyl, 0, 0.26, -0.75, 0.29, 0.52, 0.29, 0x5d3c25);
       },
       0,
       0.1

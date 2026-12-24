@@ -236,8 +236,9 @@ export function bookMake() {
   colCircle(BOOK.x, BOOK.z, 0.42, 'guest book');
 }
 /* looking down at the page, from where a guest would stand */
+/* through your eyes, but a hand's breadth in front of them, or the fringe hangs into the picture */
 export const bookShot = T =>
-  shot(new Vec(BOOK.x + 0.52, 1.86, BOOK.z + 0.94), new Vec(BOOK.x + 0.02, 0.98, BOOK.z - 0.04), T, { sway: 0.006 });
+  shot(new Vec(BOOK.x + 0.4, 1.8, BOOK.z + 0.58), new Vec(BOOK.x + 0.02, 0.98, BOOK.z - 0.04), T, { sway: 0.006 });
 export const atBook = () => walkTo(BOOK.x + 0.5, BOOK.z + 1.12, 2.6);
 
 export function gateStage() {

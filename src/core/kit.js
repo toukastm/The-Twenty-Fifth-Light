@@ -57,8 +57,10 @@ export const G = {
   sph: NI(new THREE.SphereGeometry(1, 18, 12)),
   sphM: NI(new THREE.SphereGeometry(1, 12, 9)),
   sphL: NI(new THREE.SphereGeometry(1, 8, 6)),
+  sphXL: NI(new THREE.SphereGeometry(1, 6, 4)),
   cyl: NI(new THREE.CylinderGeometry(1, 1, 1, 14)),
   cylL: NI(new THREE.CylinderGeometry(1, 1, 1, 7)),
+  cylT: NI(new THREE.CylinderGeometry(0.8, 1, 1, 10)), // tapering upwards
   cone: NI(new THREE.ConeGeometry(1, 1, 14)),
   coneL: NI(new THREE.ConeGeometry(1, 1, 8)),
   hemi: NI(new THREE.SphereGeometry(1, 16, 8, 0, TAU, 0, Math.PI / 2)),

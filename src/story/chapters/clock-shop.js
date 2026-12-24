@@ -71,7 +71,7 @@ export function tickStep(dt) {
 /* he has not left that chair since last Christmas: anyone who looks in early finds him there, opposite an empty one */
 function chenRoom() {
   const c = CAST.chen,
-    h = c.shop || c.house,
+    h = c.shop,
     [a, b] = [h.spots[0], h.spots[1]],
     y = h.asset.userData.floorLevels[0],
     yaw = Math.atan2(b.x - a.x, b.z - a.z),
@@ -119,7 +119,6 @@ function chenRoom() {
       chairs.visible = !!h.near;
     });
   }
-  CAST.chen.shop = h;
   CAST.chen.seat = { ...q, y, yaw: yaw + Math.PI };
   return CAST.chen.seat;
 }

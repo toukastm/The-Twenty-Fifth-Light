@@ -190,6 +190,7 @@ export function hold(cine = true) {
   if (cine) bars(true);
   ffEl.hidden = false;
   for (const n of ACTIVE) n.bubT = 0;
+  if (cine && live.toastT > 0) live.toastT = 0.001; // no hints across a scene
 }
 export function release(T) {
   STORY.lock = Math.max(0, STORY.lock - 1);
