@@ -33,6 +33,8 @@ import './streets/paving-and-lamps.js';
 import './streets/square.js';
 import './nature/trees.js';
 import './nature/sky.js';
+import './nature/snowfield.js';
+import './nature/ice.js';
 import './nature/weather.js';
 import './townsman.js';
 import './animals/maths.js';

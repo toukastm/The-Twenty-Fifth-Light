@@ -111,13 +111,20 @@ export function weathered(mat, o = {}) {
   return mat;
 }
 
-/** snow-crystal glitter: each ~1 cm cell is a tiny mirror that flashes when it faces the viewer */
-export const GLINT_GLSL = `vec3 glint(vec3 P, float k){ float d = distance(cameraPosition, P); if (d > 34.0) return vec3(0.0); vec3 c = floor(P*95.0), r = fract(sin(vec3(dot(c,vec3(127.1,311.7,74.7)),dot(c,vec3(269.5,183.3,246.1)),dot(c,vec3(113.5,271.9,124.6))))*43758.5453)*2.0-1.0;
-  float g = smoothstep(.9965,1.0,dot(normalize(r), normalize(cameraPosition-P)))*(1.0-smoothstep(12.0,34.0,d)); vec3 L = vec3(.25);
+/** snow-crystal glitter. Each cell of a fine lattice holds one crystal, a tiny mirror that flashes when it stands right
+    between the eye and the moon. The lattice coarsens with distance, two sizes at a time and always blended, so a flash
+    is never smaller than a pixel: it lights and dies as you walk, and does not boil */
+export const SPARKLE_GLSL = `
+  float crystals(vec2 p, float s, vec3 V){ vec2 c = floor(p/s), f = p/s-c-.5; vec3 r = fract(sin(vec3(dot(c,vec2(127.1,311.7)),dot(c,vec2(269.5,183.3)),dot(c,vec2(113.5,271.9))))*43758.5453);
+    f += (r.xy-.5)*.5; vec3 m = normalize(vec3(r.x*2.0-1.0,.35+r.z*.9,r.y*2.0-1.0)); return smoothstep(.984,.998,dot(m,V))*exp(-dot(f,f)*22.0); }
+  float sparkle(vec3 P){ vec3 V = cameraPosition-P; float d = length(V); if (d > 55.0) return 0.0; V /= d; float l = log2(max(d*.0036,.007)/.007), k = floor(l); l -= k; k = .007*exp2(k);
+    vec3 H = normalize(V+vec3(-.44,.62,.65)); return (mix(crystals(P.xz+P.y*.7,k,H),crystals(P.xz+P.y*.7,k*2.0,H),l))*(1.0-smoothstep(22.0,55.0,d))*smoothstep(.03,.22,V.y+.05); }`;
+export const GLINT_GLSL = `${SPARKLE_GLSL}
+  vec3 glint(vec3 P, float k){ vec3 L = vec3(.25);
   #if NUM_DIR_LIGHTS > 0
     L += directionalLights[0].color;
   #endif
-  return g*k*L; }`;
+  return sparkle(P)*k*L; }`;
 export const standardMaterial = p => new THREE.MeshStandardMaterial(p);
 export const pbrMaterial = (t, p = {}) =>
   standardMaterial({

@@ -10,7 +10,7 @@ const { PI, sin, cos } = Math;
 
 /** A ready-made Christmas square: hero tree ringed by eight lamps and light garlands, the four houses, the cathedral
    and a street leading in. Needs houses.js and cathedral.js as well. Every building stays reachable in userData.buildings.
-   For the ground, use createSnowGround({ plaza: 25, flat: 34, roads: [square.userData.parts.street.userData.road] }) */
+   For the ground, use createSnowfield() */
 function createChristmasSquare({ treeDetail = 1, cathedralDetail = 0.5 } = {}) {
   const G = new THREE.Group(),
     put = (o, x, z, ry = 0) => {

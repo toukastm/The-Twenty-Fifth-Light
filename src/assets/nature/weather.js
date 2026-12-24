@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { ChristmasAssets } from '../registry.js';
-import { DEG, TAU, clamp, fbm3, lerp, rng, smooth, snowGrid, snowLip, vec3 } from '../core/geometry.js';
-import { textures } from '../textures/masonry.js';
-import { GLINT_GLSL, materialLibrary, uniforms } from '../materials/building.js';
+import { DEG, rng, vec3 } from '../core/geometry.js';
+import { materialLibrary, uniforms } from '../materials/building.js';
 import {
   cameraFollowers,
   flakeTint,
@@ -12,9 +11,9 @@ import {
   spriteScale,
   trackSpriteScale
 } from '../core/runtime.js';
-import { createForest, createTree, createTreeRow } from './trees.js';
+import { createDistantBirch, createDistantSpruce, createTree, createTreeRow, mergeTree } from './trees.js';
 import { createWinterSky, ornamentEnvScene, skyMaterial, skyUniforms } from './sky.js';
-const { sin, cos, abs, min, max, hypot, pow } = Math;
+const { sin, cos, min } = Math;
 
 /* ---------- Sky presets, reflections, snowfield, snowfall, smoke ---------- */
 
@@ -178,134 +177,6 @@ function refreshReflections(renderer, scene) {
   old.forEach(t => t.dispose());
 }
 
-/* terrain: a snowfield with low hills, an optional clearing for the plaza, and the village forest seated on it */
-/** lowers the snow to just under street level along roads, easing back to the natural height beside them */
-function carveRoads(x, z, height, { roads, y0 }) {
-  for (const { path, width = 5.2, walk = 2 } of roads || []) {
-    let distance = Infinity;
-    for (let i = 1; i < path.length; i++) {
-      const [ax, az] = path[i - 1],
-        ex = path[i][0] - ax,
-        ez = path[i][1] - az,
-        t = clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez));
-      distance = min(distance, hypot(x - ax - ex * t, z - az - ez * t));
-    }
-    const verge = width / 2 + walk + 0.9;
-    height = lerp(y0 - 0.13, height, smooth(verge, verge + 4.4, distance));
-  }
-  return height;
-}
-const landHeight = (x, z, g) => {
-  const R = hypot(x, z),
-    q = R - g.plaza,
-    f = g.flat;
-  return carveRoads(
-    x,
-    z,
-    g.y0 +
-      (g.plaza ? 0.17 * snowLip(q, 0.9) : 0) +
-      smooth(f, f + 18, R) * 0.6 * fbm3(x * 0.08, z * 0.08, g.seed, 3) +
-      smooth(f + 18, 260, R) *
-        26 *
-        pow(fbm3(x * 0.011 + 4, z * 0.011, g.seed, 4), 1.6) *
-        smooth(f + 26, max(f + 81, 210), R) +
-      smooth(224, 332, R) * (8 + 11 * fbm3(x * 0.016, z * 0.016, 2.7, 5)) +
-      smooth(279, 392, R) * (33 + 92 * pow(fbm3(x * 0.009, z * 0.009, 1.1, 5), 1.7)) +
-      smooth(363, 520, R) * (79 + 110 * fbm3(x * 0.009, z * 0.009, 4.1, 5)),
-    g
-  );
-};
-
-/** Snow-covered ground, 840 m across, flat near the origin and rising to low hills.
-   plaza = radius of a cleared, cobbled circle (needs streets-and-tree.js), flat = radius kept level, y0 = base height,
-   forest = options for createForest(), seated on the terrain. roads = [{ path, width, walk }, …] keeps streets clear of snow,
-   street.userData.road has the entry for a createStreet(). userData.heightAt(x, z) gives the snow height in metres. */
-function createSnowGround({ plaza = 0, flat = 13, y0 = 0, seed = 5.1, forest = null, roads = [] } = {}) {
-  const g = { plaza, flat, y0, seed, roads },
-    G = new THREE.Group(),
-    N = roads.length ? 336 : 168,
-    st = [
-      0, 0.05, 0.16, 0.34, 0.6, 1, 1.7, 2.8, 4.5, 7, 10, 14, 19, 26, 35, 47, 62, 82, 110, 150, 205, 214, 223, 231, 248,
-      263, 278, 289, 297, 309, 328, 346, 357, 370, 390, 420, 440, 470, 520, 620, 840
-    ];
-  G.name = 'snowGround';
-  if (roads.length) {
-    const reach = max(...roads.flatMap(road => road.path.map(q => hypot(...q)))) + 18 - plaza;
-    for (let q = 1.4; q < reach; q += 1.4) if (!st.some(v => abs(v - q) < 0.6)) st.push(q);
-    st.sort((a, b) => a - b);
-  }
-  if (plaza) G.add(ChristmasAssets.createPlaza({ radius: plaza + 0.5 }));
-  const rows = st.map(q =>
-    Array.from({ length: N + 1 }, (_, i) => {
-      const a = ((i % N) / N) * TAU,
-        c = sin(a),
-        s = cos(a),
-        n = fbm3(c * 2.4 + g.seed, s * 2.4, g.seed, 3),
-        m = fbm3(c * 9 + g.seed, s * 9, g.seed, 2),
-        r = g.plaza ? g.plaza * (0.84 + 0.24 * n) + (m - 0.5) * 1.1 + q : q + 0.001,
-        x = c * r,
-        z = s * r,
-        h = g.plaza
-          ? carveRoads(
-              x,
-              z,
-              g.y0 + 0.17 * snowLip(q, 0.9) + landHeight(x, z, { ...g, plaza: 0, y0: 0, roads: null }),
-              g
-            )
-          : landHeight(x, z, g);
-      return { p: [x, -0.14, z], d: [0, h + 0.14, 0], h: [0, 1, 0] };
-    })
-  );
-  const q = snowGrid(rows),
-    geo = new THREE.BufferGeometry(),
-    t = [];
-  for (let i = 0; i < q.p.length; i += 3) t.push(q.p[i] * 0.22, q.p[i + 2] * 0.22);
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(q.n, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2));
-  const mesh = new THREE.Mesh(geo, fieldMaterial());
-  mesh.receiveShadow = true;
-  G.add(mesh);
-  if (forest) G.add(createForest({ seed, height: (x, z) => landHeight(x, z, g), ...forest }));
-  G.userData = {
-    type: 'ground',
-    title: 'Snowfield',
-    forward: '+Z',
-    anchors: {},
-    heightAt: (x, z) => landHeight(x, z, g)
-  };
-  return G;
-}
-let snowFieldMaterial = null;
-
-/** wind-packed snow that glitters towards the viewer */
-function fieldMaterial() {
-  if (snowFieldMaterial) return snowFieldMaterial;
-  const sn = textures.snow;
-  snowFieldMaterial = new THREE.MeshStandardMaterial({
-    map: sn.map,
-    normalMap: sn.normalMap,
-    roughnessMap: sn.orm,
-    color: 0xf1f4fa,
-    normalScale: new THREE.Vector2(0.9, 0.9)
-  });
-  snowFieldMaterial.onBeforeCompile = sh => {
-    sh.vertexShader = sh.vertexShader
-      .replace('void main() {', 'varying vec3 vSW; void main() {')
-      .replace(
-        '#include <project_vertex>',
-        '#include <project_vertex>\n vSW = (modelMatrix*vec4(transformed,1.0)).xyz;'
-      );
-    sh.fragmentShader = sh.fragmentShader
-      .replace('void main() {', 'varying vec3 vSW;\n' + GLINT_GLSL + '\nvoid main() {')
-      .replace(
-        '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\n totalEmissiveRadiance += glint(vSW, 1.2);'
-      );
-  };
-  return snowFieldMaterial;
-}
-
 /** Falling snow in a box that travels with the camera, animated in the vertex shader. Flakes brighten as they drift
    through lamplight. userData: follow(camera) · setLamps(root) · setDryInside(buildings) · uniforms */
 function createSnowfall({ count = 2600, box = 34 } = {}) {
@@ -422,10 +293,11 @@ function createChimneySmoke() {
 registerFactories({
   createWinterSky,
   createSnowfall,
-  createSnowGround,
   createChimneySmoke,
   createTree,
   createTreeRow,
-  createForest
+  createDistantBirch,
+  createDistantSpruce,
+  mergeTree
 });
 Object.assign(ChristmasAssets, { applySkyPreset, refreshReflections, SKY_PRESETS, skyUniforms });

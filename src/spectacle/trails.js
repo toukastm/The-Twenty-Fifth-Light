@@ -128,12 +128,7 @@ scene.add(SLIP);
 for (let i = 0; i < SL_N; i++) slW.push(new THREE.Vector3(1e6, 0, 0));
 
 /* ---------- special snow: sprites from the atlas that spin, sway and swirl around you ---------- */
-export const SNOW_MAT = SOFT_MAT.clone();
-SNOW_MAT.uniforms = { uScale: SOFT_MAT.uniforms.uScale, uFade: { value: 1 } };
-SNOW_MAT.fragmentShader = SNOW_MAT.fragmentShader
-  .replace('varying float vA;', 'uniform float uFade;varying float vA;')
-  .replace('vA*pow(', 'uFade*vA*pow(');
-snow.pts.material = SNOW_MAT;
+export const SNOW_MAT = snow.pts.material;
 const SPS_N = IS_SMALL ? 900 : 1500;
 export const SPS_MAT = new THREE.ShaderMaterial({
   uniforms: { uScale: SOFT_MAT.uniforms.uScale, uFade: { value: 0 }, uTex: { value: SPX_ATLAS } },

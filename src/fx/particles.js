@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import { late, provide } from '../core/late.js';
 import { live } from '../core/live.js';
 import '../characters/townsfolk.js'; // evaluation order: the loader awaits that module first
-import { IS_SMALL, R, RI, TAU, _s3, _v3, pick, rand } from '../core/kit.js';
+import { IS_SMALL, R, RI, TAU, _s3, _v3, damp, mulberry32, pick, rand } from '../core/kit.js';
 import { TCFG } from '../core/collision.js';
 import { SMOKE_SRC, scene } from '../world/map.js';
-import { camera } from '../engine/renderer.js';
-import { CRUISE_ALTITUDE } from '../world/landmark.js';
-import { hLocal } from '../world/scenery.js';
+import { perf } from '../engine/renderer.js';
+import { MOON_DIR, moonL, sources } from '../engine/lighting.js';
+import { CRUISE_ALTITUDE, DU, dom } from '../world/landmark.js';
+import { WIND } from '../world/sky/night.js';
+import { PRINT_SIZE, printGeometry, printMaterial } from '../world/terrain/tracks.js';
 import { _sm } from '../characters/character.js';
 import { P, player } from '../player/input.js';
 
@@ -18,7 +20,11 @@ export const SOFT_MAT = new THREE.ShaderMaterial({
   depthWrite: false,
   vertexShader: `attribute float a;attribute float sz;attribute vec3 color;uniform float uScale;varying float vA;varying vec3 vC;
     void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);vA=a*exp(-${(TCFG.fogDensity * 1.05).toFixed(5)}*length(mv.xyz));vC=color;gl_PointSize=sz*uScale/(-mv.z);gl_Position=projectionMatrix*mv;}`,
-  fragmentShader: `varying float vA;varying vec3 vC;void main(){float r=length(gl_PointCoord-0.5)*2.0;if(r>1.0)discard;gl_FragColor=vec4(vC,vA*pow(1.0-r,1.6));}`
+  /* colours are given as they should look on the screen; the first line turns them back into light */
+  fragmentShader: `varying float vA;varying vec3 vC;void main(){float r=length(gl_PointCoord-0.5)*2.0;if(r>1.0)discard;vec3 c=vC*vC;gl_FragColor=vec4(c*(0.7+0.9*c),vA*pow(1.0-r,1.6));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`
 });
 export const ADD_MAT = SOFT_MAT.clone();
 ADD_MAT.blending = THREE.AdditiveBlending;
@@ -43,56 +49,128 @@ export function pointPool(n, mat, col) {
   scene.add(pts);
   return { g, p, a, s, c, n, pts };
 }
-export const SNOW_N = IS_SMALL ? 1100 : 1900,
-  snow = pointPool(SNOW_N, SOFT_MAT, [1, 1, 1]),
-  snowV = new Float32Array(SNOW_N * 2);
-for (let i = 0; i < SNOW_N; i++) {
-  snow.p[i * 3] = R(-35, 35);
-  snow.p[i * 3 + 1] = R(0, 26);
-  snow.p[i * 3 + 2] = R(-35, 35) + 117;
-  snow.a[i] = R(0.55, 0.95);
-  snow.s[i] = R(0.07, 0.15);
-  snowV[i * 2] = R(0.7, 1.4);
-  snowV[i * 2 + 1] = rand() * TAU;
-}
-export function updateSnow(dt, t) {
-  const cx = camera.position.x,
-    cz = camera.position.z,
-    h = P.house;
-  for (let i = 0; i < SNOW_N; i++) {
-    const j = i * 3;
-    let x = snow.p[j],
-      y = snow.p[j + 1],
-      z = snow.p[j + 2];
-    y -= snowV[i * 2] * dt;
-    x += Math.sin(t * 0.7 + snowV[i * 2 + 1]) * 0.35 * dt + 0.12 * dt;
-    z += Math.cos(t * 0.5 + snowV[i * 2 + 1]) * 0.25 * dt;
-    if (y < 0) {
-      y += 26;
-      x = cx + R(-35, 35);
-      z = cz + R(-35, 35);
+/* ---------- falling snow ----------
+   Four veils of it, each a box of flakes that travels with the lens: a few close enough to be out of focus, a crowd at
+   talking distance, a fine far one that gives the air its depth, and one the story lays over them (see nearStep).
+   The card moves every flake. What it is given is only how far the snow has fallen and drifted so far, so when the town's
+   clock stands still that number stands still and every flake hangs where it was, for as long as anybody cares to look. */
+const VEILS = [
+    { n: 70, box: 10, size: [0.012, 0.02] },
+    { n: 900, box: 10, size: [0.02, 0.046], story: true },
+    { n: 1250, box: 30, size: [0.02, 0.042] },
+    { n: 2300, box: 60, size: [0.034, 0.066] }
+  ],
+  THIN = [1, 0.72, 0.46], // how much of it a slower machine draws, by perf.tier; the far veil goes first
+  WRAP = 480, // every box goes into it a whole number of times, also at an eighth of the speed
+  LAMPS = 6,
+  INDOORS = 6;
+const SNOW_MAT = new THREE.ShaderMaterial({
+  uniforms: {
+    uScale: SOFT_MAT.uniforms.uScale,
+    uFade: { value: 1 },
+    uNear: { value: 0 },
+    uFall: { value: new THREE.Vector3() },
+    uSway: { value: 0 },
+    uSky: { value: new THREE.Color() },
+    uMoon: { value: new THREE.Color() },
+    uMoonDir: { value: MOON_DIR },
+    /* the lamps nearby: a flake that sinks through their light turns gold */
+    uLampP: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, -99, 0, 0)) },
+    uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Color()) },
+    /* places with a roof, as (x, z, half width, half depth) and (cos, sin, height) */
+    uRoof: { value: Array.from({ length: INDOORS }, () => new THREE.Vector4()) },
+    uRoofT: { value: Array.from({ length: INDOORS }, () => new THREE.Vector3(1, 0, 0)) },
+    uRoofs: { value: 0 }
+  },
+  transparent: true,
+  depthWrite: false,
+  vertexShader: `attribute vec4 kind; uniform float uScale,uFade,uNear,uSway; uniform vec3 uFall,uSky,uMoon,uMoonDir; uniform vec4 uLampP[${LAMPS}]; uniform vec3 uLampC[${LAMPS}]; uniform vec4 uRoof[${INDOORS}]; uniform vec3 uRoofT[${INDOORS}]; uniform int uRoofs; varying vec4 vC; varying float vBlur;
+    void main(){ float box = kind.x, ph = kind.z*6.2832, speed = (6.0+floor(kind.w*7.0))/8.0;
+      vec3 w = position*box+uFall*vec3(1.0,speed,1.0)+vec3(sin(uSway*(.5+kind.w)+ph),0.0,cos(uSway*(.4+kind.z)+ph*1.7))*(.10+.012*box);
+      vec3 rel = fract((w-cameraPosition)/box+.5)-.5; w = cameraPosition+rel*box; vec4 mv = viewMatrix*vec4(w,1.0); float d = max(length(mv.xyz),.05);
+      float a = smoothstep(.5,.38,max(abs(rel.x),max(abs(rel.y),abs(rel.z))))*smoothstep(.25,.9,d)*uFade; if (box < 20.0 && kind.y < 0.0) a *= uNear;
+      for (int i = 0; i < ${INDOORS}; i++) { if (i >= uRoofs) break; vec2 q = w.xz-uRoof[i].xy; q = abs(vec2(q.x*uRoofT[i].x-q.y*uRoofT[i].y,q.x*uRoofT[i].y+q.y*uRoofT[i].x)); if (q.x < uRoof[i].z && q.y < uRoof[i].w && w.y < uRoofT[i].z) a = 0.0; }
+      vec3 see = (w-cameraPosition)/d; float back = pow(max(dot(see,uMoonDir),0.0),5.0), facet = pow(.5+.5*sin(ph*9.0+dot(see,vec3(31.0,23.0,27.0))*(1.0+kind.w)),10.0);
+      vec3 c = uSky+uMoon*(.42+.9*back+.55*facet);
+      for (int i = 0; i < ${LAMPS}; i++) { vec3 e = w-uLampP[i].xyz; c += uLampC[i]*uLampP[i].w/(1.2+dot(e,e)*.62); }
+      /* a flake at arm's length is a wide pale disc, one farther off a point; the light in it is the same */
+      float real = abs(kind.y)*uScale/d, blur = uScale*.0105*max(0.0,1.0/d-.24), px = max(1.35,real+blur); a *= clamp(real*real/(px*px)*1.7,0.0,1.0);
+      vBlur = clamp(blur/px,0.0,1.0); vC = vec4(c,a*exp(-${(TCFG.fogDensity * 1.05).toFixed(5)}*d)); gl_PointSize = px*2.0; gl_Position = projectionMatrix*mv; if (a <= 0.0) gl_Position = vec4(2.0,2.0,2.0,1.0); }`,
+  fragmentShader: `varying vec4 vC; varying float vBlur; void main(){ float r = length(gl_PointCoord-.5)*2.0; if (r > 1.0) discard; float soft = pow(1.0-r,1.25)*1.35, disc = smoothstep(1.0,.45,r)*.6;
+      gl_FragColor = vec4(vC.rgb, vC.a*min(1.0,mix(soft,disc,vBlur)));
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+});
+export const snow = (() => {
+  const r = mulberry32(1225),
+    p = [],
+    k = [];
+  VEILS.forEach(({ n, box, size, story }) => {
+    if (IS_SMALL) n = Math.round(n * 0.6);
+    for (let i = 0; i < n; i++) {
+      p.push(r(), r(), r());
+      /* the story's own veil is told apart by the sign of its size */
+      k.push(box, (size[0] + (size[1] - size[0]) * r()) * (story ? -1 : 1), r(), r());
     }
-    if (Math.abs(z - cz) > 70) z = cz + R(-35, 35);
-    if (Math.abs(x - cx) > 70) x = cx + R(-35, 35);
-    if (x - cx > 35) x -= 70;
-    else if (x - cx < -35) x += 70;
-    if (z - cz > 35) z -= 70;
-    else if (z - cz < -35) z += 70;
-    snow.p[j] = x;
-    snow.p[j + 1] = y;
-    snow.p[j + 2] = z;
-    if (h) {
-      const l = hLocal(h, x, z);
-      snow.a[i] = Math.abs(l.x) < h.W / 2 && Math.abs(l.z) < h.D / 2 && y < h.H + 3 ? 0 : 0.8;
-    } else snow.a[i] = late.CATH.snowCut && late.cathSnowIn(x, y, z) ? 0 : 0.8;
-  }
-  const cut = !!h || late.CATH.snowCut;
-  snow.g.attributes.position.needsUpdate = true;
-  if (cut || snow.dirtyA) {
-    snow.g.attributes.a.needsUpdate = true;
-    snow.dirtyA = cut;
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('kind', new THREE.Float32BufferAttribute(k, 4));
+  const pts = new THREE.Points(g, SNOW_MAT);
+  pts.name = 'snowfall';
+  pts.frustumCulled = false;
+  pts.matrixAutoUpdate = false;
+  pts.renderOrder = 7;
+  scene.add(pts);
+  return { pts, n: k.length / 4 };
+})();
+/* the halls under the minster's roof, in the same order the choir looks them up */
+const HALLS = DU.floorBounds.flat().map(b => ({
+  x: (b.min.x + b.max.x) / 2,
+  z: (b.min.z + b.max.z) / 2 + dom.position.z,
+  w: (b.max.x - b.min.x) / 2 + 0.6,
+  d: (b.max.z - b.min.z) / 2 + 0.6
+}));
+/** dt is story time, 0 while the clock stands still; t runs with it and rocks the flakes */
+export function updateSnow(dt, t) {
+  const U = SNOW_MAT.uniforms,
+    f = U.uFall.value,
+    h = P.house;
+  f.y = (f.y - 1.02 * dt) % WRAP;
+  f.x = (f.x + (0.1 + 2.3 * WIND.x) * dt) % WRAP;
+  f.z = (f.z + 2.3 * WIND.z * dt) % WRAP;
+  U.uSway.value = t;
+  snow.pts.geometry.setDrawRange(0, Math.round(snow.n * THIN[perf.tier]));
+  U.uMoon.value.copy(moonL.color).multiplyScalar(moonL.intensity * 0.5);
+  U.uSky.value.setRGB(0.1, 0.13, 0.21).multiplyScalar(scene.environmentIntensity);
+  let n = 0;
+  if (h) {
+    U.uRoof.value[0].set(h.x, h.z, h.W / 2, h.D / 2);
+    U.uRoofT.value[0].set(Math.cos(h.ry), Math.sin(h.ry), h.H + 3);
+    n = 1;
+  } else if (late.CATH.snowCut)
+    for (const b of HALLS) {
+      if (n === INDOORS) break;
+      U.uRoof.value[n].set(b.x, b.z, b.w, b.d);
+      U.uRoofT.value[n++].set(1, 0, 35);
+    }
+  U.uRoofs.value = n;
+  /* lightStep keeps the brightest sources in front */
+  for (let i = 0; i < LAMPS; i++) {
+    const s = sources[i],
+      L = U.uLampP.value[i];
+    if (!s || !(s.weight > 0) || s.kind === 'glim') {
+      L.w = damp(L.w, 0, 6, dt);
+      continue;
+    }
+    if (L.x !== s.p.x || L.z !== s.p.z) L.w *= 0.2;
+    L.set(s.p.x, s.p.y, s.p.z, damp(L.w, Math.min(1.4, s.weight * 0.09), 3, Math.max(dt, 0.016)));
+    U.uLampC.value[i].copy(s.color);
   }
 }
+/** how much of the story's own veil shows, 0 … 1 */
+export const nearSnow = k => (SNOW_MAT.uniforms.uNear.value = k);
 const SMK_PER = 5,
   smoke = pointPool(SMOKE_SRC.length * SMK_PER, SOFT_MAT, [0.78, 0.78, 0.88]);
 export function updateSmoke(t) {
@@ -261,46 +339,27 @@ export function updateFireworks(dt) {
   fw.g.attributes.a.needsUpdate = true;
   fw.g.attributes.sz.needsUpdate = true;
 }
-const FP_N = 140,
-  foot = new THREE.InstancedMesh(
-    new THREE.PlaneGeometry(0.17, 0.27).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({
-      color: 0x8793bd,
-      transparent: true,
-      opacity: 0.5,
-      depthWrite: false,
-      alphaMap: (() => {
-        const c = document.createElement('canvas');
-        c.width = 32;
-        c.height = 48;
-        const x = c.getContext('2d');
-        x.fillStyle = '#000';
-        x.fillRect(0, 0, 32, 48);
-        x.filter = 'blur(1.200px)';
-        x.fillStyle = '#fff';
-        x.beginPath();
-        x.ellipse(16, 16, 9.5, 13, 0, 0, 7);
-        x.fill();
-        x.beginPath();
-        x.ellipse(16, 38, 7.5, 7, 0, 0, 7);
-        x.fill();
-        return new THREE.CanvasTexture(c);
-      })()
-    }),
-    FP_N
-  );
+/* ---------- the player's own footprints: the same pressed snow as every other track in town ---------- */
+const FP_N = 260,
+  foot = new THREE.InstancedMesh(printGeometry('boot'), printMaterial(), FP_N);
 foot.count = 0;
 foot.frustumCulled = false;
+foot.receiveShadow = true;
+foot.renderOrder = -5;
 scene.add(foot);
 let fpI = 0;
 export const _fq = new THREE.Quaternion(),
   _fy = new THREE.Vector3(0, 1, 0);
 export function footprint(side) {
-  const a = player.yaw,
+  const a = player.yaw + side * 0.09,
     c = Math.cos(a),
     s = Math.sin(a);
   _fq.setFromAxisAngle(_fy, a);
-  _sm.compose(_v3.set(player.x + side * 0.15 * c, P.base + 0.014, player.z - side * 0.15 * s), _fq, _s3.set(1, 1, 1));
+  _sm.compose(
+    _v3.set(player.x + side * 0.12 * c, P.base + 0.016, player.z - side * 0.12 * s),
+    _fq,
+    _s3.set(PRINT_SIZE.boot[0] * 0.86, 1, PRINT_SIZE.boot[1] * 0.86)
+  );
   foot.setMatrixAt(fpI % FP_N, _sm);
   fpI++;
   foot.count = Math.min(FP_N, fpI);
