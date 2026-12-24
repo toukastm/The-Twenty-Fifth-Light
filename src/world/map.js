@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { live } from '../core/live.js';
 import { Batch, R } from '../core/kit.js';
 import { BND, MAP, TCFG } from '../core/collision.js';
 import { GlowPoints } from '../core/glow-points.js';
@@ -11,6 +12,8 @@ scene.fog = new THREE.FogExp2(FOG_COL, TCFG.fogDensity);
 export const BULBS = new GlowPoints(); // twinkling bulbs + halos (one draw call)
 export const STATIC = new Batch(); // outdoor scenery (one draw call)
 export const SMOKE_SRC = []; // chimney tops
+live.soundSpots = []; // {kind, x, y, z}: things built into the town that can be heard (audio/ambience.js reads it)
+live.wind = null; // 0…1 while something directs the weather; otherwise the wind the trees bend to
 export const LIGHT_COLS = [0xff4d4d, 0xffd24d, 0x4dff88, 0x4db8ff, 0xff7de9, 0xfff3d6];
 
 /* ================= the map (1 unit = 1 m) =================

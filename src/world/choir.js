@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { late, provide } from '../core/late.js';
-import { live } from '../core/live.js';
 import '../characters/townsfolk.js'; // evaluation order: the loader awaits that module first
 import { Batch, G, MAT_CH, R, clamp, damp, pick, rand } from '../core/kit.js';
 import { TICKS } from '../core/culling.js';
@@ -11,8 +10,12 @@ import { DU, dom } from './landmark.js';
 import { CHARS, CHOIR_BEAT, Char, randomLook } from '../characters/character.js';
 import { P, player } from '../player/input.js';
 import { sparkle } from '../fx/particles.js';
-import { AC, impulse, master, noiseBuf, ok } from '../audio/sound.js';
+import { HYMN, hymnLevel, hymnTo, orgInit } from '../audio/organ.js';
+import { ok } from '../audio/sound.js';
 import { toast } from '../ui/hud.js';
+
+/* the bells of chapter two play the choir's first phrase themselves */
+export { ORGW, choirVoice, orgInit, orgNote } from '../audio/organ.js';
 
 /* ---- p6c_cathedral.js ---- */
 /* ===== Christmas Town · inside the cathedral: the door, the inside view, the choir, the organist,
@@ -40,282 +43,31 @@ export const CATH = {
   snowCut: false,
   light: 0,
   songT: 0,
-  sched: 0,
   idle: 99,
   lineKey: '',
   verseA: 0,
   lightOn: false,
   entered: false
 };
-/* Silent Night (Gruber, 1818; public domain), C major, 3/4. [midi, beats] per note, bar by bar */
-export const HYMN = {
-  beat: 0.66,
-  bars: 24,
-  rest: 1,
-  mel: [
-    [67, 1.5],
-    [69, 0.5],
-    [67, 1],
-    [64, 3],
-    [67, 1.5],
-    [69, 0.5],
-    [67, 1],
-    [64, 3],
-    [74, 2],
-    [74, 1],
-    [71, 3],
-    [72, 2],
-    [72, 1],
-    [67, 3],
-    [69, 2],
-    [69, 1],
-    [72, 1.5],
-    [71, 0.5],
-    [69, 1],
-    [67, 1.5],
-    [69, 0.5],
-    [67, 1],
-    [64, 3],
-    [69, 2],
-    [69, 1],
-    [72, 1.5],
-    [71, 0.5],
-    [69, 1],
-    [67, 1.5],
-    [69, 0.5],
-    [67, 1],
-    [64, 3],
-    [74, 2],
-    [74, 1],
-    [77, 1.5],
-    [74, 0.5],
-    [71, 1],
-    [72, 3],
-    [76, 3],
-    [72, 1],
-    [67, 1],
-    [64, 1],
-    [67, 1.5],
-    [65, 0.5],
-    [62, 1],
-    [60, 6]
-  ],
-  /* chord per bar: C, G7, F */
-  chords: 'C C C C G G C C F F C C F F C C G G C C C G C C'.split(' '),
-  CH: {
-    C: { org: [48, 52, 55], ch: [55, 60, 64], bass: 36 },
-    G: { org: [47, 50, 53], ch: [53, 59, 62], bass: 43 },
-    F: { org: [48, 53, 57], ch: [53, 57, 60], bass: 41 }
-  },
-  /* the words, line by line (four bars each), three verses in turn */
-  verses: [
-    [
-      ['平安夜，圣善夜', 'Silent night, holy night'],
-      ['万暗中，光华射', 'All is calm, all is bright'],
-      ['照着圣母也照着圣婴', 'Round yon virgin mother and child'],
-      ['多少慈祥也多少天真', 'Holy infant so tender and mild'],
-      ['静享天赐安眠', 'Sleep in heavenly peace'],
-      ['静享天赐安眠', 'Sleep in heavenly peace']
-    ],
-    [
-      ['平安夜，圣善夜', 'Silent night, holy night'],
-      ['牧羊人，在旷野', 'Shepherds quake at the sight'],
-      ['忽然看见了天上光华', 'Glories stream from heaven afar'],
-      ['听见天军唱哈利路亚', 'Heavenly hosts sing Alleluia'],
-      ['救主今夜降生', 'Christ the Saviour is born'],
-      ['救主今夜降生', 'Christ the Saviour is born']
-    ],
-    [
-      ['平安夜，圣善夜', 'Silent night, holy night'],
-      ['神子爱，光皎洁', 'Son of God, love’s pure light'],
-      ['救赎宏恩的黎明来到', 'Radiant beams from thy holy face'],
-      ['圣容发出来荣光普照', 'With the dawn of redeeming grace'],
-      ['耶稣我主降生', 'Jesus, Lord, at thy birth'],
-      ['耶稣我主降生', 'Jesus, Lord, at thy birth']
-    ]
-  ]
-};
-HYMN.bar = HYMN.beat * 3;
-HYMN.loop = HYMN.bar * (HYMN.bars + HYMN.rest);
-HYMN.events = (() => {
-  const ev = [];
-  let t = 0;
-  for (const [m, d] of HYMN.mel) {
-    ev.push({ t: t * HYMN.beat, k: 'mel', m, d: d * HYMN.beat });
-    t += d;
-  }
-  let i = 0;
-  while (i < HYMN.bars) {
-    let j = i;
-    while (j + 1 < HYMN.bars && HYMN.chords[j + 1] === HYMN.chords[i] && (j + 1) % 4 !== 0) j++;
-    ev.push({ t: i * HYMN.bar, k: 'chord', c: HYMN.CH[HYMN.chords[i]], d: (j - i + 1) * HYMN.bar });
-    i = j + 1;
-  }
-  return ev.sort((a, b) => a.t - b.t);
-})();
-
-/* ---------- the organ and the choir in Web Audio ---------- */
-live.townBus = null;
-export let orgBus = null;
-let orgIn = null;
-export let ORGW = null;
-const mf = m => 440 * Math.pow(2, (m - 69) / 12);
-export function orgInit() {
-  if (orgIn || !AC) return;
-  const comp = AC.createDynamicsCompressor();
-  comp.threshold.value = -12;
-  comp.ratio.value = 3;
-  comp.attack.value = 0.01;
-  comp.release.value = 0.3;
-  comp.connect(master);
-  orgBus = AC.createGain();
-  orgBus.gain.value = 0;
-  const dry = AC.createGain();
-  dry.gain.value = 0.5;
-  const cv = AC.createConvolver();
-  cv.buffer = impulse(5.4);
-  const wet = AC.createGain();
-  wet.gain.value = 0.8;
-  orgBus.connect(dry);
-  dry.connect(comp);
-  orgBus.connect(cv);
-  cv.connect(wet);
-  wet.connect(comp);
-  orgIn = AC.createBiquadFilter();
-  orgIn.type = 'lowpass';
-  orgIn.frequency.value = 5600;
-  orgIn.Q.value = 0.4;
-  orgIn.connect(orgBus);
-  /* stops as harmonic recipes: principal chorus (8' 4' 2 2/3' 2' and a little mixture), a soft flute, a 16'+8' pedal */
-  const wave = h => {
-    const n = Math.max(...Object.keys(h).map(Number)) + 1,
-      re = new Float32Array(n),
-      im = new Float32Array(n);
-    for (const k in h) im[k] = h[k];
-    return AC.createPeriodicWave ? AC.createPeriodicWave(re, im) : null;
-  };
-  ORGW = {
-    prin: wave({ 1: 1, 2: 0.55, 3: 0.2, 4: 0.34, 5: 0.05, 6: 0.13, 8: 0.15, 10: 0.035, 12: 0.05, 16: 0.035 }),
-    flute: wave({ 1: 1, 2: 0.22, 3: 0.07, 4: 0.09 }),
-    pedal: wave({ 1: 1, 2: 0.75, 3: 0.12, 4: 0.22, 6: 0.05 })
-  };
-}
-export function orgNote(f, t0, dur, vol, w, det) {
-  const o = AC.createOscillator(),
-    g = AC.createGain();
-  if (w && o.setPeriodicWave) o.setPeriodicWave(w);
-  else o.type = 'triangle';
-  o.frequency.value = f;
-  if (det && o.detune) o.detune.value = det;
-  g.gain.setValueAtTime(0, t0);
-  g.gain.linearRampToValueAtTime(vol * 1.15, t0 + 0.035);
-  g.gain.linearRampToValueAtTime(vol, t0 + 0.11);
-  g.gain.setValueAtTime(vol, t0 + dur);
-  g.gain.linearRampToValueAtTime(0, t0 + dur + 0.16);
-  o.connect(g);
-  g.connect(orgIn);
-  o.start(t0);
-  o.stop(t0 + dur + 0.25);
-}
-function orgChiff(f, t0, vol) {
-  const s = AC.createBufferSource();
-  s.buffer = noiseBuf;
-  const bp = AC.createBiquadFilter();
-  bp.type = 'bandpass';
-  bp.frequency.value = Math.min(9000, f * 3);
-  bp.Q.value = 3;
-  const g = AC.createGain();
-  g.gain.setValueAtTime(vol, t0);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.06);
-  s.connect(bp);
-  bp.connect(g);
-  g.connect(orgIn);
-  s.start(t0);
-  s.stop(t0 + 0.08);
-}
-/* a soft "ah": a bright tone with vibrato through three vowel formants */
-export function choirVoice(f, t0, dur, vol) {
-  const o = AC.createOscillator(),
-    lfo = AC.createOscillator(),
-    lg = AC.createGain();
-  o.type = 'sawtooth';
-  o.frequency.value = f;
-  lfo.frequency.value = 4.6 + Math.random() * 1.2;
-  lg.gain.value = 7;
-  lfo.connect(lg);
-  if (o.detune) {
-    lg.connect(o.detune);
-    o.detune.value = (Math.random() - 0.5) * 9;
-  }
-  const env = AC.createGain();
-  env.gain.setValueAtTime(0, t0);
-  env.gain.linearRampToValueAtTime(vol, t0 + 0.32);
-  env.gain.setValueAtTime(vol, t0 + dur);
-  env.gain.linearRampToValueAtTime(0, t0 + dur + 0.55);
-  const lp = AC.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.frequency.value = 3200;
-  o.connect(lp);
-  for (const [ff, q, gv] of [
-    [800, 5, 1],
-    [1150, 6, 0.55],
-    [2800, 9, 0.22]
-  ]) {
-    const bp = AC.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = ff;
-    bp.Q.value = q;
-    const g = AC.createGain();
-    g.gain.value = gv;
-    lp.connect(bp);
-    bp.connect(g);
-    g.connect(env);
-  }
-  env.connect(orgIn);
-  o.start(t0);
-  lfo.start(t0);
-  o.stop(t0 + dur + 0.7);
-  lfo.stop(t0 + dur + 0.7);
-}
-function hymnEvent(e, at) {
-  if (e.k === 'mel') {
-    const f = mf(e.m);
-    orgNote(f, at, e.d * 0.96, 0.085, ORGW.prin);
-    orgChiff(f, at, 0.03);
-    choirVoice(f, at, e.d * 0.95, 0.05);
-  } else {
-    for (const m of e.c.org) {
-      orgNote(mf(m), at, e.d * 0.985, 0.04, ORGW.flute);
-      orgNote(mf(m), at, e.d * 0.985, 0.018, ORGW.flute, 5);
-    }
-    orgNote(mf(e.c.bass) / 2, at, e.d * 0.985, 0.12, ORGW.pedal);
-    for (const m of e.c.ch) choirVoice(mf(m), at, e.d * 0.97, 0.028);
-  }
-}
-function hymnSchedule() {
-  const end = CATH.songT + 0.4;
-  if (CATH.sched < CATH.songT - 0.15) CATH.sched = CATH.songT;
-  if (CATH.sched >= end) return;
-  const now = AC.currentTime,
-    L = HYMN.loop;
-  for (let k = Math.floor(CATH.sched / L); k <= Math.floor(end / L); k++)
-    for (const e of HYMN.events) {
-      const ts = k * L + e.t;
-      if (ts >= CATH.sched && ts < end) hymnEvent(e, now + Math.max(0.02, ts - CATH.songT));
-    }
-  CATH.sched = end;
+/* the choir has its tune again once Ella's bells have been rung (and always, when there is no story) */
+const canSing = () => !late.STORY.on || late.STORY.free || !!late.STORY.done.voice;
+/* how much of it is heard from here: all of it inside; near the west door a little, through the wood */
+function heard() {
+  if (P.dom) return canSing() ? 1 : 0;
+  if (!canSing()) return late.STORY.org; // the bells' last phrase, when the choir first joins in
+  const k = clamp(1 - (CATH.dDoor - 3) / 55, 0, 1);
+  return 0.42 * k * k;
 }
 /* the crossfade: the town's music and the gift carols duck inside; the organ swells */
+let quiet = true;
 function cathAudio() {
-  if (!AC) return;
-  if (!live.townBus) return;
-  if (!orgIn && CATH.orgK < 0.001 && CATH.inK < 0.001) return;
-  orgInit();
-  const tn = AC.currentTime;
-  live.townBus.gain.setTargetAtTime(1 - CATH.inK, tn, 0.45);
-  orgBus.gain.setTargetAtTime(CATH.orgK, tn, 0.45);
-  if (CATH.orgK > 0.001 && ok()) hymnSchedule();
-  else CATH.sched = CATH.songT;
+  if (!ok()) return;
+  const off = CATH.orgK < 0.002 && CATH.inK < 0.002;
+  if (off && quiet) return;
+  quiet = off;
+  orgInit(CATH.px, CATH.pz);
+  hymnLevel(off ? 0 : CATH.orgK, off ? 0 : CATH.inK, !!late.STORY.org && !canSing());
+  hymnTo(CATH.songT, CATH.orgK > 0.002 && canSing());
 }
 
 /* ---------- the floating carol line: Chinese above, English below, in soft gold ---------- */
@@ -495,18 +247,12 @@ TICKS.push((dt, t) => {
   CATH.snowCut = showInt;
   CATH.furn.visible = showInt;
   CATH.inK = damp(CATH.inK, P.dom ? 1 : 0, 2.68, dt);
-  CATH.orgK = damp(
-    CATH.orgK,
-    P.dom ? (late.STORY.on && !late.STORY.free && !late.STORY.done.voice ? 0 : 1) : 0,
-    2.68,
-    dt
-  );
+  CATH.orgK = damp(CATH.orgK, heard(), 2.68, dt);
 
   /* the hymn's clock: it starts again from the first bar after she has been away a while */
-  if (showInt) {
+  if (showInt || CATH.orgK > 0.004) {
     if (CATH.idle > 12) {
       CATH.songT = 0;
-      CATH.sched = 0;
     }
     CATH.idle = 0;
     CATH.songT += dt;
