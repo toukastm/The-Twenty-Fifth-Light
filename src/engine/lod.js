@@ -6,7 +6,7 @@ import { MAP } from '../core/collision.js';
 import { CULL } from '../core/culling.js';
 import { scene } from '../world/map.js';
 import { camera, perf } from './renderer.js';
-import { Vec, stage } from './lighting.js';
+import { Vec, combed, stage } from './lighting.js';
 import { DU, dom } from '../world/landmark.js';
 import { ground, streetRoot } from '../world/streets.js';
 import { forest } from '../world/forest.js';
@@ -19,6 +19,8 @@ import { ANIMAL_ROOT, CATS, DOGS } from '../characters/animals.js';
 import { P } from '../player/input.js';
 import { BUS } from '../world/bus.js';
 import { firstOf } from '../ui/places.js';
+
+await combed; // the dogs and cats have to be complete before anybody can simplify them
 
 // Distant geometry uses the actual construction meshes. Preserve the originals,
 // material UVs, per-instance tints, source normals and snow displacements.

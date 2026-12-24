@@ -106,10 +106,34 @@ export const PAINTING = [
   ['Leading stained glass', texStained],
   ['Paving the nave', texPave]
 ];
+/* What the jobs will deliver, known before anybody has lifted a brush, so that the materials can be mixed and the houses
+   built at once. S: colours, relief, occlusion and roughness; R: the same with the height in the third channel;
+   A: a cut-out sheet; G: colours and what glows. The foreman complains if something else arrives */
+const S = { map: 'colour', normalMap: '', orm: 'two' },
+  R = { map: 'colour', normalMap: '', orm: '' },
+  A = { map: 'colour clamp', alphaMap: 'clamp two', normalMap: 'clamp', orm: 'clamp' },
+  G = { map: 'colour', emissiveMap: 'colour' };
+const plain =
+  'barkSpruce barkBirch barkOak cast ribbon paper granite brickRed brickBrown sandstone rubble plaster timber paint clay ' +
+  'snow lead fabric rug glaze ashlar carved pave';
+export const PROMISED = {
+  needles: A,
+  twigs: A,
+  fan: R,
+  setts: R,
+  moon: { map: 'clamp' },
+  art: { map: 'colour' },
+  interior: G,
+  stained: G,
+  rose: G,
+  ...Object.fromEntries(plain.split(' ').map(name => [name, S]))
+};
+export const kindOf = ({ srgb, clamp, two }) =>
+  [srgb && 'colour', clamp && 'clamp', two && 'two'].filter(Boolean).join(' ');
 /** does job i and returns the names of what it has added to `textures`: sets of painted sheets */
 export function paint(i) {
-  const had = new Set(Object.keys(textures));
+  const had = { ...textures };
   PAINTING[i][1]();
-  return Object.keys(textures).filter(k => !had.has(k));
+  return Object.keys(textures).filter(k => textures[k] !== had[k]);
 }
 export { drawBreed, textures };

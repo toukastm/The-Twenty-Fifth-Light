@@ -14,7 +14,7 @@ export const A = ChristmasAssets,
 /* let the page breathe between two pieces of work, but not more often than anybody could see */
 let breath = 0;
 export const stage = async (n, s) => {
-  progress(n, s);
+  progress(Math.max(1, (n - 34) * 1.515), s);
   if (performance.now() - breath < 45) return;
   await new Promise(r => setTimeout(r, 0));
   breath = performance.now();
@@ -31,10 +31,11 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 commitSize();
 await stage(1, '冬夜初雪 · Winter light');
-const painted = A.prepare(renderer, (s, k) => progress(2 + 32 * k, '绘制纹理 · ' + s));
+/* helpers paint the surfaces while the page builds what will wear them; thrift.js waits for the last of them */
+export const painted = A.prepare(renderer);
 /* the animals are drawn beside the page while it builds the town, and are ready long before anybody walks a dog */
-export const combed = Zoo.order([...Zoo.DOG_BREEDS, ...Zoo.CAT_BREEDS], 'high', give).then(dismissHelpers);
-await painted;
+export const combed = Zoo.order([...Zoo.DOG_BREEDS, ...Zoo.CAT_BREEDS], 'high', give);
+Promise.all([painted, combed]).then(dismissHelpers);
 const look = A.applySkyPreset('night', { snow: 0.92, phase: 0.86, cloud: 0.32, wet: 0.58, wind: 0.6, twinkle: 0.94 });
 export const sky = A.createWinterSky(1140);
 scene.add(sky);

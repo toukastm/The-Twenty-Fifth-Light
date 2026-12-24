@@ -1,6 +1,6 @@
 import { phoneScreen } from '../core/geometry.js';
-import { toTexture } from '../textures/hang.js';
-import { PAINTING, paint, textures, weave } from './jobs.js';
+import { framed, toTexture } from '../textures/hang.js';
+import { PAINTING, PROMISED, kindOf, paint, textures, weave } from './jobs.js';
 import Bench from './bench.worker.js?worker&inline';
 
 /* ---------- handing out the painting ----------
@@ -64,26 +64,35 @@ export function dismissHelpers() {
   benches = [];
 }
 
-/** every surface of the town, in `textures`. onStep(label, 0…1) as they come in */
-export async function paintAll(onStep) {
-  const all = PAINTING.map((job, i) => give({ job: i }).then(result => [job, i, result])),
-    order = new Map();
+/** every surface of the town, in `textures`: the frames at once, the pictures as they come in. Await what it returns before
+    the first frame is drawn */
+export async function paintAll() {
+  for (const [name, slots] of Object.entries(PROMISED)) {
+    textures[name] = {};
+    for (const [slot, kind] of Object.entries(slots)) textures[name][slot] = toTexture(kind);
+  }
+  textures.rug.normalMap = textures.fabric.normalMap;
+  textures.rug.orm = textures.fabric.orm;
+  const frames = { ...textures };
+  const jobs = PAINTING.map((_, i) => give({ job: i }).then(result => [i, result]));
   weave(); // the page draws from the noise as well
-  let done = 0;
-  for (const p of all) p.then(([job]) => onStep?.(job[0], ++done / all.length)); // a quick job may overtake a long one
-  for (const [, i, result] of await Promise.all(all)) order.set(i, result);
-  for (const [i, result] of order) {
-    if (!result) {
-      onStep?.(PAINTING[i][0], i / all.length);
-      await new Promise(resolve => setTimeout(resolve, 0));
-    }
-    const hung = new Map();
-    for (const [name, set] of result || paint(i).map(name => [name, textures[name]])) {
-      textures[name] = {};
+  const fill = result => {
+    for (const [name, set] of result)
       for (const [slot, sheet] of Object.entries(set)) {
-        if (!hung.has(sheet)) hung.set(sheet, toTexture(sheet));
-        textures[name][slot] = hung.get(sheet);
+        if (PROMISED[name]?.[slot] !== kindOf(sheet)) console.error('not what was ordered: ' + name + '.' + slot);
+        const t = frames[name][slot];
+        t.image = framed(sheet.image);
+        t.needsUpdate = true;
       }
+  };
+  for (const job of jobs) {
+    const [i, result] = await job;
+    if (result) fill(result);
+    else {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const names = paint(i);
+      fill(names.map(name => [name, textures[name]]));
+      for (const name of names) textures[name] = frames[name];
     }
   }
 }

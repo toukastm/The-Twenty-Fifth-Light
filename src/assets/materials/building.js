@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { late, provide } from '../../core/late.js';
-import { NOISE_SIZE, makeCanvas, noiseFields, texOf, textures } from '../textures/masonry.js';
+import { NOISE_SIZE, makeCanvas, noiseFields, textures } from '../textures/masonry.js';
 import { toTexture } from '../textures/hang.js';
 const { min } = Math;
 
@@ -224,8 +224,10 @@ export function makeMaterials(maxAniso) {
     id.data[i * 4 + 3] = 255;
   }
   ng.putImageData(id, 0, 0);
-  uniforms.uNoise.value = toTexture(texOf(nc));
-  uniforms.uNoise.value.anisotropy = 4;
+  const noise = (uniforms.uNoise.value = toTexture(''));
+  noise.image = nc;
+  noise.anisotropy = 4;
+  noise.needsUpdate = true;
   for (const t of Object.values(textures)) for (const x of Object.values(t)) x.anisotropy = min(maxAniso, 12);
   const D = (k, mat, o = {}) => {
     mat.name = k;

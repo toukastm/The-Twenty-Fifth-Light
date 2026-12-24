@@ -10,36 +10,30 @@ import { makeInteriorMaterials } from '../materials/interior.js';
 import { makeCathedralInteriorMaterials } from '../materials/cathedral-interior.js';
 
 /* ---------- Set-up and per-frame helpers ---------- */
-let preparing = null;
-
-/** Paints every Canvas texture, then mixes every material. Await it once before calling any create*() factory.
-   renderer is only asked for its maximum anisotropy. onStep(label, 0…1) is optional, for a loading bar. */
-export function prepare(renderer, onStep) {
-  return (
-    preparing ||
-    (preparing = (async () => {
-      const maxAniso = renderer ? renderer.capabilities.getMaxAnisotropy() : 8;
-      await paintAll(onStep);
-      makeMaterials(maxAniso);
-      makeNatureMaterials(maxAniso);
-      makeStreetMaterials();
-      makeInteriorMaterials();
-      makeCathedralMaterials();
-      makeCathedralInteriorMaterials();
-      readiness.done = true;
-      if (onStep) onStep('Ready', 1);
-    })())
-  );
+/** Has every texture painted and mixes every material. Call it once before any create*() factory: the factories can be used
+    at once, what it returns is a promise to await before the first frame is drawn, when all the pictures have come in.
+    renderer is only asked for its maximum anisotropy. */
+export function prepare(renderer) {
+  const maxAniso = renderer ? renderer.capabilities.getMaxAnisotropy() : 8,
+    painted = paintAll();
+  makeMaterials(maxAniso);
+  makeNatureMaterials(maxAniso);
+  makeStreetMaterials();
+  makeInteriorMaterials();
+  makeCathedralMaterials();
+  makeCathedralInteriorMaterials();
+  readiness.done = true;
+  return painted;
 }
 const readiness = { done: false };
 
-/** Publishes factories on window.ChristmasAssets. They refuse to run before prepare() has finished. */
+/** Publishes factories on window.ChristmasAssets. They refuse to run before prepare(). */
 export function registerFactories(factories) {
   for (const [name, make] of Object.entries(factories)) {
     ChristmasAssets[name] = (...args) => {
       if (!readiness.done)
         throw new Error(
-          `ChristmasAssets.${name}() was called too early: await ChristmasAssets.prepare(renderer) first`
+          `ChristmasAssets.${name}() was called too early: ChristmasAssets.prepare(renderer) comes first`
         );
       return make(...args);
     };

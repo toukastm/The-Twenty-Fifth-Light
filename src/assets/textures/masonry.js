@@ -64,7 +64,11 @@ export function makeNoiseFields() {
 export const sampleNoise = (f, x, y) => f[((y | 0) & NOISE_MASK) * NOISE_SIZE + ((x | 0) & NOISE_MASK)];
 /* a page paints on canvases of its own, a helper (workshop/bench.worker.js) on ones without a page */
 export const makeCanvas = (w, h = w) => {
-  if (typeof document === 'undefined') return new OffscreenCanvas(w, h);
+  if (typeof document === 'undefined') {
+    const c = new OffscreenCanvas(w, h);
+    c.getContext('2d', { willReadFrequently: true }); // the first asking decides: these pixels are wanted back
+    return c;
+  }
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;

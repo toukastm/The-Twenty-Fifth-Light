@@ -102,7 +102,11 @@ function probe(A, c, u, s, q) {
 }
 
 export function makeCanvas(w, h) {
-  if (typeof document === 'undefined') return new OffscreenCanvas(w, h);
+  if (typeof document === 'undefined') {
+    const c = new OffscreenCanvas(w, h);
+    c.getContext('2d', { willReadFrequently: true }); // the first asking decides: these pixels are wanted back
+    return c;
+  }
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;

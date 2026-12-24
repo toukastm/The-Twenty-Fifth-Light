@@ -6,6 +6,7 @@ import { scene } from '../world/map.js';
 import { canvas } from './renderer.js';
 import { DRESSING } from '../world/dressing/finish.js';
 import { PINE } from '../world/christmas-tree.js';
+import { painted as allPainted, stage } from './lighting.js';
 import { HOUSE_ROOT } from '../world/houses.js';
 import { STATIC_ROOT, parkConifers } from '../world/parks.js';
 import { ANIMAL_ROOT } from '../characters/animals.js';
@@ -96,6 +97,8 @@ const inside = (root, keep) =>
       }
     thin(o.geometry, keep);
   });
+await stage(89, '绘制纹理 · Painting');
+await allPainted;
 /* first the houses: a shape they share with something else must stay readable */
 inside(HOUSE_ROOT, true);
 for (const g of likenesses.roofs()) thin(g, true);

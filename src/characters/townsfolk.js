@@ -1,7 +1,7 @@
 import { RECIPIENT } from '../config/card.js';
 import { R, RI, damp, dampAng, hyp, lerp, pick, rand } from '../core/kit.js';
 import { BND, MAP } from '../core/collision.js';
-import { Vec, Zoo, combed, stage } from '../engine/lighting.js';
+import { Vec, Zoo, stage } from '../engine/lighting.js';
 import { pavement } from '../world/streets.js';
 import { STALLS, hLocal } from '../world/scenery.js';
 import { HOUSES, blockAt } from '../world/houses.js';
@@ -826,7 +826,6 @@ export const DOG_BREEDS = Object.fromEntries(
     Zoo.DOG_BREEDS.map((b, i) => [b, { zh: dogInfo[i][0], en: dogInfo[i][1], len: dogInfo[i][2] }])
   ),
   CAT_BREEDS = Zoo.CAT_BREEDS;
-await combed;
 for (const [i, id] of [...Zoo.DOG_BREEDS, ...Zoo.CAT_BREEDS].entries()) {
   await stage(69 + i * 0.99, (i < 7 ? '缝制项圈' : '梳理猫咪的冬毛') + ' · ' + id.replaceAll('_', ' '));
   Zoo.preload([id], 'high');
