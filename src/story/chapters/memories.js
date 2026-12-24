@@ -96,9 +96,7 @@ export async function memory(id, meanwhile) {
     M.fire(-0.4, 0.9, 0.6, 5);
     f.M = M;
     /* down in the snow, no taller than the fawn */
-    const r = M.actor(RED(), 0.95, 1.25, -2.2);
-    r.pose = 'sit';
-    r.lift = -0.3;
+    const r = M.actor(RED(), 0.95, 1.25, -2.2, 'kneel');
     M.cam([2.3, 1.5, 5.2], [-0.1, 0.75, 0.2], [1.5, 1.2, 4.6], [-0.1, 0.75, 0.2], 13);
     M.step(0.2);
     await fade(0, 1);

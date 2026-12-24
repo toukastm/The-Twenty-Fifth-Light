@@ -359,15 +359,6 @@ export const SLEIGH = (() => {
   const drv = new Char(Object.assign({}, SANTA ? SANTA.c.look : { hat: 'santa', beard: true }, { scale: 1.06 }));
   CHARS.splice(CHARS.indexOf(drv), 1);
   root.add(drv.root);
-  {
-    const cl = new Map();
-    drv.root.traverse(o => {
-      if (o.material && !Array.isArray(o.material) && !o.material.isShaderMaterial) {
-        if (!cl.has(o.material)) cl.set(o.material, o.material.clone());
-        o.material = cl.get(o.material);
-      }
-    });
-  }
   drv.pose = 'sit';
   drv.x = 0;
   drv.z = 0.42;
@@ -376,12 +367,7 @@ export const SLEIGH = (() => {
   const seat = new THREE.Object3D();
   seat.position.set(0, 0.78, -0.8);
   root.add(seat);
-  const dmats = [];
-  drv.root.traverse(o => {
-    if (o.material && dmats.indexOf(o.material) < 0 && !o.material.isSpriteMaterial && !o.material.isShaderMaterial)
-      dmats.push(o.material);
-  });
-  for (const m of mats.concat(dmats)) {
+  for (const m of mats) {
     m.userData.o0 = m.opacity;
     m.userData.t0 = m.transparent;
   }
@@ -396,10 +382,11 @@ export const SLEIGH = (() => {
     lamps,
     gold,
     fadeK: 1,
-    /* fade the sleigh, team and driver out (k=0) or fully in (k=1); Santa's own materials are cloned so the townsfolk keep theirs */
+    /* fade the sleigh, team and driver out (k=0) or fully in (k=1); Santa dissolves by himself, so the townsfolk keep their material */
     setFade(k) {
       this.fadeK = k;
-      for (const m of mats.concat(dmats)) {
+      drv.setFade(k);
+      for (const m of mats) {
         const tr = k < 0.999 ? true : m.userData.t0;
         if (m.transparent !== tr) {
           m.transparent = tr;
