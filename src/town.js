@@ -25,6 +25,7 @@ import './characters/people/outfit.js';
 import './characters/people/rig.js';
 import './characters/people/figure.js';
 import './characters/people/crowd.js';
+import './characters/people/plush.js';
 import './characters/people/motion.js';
 import './characters/people/shadows.js';
 import './characters/people/looks.js';

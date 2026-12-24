@@ -133,7 +133,9 @@ export function paint(L, S, out) {
     },
     trim = L.trim || L.fur || 0xf4efe6;
   out.fill(0);
-  put(T.skin, L.skin ?? 0xffe2cc, 0.9);
+  _c.set(L.skin ?? 0xffe2cc);
+  _c.setRGB(_c.r * 0.93, _c.g * 0.83, _c.b * 0.74); // moonlight takes the warmth out of it again
+  put(T.skin, _c);
   wool(T.coat, L.coat);
   wool(T.coatDark, L.coat, 0.55);
   wool(T.coatLight, L.lapel ?? L.coat, 1.16);

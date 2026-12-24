@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import '../world/houses.js'; // evaluation order: the loader awaits that module first
-import { Batch, MAT_CH, R, TAU, rand } from '../core/kit.js';
+import { R, TAU, rand } from '../core/kit.js';
 import { scene } from '../world/map.js';
 import { pavement } from '../world/streets.js';
 import { dismiss, dyed, enlist, posed, unpick, upClose } from './people/crowd.js';
 import { faceOf, paint, shapeOf } from './people/figure.js';
 import { animate, newMotion } from './people/motion.js';
 import { frame, newPose, solve } from './people/rig.js';
-import { moonlight, shadowOf, shadowsBegin, shadowsEnd } from './people/shadows.js';
+import { shadowBlot, shadowOf, shadowsBegin, shadowsEnd } from './people/shadows.js';
 import { FACE_TEXEL, JOINT, SKULL } from './people/skeleton.js';
 
 export { CHOIR_BEAT } from './people/motion.js';
@@ -18,19 +18,6 @@ export { CHOIR_BEAT } from './people/motion.js';
    in people/rig.js and people/motion.js, and how two hundred of them are drawn in people/crowd.js. This module is what
    the rest of the town knows: a look, a Char, and everybody's list. */
 export { HATS, SCARFS, randomLook } from './people/looks.js';
-
-/* a small mesh put together from the shared shapes, cached by name (the wand's cartoons use it) */
-const _gcache = new Map();
-export function cmesh(key, build) {
-  let g = _gcache.get(key);
-  if (!g) {
-    const b = new Batch();
-    build(b);
-    g = b.geo();
-    _gcache.set(key, g);
-  }
-  return new THREE.Mesh(g, MAT_CH);
-}
 
 const headBox = new THREE.BoxGeometry(SKULL.rx * 2, SKULL.ry * 2, SKULL.rz * 2).translate(0, SKULL.y, SKULL.z);
 /* The figure of one person. root stands on the ground and carries position, heading and size; body follows the chest
@@ -181,13 +168,8 @@ export const _sm = new THREE.Matrix4();
 /* soft shadows under everyone (one instanced draw) */
 export function updateShadows(extra) {
   shadowsBegin();
-  const moon = moonlight();
-  for (const c of CHARS) {
-    if (!c.root.visible || c.lod === 0) continue;
-    const y = c.lift || 0,
-      up = 1 / (1 + c.y * 0.9);
-    shadowOf(c.x, y + 0.019, c.z, c.scale * up, 0.42 * c.scale, 0.4 * c.scale, c.indoors ? 0 : moon * up, up);
-  }
-  for (const e of extra) shadowOf(e[0], pavement(e[0], e[1]) + 0.021, e[1], 1, e[2] * 0.62, e[3] * 0.62, 0, 0.8);
+  for (const c of CHARS)
+    if (c.root.visible && c.lod) shadowOf(c.x, (c.lift || 0) + 0.019, c.z, c.scale, c.y, !c.indoors, c.near);
+  for (const e of extra) shadowBlot(e[0], pavement(e[0], e[1]) + 0.021, e[1], e[2] * 0.62, e[3] * 0.62);
   shadowsEnd();
 }

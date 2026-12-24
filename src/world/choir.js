@@ -409,7 +409,8 @@ function cathFurnish() {
       c.pose = 'choir';
       c.wt = i * 0.9;
       const bk = hymnbook(i % 2 ? 0x7a1e28 : 0x1e4a3a);
-      bk.position.set(0, 0.74, 0.44);
+      bk.position.set(0, 1.03, 0.37);
+      bk.scale.setScalar(0.86);
       bk.rotation.x = -0.75;
       c.body.add(bk);
       CATH.choir.push(c);

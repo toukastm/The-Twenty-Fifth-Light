@@ -130,7 +130,7 @@ export function wandHold(on) {
     wand.rotation.set(-0.55, 0, 0);
     wand.scale.setScalar(1);
   } else {
-    wand.position.set(0.17, 0.8, -0.225);
+    wand.position.set(0.17, 0.8, -0.205);
     wand.rotation.set(-1.66, -0.52, 0);
     wand.scale.setScalar(0.9);
   }

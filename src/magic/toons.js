@@ -1,12 +1,42 @@
 import * as THREE from 'three';
 import '../characters/townsfolk.js'; // evaluation order: the loader awaits that module first
-import { G, TAU, clamp, torusG } from '../core/kit.js';
-import { cmesh } from '../characters/character.js';
+import { Batch, NI, TAU, clamp, torusG as torus } from '../core/kit.js';
+import { plush } from '../characters/people/plush.js';
 import { STAR_G, WAND, WAND_GLOW_TEX, WAND_STAR_TEX, wandSprite } from './wand.js';
 
-/* ---------- the ten original characters ---------- */
+/* ---------- the ten original characters ----------
+   They are soft toys sewn from the same felt as the townspeople, so their building blocks are rounder than the town's:
+   finer balls, and boxes with their corners worn off. */
+const pillow = (() => {
+  const g = new THREE.SphereGeometry(1, 20, 14),
+    p = g.attributes.position,
+    v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const k = 0.5 / (Math.abs(v.x) ** 7 + Math.abs(v.y) ** 7 + Math.abs(v.z) ** 7) ** (1 / 7);
+    p.setXYZ(i, v.x * k, v.y * k, v.z * k);
+  }
+  g.computeVertexNormals();
+  return NI(g);
+})();
+const G = {
+  box: pillow,
+  sph: NI(new THREE.SphereGeometry(1, 28, 18)),
+  sphM: NI(new THREE.SphereGeometry(1, 20, 13)),
+  sphL: NI(new THREE.SphereGeometry(1, 12, 8)),
+  cyl: NI(new THREE.CylinderGeometry(1, 1, 1, 22)),
+  cylL: NI(new THREE.CylinderGeometry(1, 1, 1, 12)),
+  cylT: NI(new THREE.CylinderGeometry(0.8, 1, 1, 18)),
+  cone: NI(new THREE.ConeGeometry(1, 1, 22)),
+  coneL: NI(new THREE.ConeGeometry(1, 1, 14)),
+  hemi: NI(new THREE.SphereGeometry(1, 22, 9, 0, TAU, 0, Math.PI / 2))
+};
+const torusG = (tube, arc, rs, ts) => torus(tube, arc, Math.max(6, rs), Math.round(ts * 1.6));
+let sewing = null; // the toy whose parts are being made
 function tm(key, fn) {
-  return cmesh('toon|' + key, fn);
+  const b = new Batch();
+  fn(b);
+  return sewing.add(b);
 }
 function tpiv(x, y, z, mesh) {
   const p = new THREE.Object3D();
@@ -664,8 +694,19 @@ export const TOONS = [
     }
   }
 ];
+/* a toy goes back into the box when its ten seconds are over, and is taken out again for the next person */
+const BOX = [];
 export function toonBuild(def) {
-  const m = def.build(),
+  let T = BOX.find(q => q.def === def && !q.g.parent);
+  if (!T) BOX.push((T = make(def)));
+  T.ph = T.t = 0;
+  T.body.scale.setScalar(1);
+  T.toy.wake();
+  return T;
+}
+function make(def) {
+  const toy = (sewing = plush()),
+    m = def.build(),
     g = new THREE.Group();
   g.name = 'toon:' + def.id;
   const body = new THREE.Group();
@@ -685,7 +726,7 @@ export function toonBuild(def) {
     g.add(s);
     return s;
   });
-  return { def, g, body, arms: m.arms, legs: m.legs, tail: m.tail, ears: m.ears, aura, orbs, h: m.h, ph: 0, t: 0 };
+  return { def, g, toy, body, arms: m.arms, legs: m.legs, tail: m.tail, ears: m.ears, aura, orbs, h: m.h, ph: 0, t: 0 };
 }
 
 /* ---------- the toon's own little animation (runs in place of the usual one) ---------- */
@@ -693,6 +734,7 @@ export function toonAnim(dt, c, far) {
   const T = WAND.toons.get(c);
   if (!T) return;
   T.t += dt;
+  T.toy.wake();
   const t = T.t,
     g = T.def.gait;
   if (c.waveT > 0) c.waveT -= dt;

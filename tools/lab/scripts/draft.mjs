@@ -43,6 +43,7 @@ const drawn = [];
 function lookOf(n) {
   if (n.startsWith('you')) return { home: HOME, santa: outfit('santa'), beard: outfit('santa', true) }[n.slice(3)] || outfit(+n.slice(3) || 0);
   if (n === 'red') return outfit('santa');
+  if (n === 'choir') return { g: 'f', robe: true, hat: 'none', hairStyle: 'pony', coat: 0x8e1f2b, hair: 0x5a3a26, scarf: null, scale: 1 };
   const alias = { bei: 'post', ella: 'music', chen: 'toys', baker: 'bakery' }[n] || n;
   if (LOOKS[alias]) {
     const old = ['zhou', 'chen', 'santa'].includes(n),
@@ -317,7 +318,7 @@ const VIEW = {
   hands: [0.9, 1.3, 0.8, 0.95],
   feet: [0.6, 1.2, 0.25, 0.5],
   top: [0.6, 1.7, 1.45, 2.5],
-  line: [0.05, 5.6, 0.95, 1.3]
+  line: [0.05, 4.6, 0.95, 1.25]
 };
 const rows = who.split('+').map(r => r.split(',')),
   vs = views.split(','),
