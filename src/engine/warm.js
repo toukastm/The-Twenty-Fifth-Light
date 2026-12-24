@@ -26,8 +26,8 @@ const lab = window.__TEST === 'lab', // compiles only what it looks at, unless a
 const corner = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }),
   hall = new THREE.Scene();
 hall.matrixWorldAutoUpdate = false;
-/* draw one thing under the lights of its own scene into a corner nobody sees */
-function play(o, geometry, sc, cam) {
+/* draw one thing under the lights of its own scene into a corner nobody sees, and if asked, its shadow */
+function play(o, geometry, sc, cam, shadow = false) {
   const was = [o.visible, o.frustumCulled, o.geometry, renderer.autoClear, renderer.shadowMap.needsUpdate],
     lights = [];
   sc.traverseVisible(l => {
@@ -40,7 +40,7 @@ function play(o, geometry, sc, cam) {
   o.visible = true;
   o.frustumCulled = false;
   if (geometry) o.geometry = geometry;
-  renderer.shadowMap.needsUpdate = false;
+  renderer.shadowMap.needsUpdate = shadow;
   if (post.on) renderer.setRenderTarget(corner);
   else {
     // materials are compiled for the canvas they are shown on; the frame that follows paints over this one pixel
@@ -77,6 +77,15 @@ function* cast(sc, cam, guests = []) {
   for (const o of parts.values()) {
     if (o.isSkinnedMesh) o.skeleton.update();
     play(o, null, sc, cam);
+    yield;
+  }
+  /* shadows are drawn with surfaces of their own: one of each, and then the real shadow again */
+  const veils = new Map();
+  for (const o of parts.values())
+    if (o.castShadow) veils.set((o.customDepthMaterial || o.material).id + ',' + !!o.isInstancedMesh, o);
+  for (const o of veils.values()) {
+    play(o, null, sc, cam, true);
+    renderer.shadowMap.needsUpdate = true;
     yield;
   }
 }
