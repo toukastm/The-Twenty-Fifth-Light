@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import '../../engine/lod.js'; // evaluation order: the loader awaits that module first
 import { IS_SMALL, TAU } from '../../core/kit.js';
-import { renderer } from '../../engine/renderer.js';
+import { canvas, renderer } from '../../engine/renderer.js';
 import { W } from './air.js';
 
 /* ---------- lamplight on the snow ----------
@@ -69,7 +69,7 @@ export const LIGHTMAP = {
     this.lit.needsUpdate = this.dirty = true;
   },
   draw() {
-    if (!this.dirty) return;
+    if (!this.dirty || !this.scene) return;
     this.dirty = false;
     const was = renderer.getRenderTarget(),
       a = renderer.getClearAlpha();
@@ -82,6 +82,8 @@ export const LIGHTMAP = {
     renderer.setRenderTarget(was);
   }
 };
+/* a restored context has forgotten the picture */
+canvas.addEventListener('webglcontextrestored', () => (LIGHTMAP.dirty = true));
 /* What stands and what walks here leaves its mark on the snow. Red: the shade at the foot of a wall. Green: paths, trodden
    from door to door, because these people do visit one another. */
 function plan(houses, extent, w, d, cw, ch) {

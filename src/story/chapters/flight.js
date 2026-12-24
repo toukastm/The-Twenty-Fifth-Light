@@ -89,7 +89,7 @@ export const WORLD = (() => {
     S = new THREE.Scene();
     cam = altCam(FOV.scene, 0.5, 4200);
     SKY.build(S);
-    glowW = new THREE.PointLight(0xffd2a0, 4.5, 15, 1.4);
+    glowW = new THREE.PointLight(0xffd2a0, 11, 14, 1.4);
     S.add(glowW);
     /* houses: a loose hand-scattered fill of every stroke */
     const cell = new Map(),
@@ -1035,6 +1035,7 @@ export const WORLD = (() => {
   }
   const aimEl = $('#aim');
   let hudT = 0,
+    litShown = -1,
     hSt = '';
   function hudStep(force) {
     const fl = F();
@@ -1196,8 +1197,11 @@ export const WORLD = (() => {
           save();
         }
       }
-      hud.querySelector('.n').textContent = lit;
-      hud.querySelector('.bar i').style.transform = 'scaleX(' + lit / houses.length + ')';
+      if (lit !== litShown) {
+        litShown = lit;
+        hud.querySelector('.n').textContent = lit;
+        hud.querySelector('.bar i').style.transform = 'scaleX(' + lit / houses.length + ')';
+      }
     }
     for (let k = finishers.length - 1; k >= 0; k--) {
       const f = finishers[k];
@@ -1329,7 +1333,8 @@ export const WORLD = (() => {
     }
     gallop(dt, 11);
     reinsUpdate();
-    glowW.position.set(sx + 2.4, sy + 3.4, sz + 1.2);
+    /* the moon is ahead: without a little light from behind, all one sees of the sleigh is its shadow */
+    glowW.position.set(sx - 3.6, sy + 4.6, sz + 1.2);
     const q = seatWorld(),
       r = player.root;
     r.position.copy(q);
@@ -1459,6 +1464,7 @@ export const WORLD = (() => {
     document.body.classList.add('fly');
     running = true;
     hSt = '';
+    litShown = -1;
     hudStep(true);
     musicUI();
     /* Space, E, Enter drop a gift and H asks Glim. Steering, sound (M) and picture quality (P) go on to their usual handlers */

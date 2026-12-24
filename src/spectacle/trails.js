@@ -25,6 +25,10 @@ const RIBBON_MAT = new THREE.ShaderMaterial({
       float shimmer = .62+.38*sin(k*46.0-uTime*7.0+sin(k*17.0+uTime*2.0)*1.6+x*2.0);
       vec3 c = mix(vec3(1.0,.80,.42),vC.rgb*vC.rgb,smoothstep(.0,.55,k));
       gl_FragColor = vec4(c*(thread*(1.0-k)*.5+veil*(.40-.2*k))*shimmer*vC.a,1.0);
+      /* laid over a finished picture the same light counts for more */
+      #ifdef TONE_MAPPING
+        gl_FragColor.rgb *= .4;
+      #endif
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`

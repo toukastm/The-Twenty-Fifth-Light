@@ -206,8 +206,8 @@ function buildSea(scene, tShore, tw, td) {
           c += sunC*moon*(pow(s,46.0)*.10+pow(s,420.0)*.9+pow(s,2600.0)*2.6*near)*(1.0-uHigh*.8);
           /* lamps on the shore, drawn out towards the eye by the ripples */
           vec2 dir = normalize(v.xz+1e-4), side = vec2(-dir.y,dir.x)*(g.x+g.y)*26.0, lamp = vec2(0.0);
-          for (int i = 0; i < 5; i++) { float r = float(i)*float(i)*2.6+3.0; vec2 p = vP.xz+dir*r+side*(.3+float(i)*.35), u = onMap(p); lamp += lampAt(p)*step(0.0,u.x)*step(u.x,1.0)*step(0.0,u.y)*step(u.y,1.0)*(1.0-float(i)*.16); }
-          c += uLampC*(lamp.r*.26+lamp.g*lamp.g*.04)*(.45+.55*smoothstep(-.05,.08,g.x*.7+g.y))*(1.0-.92*uHigh);
+          for (int i = 0; i < 5; i++) { float r = float(i)*float(i)*1.2+2.0; vec2 p = vP.xz+dir*r+side*(.3+float(i)*.35), u = onMap(p); lamp += lampAt(p)*step(0.0,u.x)*step(u.x,1.0)*step(0.0,u.y)*step(u.y,1.0)*(1.0-float(i)*.16); }
+          float rip = texture2D(uNoise,vec2(dot(vP.xz,dir)*.16+t*.02,dot(vP.xz,vec2(-dir.y,dir.x))*.035)).r; c += uLampC*(lamp.r*.13+lamp.g*lamp.g*.005)*smoothstep(.34,.86,rip+(g.x+g.y)*.6)*(1.0-.92*uHigh);
           /* a thin line of foam that breathes */
           float edge = smoothstep(.55,.0,abs(deep-.25-.22*sin(t*.5+vP.x*.05+vP.z*.04))+(texture2D(uNoise,vP.xz*.06).g-.5)*.8); c += vec3(.7,.8,1.0)*uSkyC*.6*edge*smoothstep(.0035,.03,fwidth(deep)/(length(fwidth(vP.xz))+1e-4));
           gl_FragColor = vec4(haze(c,vP),1.0); ${OUT_GLSL} }`

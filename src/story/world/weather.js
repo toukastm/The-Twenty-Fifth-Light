@@ -135,9 +135,9 @@ function buildWind(scene) {
       vertexShader: `attribute vec4 at; uniform float uTime,uRush; uniform vec3 uAt; varying vec2 vU; varying float vA;
         void main(){ float t = uTime*(.32+.2*at.w)+at.x, u = fract(t), id = floor(t); vec2 q = fract(at.yz+id*vec2(.618,.382)); float side = q.x < .5 ? -1.0 : 1.0;
           vec3 c = uAt+vec3(46.0-u*92.0, -13.0+q.y*20.0, side*(8.0+abs(q.x-.5)*62.0)); float x = position.x*(9.0+9.0*at.w);
-          vec3 w = c+vec3(x,.35*sin(x*.35+at.w*20.0),.3*cos(x*.3+at.w*9.0)), e = normalize(cross(vec3(1.0,0.0,0.0),w-cameraPosition)); w += e*position.y*.055;
-          vU = position.xy*2.0; vA = uRush*sin(u*3.14159)*step(.45,fract(at.w*7.0+id*.37))*smoothstep(4.0,12.0,distance(w,cameraPosition)); gl_Position = projectionMatrix*viewMatrix*vec4(w,1.0); if (vA <= .004) gl_Position = vec4(2.0,2.0,2.0,1.0); }`,
-      fragmentShader: `varying vec2 vU; varying float vA; void main(){ gl_FragColor = vec4(vec3(.42,.55,.85)*vA*(1.0-vU.x*vU.x)*(1.0-vU.y*vU.y),1.0); ${OUT_GLSL} }`
+          vec3 w = c+vec3(x,.35*sin(x*.35+at.w*20.0),.3*cos(x*.3+at.w*9.0)), e = normalize(cross(vec3(1.0,0.0,0.0),w-cameraPosition)); w += e*position.y*.13;
+          vU = position.xy*2.0; vA = uRush*sin(u*3.14159)*step(.6,fract(at.w*7.0+id*.37))*smoothstep(4.0,12.0,distance(w,cameraPosition)); gl_Position = projectionMatrix*viewMatrix*vec4(w,1.0); if (vA <= .004) gl_Position = vec4(2.0,2.0,2.0,1.0); }`,
+      fragmentShader: `varying vec2 vU; varying float vA; void main(){ gl_FragColor = vec4(vec3(.20,.27,.44)*vA*(1.0-vU.x*vU.x)*(1.0-vU.y*vU.y),1.0); ${OUT_GLSL} }`
     })
   );
   m.name = 'wind';

@@ -68,7 +68,8 @@ export const SKY = {
   mesh: null,
   hemi: null,
   sun: null,
-  /* the northern lights stand where the lens is looking; `turn` is where that is */
+  /* the northern lights stand where the lens is looking; `turn` is where that is. They never burn at full strength here:
+     the nearest of the curtains was hung for a street and would show its folds */
   turn: 0,
   level: 0,
   build(scene) {
@@ -113,7 +114,7 @@ export const SKY = {
   step(dt, cam, scene, share, heading, high, dim) {
     this.mesh.position.copy(cam.position);
     const away = Math.abs(heading - this.turn) > 0.7;
-    this.level = damp(this.level, away ? 0 : lerp(0.34, 0.95, share), away ? 3 : 0.6, dt);
+    this.level = damp(this.level, away ? 0 : lerp(0.26, 0.5, share), away ? 3 : 0.6, dt);
     if (away && this.level < 0.02) this.turn = heading;
     this.lights.rotation.y = this.turn;
     S.aurora.value = this.level;
