@@ -202,7 +202,9 @@ async function packing(from = 'packing') {
     tag.rotation.y = f;
     tag.scale.setScalar(0.01);
     sparkle(p0.x, p0.y + 0.2, p0.z, 14, [1, 0.86, 0.5]);
-    shot(new Vec(player.x + sx * 2.3 + sz * 0.5, P.baseShow + 1.4, player.z + sz * 2.3 - sx * 0.5), p1, 1.2, { sway: 0.012 });
+    shot(new Vec(player.x + sx * 2.3 + sz * 0.5, P.baseShow + 1.4, player.z + sz * 2.3 - sx * 0.5), p1, 1.2, {
+      sway: 0.012
+    });
     tween(1.3, k => {
       tag.position.lerpVectors(p0, p1, k);
       tag.scale.setScalar(Math.max(0.01, k));

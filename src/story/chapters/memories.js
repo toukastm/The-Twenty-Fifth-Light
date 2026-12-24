@@ -2,6 +2,7 @@ import { late, provide } from '../../core/late.js';
 import '../../engine/lod.js'; // evaluation order: the loader awaits that module first
 import { G, torusG } from '../../core/kit.js';
 import { bench } from '../../world/scenery.js';
+import { tween } from '../clock.js';
 import { cap, fade } from '../dialogue.js';
 import { music } from '../score.js';
 import { FACE } from '../wardrobe.js';
@@ -44,8 +45,13 @@ export async function memory(id, meanwhile) {
     const b = M.actor(CAST.bei.c.look, 0, -0.75, 0);
     b.pose = 'sit';
     b.lift = 0.1;
-    const r = M.actor(RED(), 1.45, 0.75, -2.35);
-    M.cam([2.9, 2, 5], [0.25, 0.95, 0], [2.2, 1.65, 4.6], [0.2, 0.95, 0], 13);
+    /* The one in red is always nearest the lens, off to one side with their back to it, and sits when the others sit: never
+       between us and the person the memory belongs to */
+    M.prop(b => b.add(G.cyl, 0, 0.26, 0, 0.3, 0.52, 0.3, 0x6b4528), 1.72, 1.1);
+    const r = M.actor(RED(), 1.72, 1.1, -2.5);
+    r.pose = 'sit';
+    r.lift = 0.1;
+    M.cam([1.9, 1.75, 5.4], [0.72, 0.95, 0], [1.5, 1.55, 4.9], [0.62, 0.98, 0], 13);
     M.step(0.2);
     await fade(0, 1);
     await cap(
@@ -115,6 +121,7 @@ export async function memory(id, meanwhile) {
     M.scene.remove(f.g);
   }
   if (id === 'voice') {
+    const GAP = -1.3; // the empty place in the front row, and the middle of the picture
     M.prop(b => {
       b.add(G.box, 0, 0.14, -0.4, 5.4, 0.28, 1.1, 0x7b4b32);
       b.add(G.box, 0, 0.4, -1, 5.4, 0.28, 1, 0x6a3f2b);
@@ -124,8 +131,8 @@ export async function memory(id, meanwhile) {
         b.add(G.sphL, x, 2.08, -0.6, 0.06, 0.1, 0.06, 0xffc95a, { glow: 1.4 });
       }
       b.add(torusG(0.05, Math.PI, 6, 24), 0, 4.6, -1.6, 2.9, 1.6, 0.4, 0xb9ad9d);
-    });
-    M.fire(0, 2.6, 0.8, 8);
+    }, GAP);
+    M.fire(GAP, 2.6, 0.8, 8);
     const rb = i => ({
       ...FACE,
       hair: [0x5a3a26, 0xa8642f, 0x1f1a1c, 0xd8b56a][i],
@@ -136,13 +143,13 @@ export async function memory(id, meanwhile) {
       hat: 'none'
     });
     [-1.9, -1.05, 1.05, 1.9].forEach((x, i) => {
-      const c = M.actor(rb(i), x, -0.4, 0);
+      const c = M.actor(rb(i), GAP + x * 0.84, -0.4, 0);
       c.lift = 0.28;
       c.wt = i;
     });
-    M.actor(CAST.ella.c.look, 0, 0.95, Math.PI);
-    const r = M.actor(RED(), -0.95, 1.75, Math.PI - 0.5);
-    M.cam([0.8, 1.5, 5.2], [0, 1.2, 0], [-1.5, 1.4, 4], [0, 1.25, 0], 13);
+    const e = M.actor(CAST.ella.c.look, 1.2, 0.85, -2.05),
+      r = M.actor(RED(), 2.3, 1.95, -2.3);
+    M.cam([1.9, 1.8, 6], [-0.1, 1.15, -0.4], [1.6, 1.6, 5.5], [0.1, 1.15, -0.4], 13);
     M.step(0.2);
     await fade(0, 1);
     await cap(
@@ -151,6 +158,10 @@ export async function memory(id, meanwhile) {
       4.8
     );
     r.talkT = 2;
+    tween(1.4, u => {
+      e.yaw = -2.05 + 2.75 * u; // she turns from the empty place to whoever is laughing
+    });
+    e.happyT = 6;
     await cap(
       '有人把自己的笑声给了她。笑声进了歌里，歌就响起来了。',
       'Someone gave her their own laugh. It went into the song, and the song began.',
@@ -178,8 +189,8 @@ export async function memory(id, meanwhile) {
       c.pose = 'sit';
       c.lift = 0.16;
     }
-    const r = M.actor(RED(), 1.5, 0.95, -2.45);
-    M.cam([2.7, 1.8, 4.9], [0.2, 1, -0.4], [2, 1.5, 4.4], [0.2, 1, -0.4], 13);
+    const r = M.actor(RED(), 1.85, 1.5, -2.45);
+    M.cam([1.9, 1.75, 5.5], [0.5, 1, -0.4], [1.55, 1.55, 5], [0.55, 1, -0.4], 13);
     M.step(0.2);
     await fade(0, 1);
     await cap(

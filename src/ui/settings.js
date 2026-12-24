@@ -44,12 +44,24 @@ $('#hMute').onclick = () => toggleMute();
 
 const KEYS = {
   keys: [
-    ['<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>', '走路，方向键也行；按住 Shift 跑', 'Walk, or use the arrows. Hold Shift to run'],
-    ['拖动鼠标', '看四周；滚轮拉近拉远，<kbd>R</kbd> 抬头，<kbd>F</kbd> 低头', 'Drag to look around. Wheel to zoom, R looks up, F down'],
+    [
+      '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>',
+      '走路，方向键也行；按住 Shift 跑',
+      'Walk, or use the arrows. Hold Shift to run'
+    ],
+    [
+      '拖动鼠标',
+      '看四周；滚轮拉近拉远，<kbd>R</kbd> 抬头，<kbd>F</kbd> 低头',
+      'Drag to look around. Wheel to zoom, R looks up, F down'
+    ],
     ['<kbd>E</kbd>', '说话，看看，碰一碰', 'Talk, look, touch'],
     ['<kbd>Space</kbd>', '跳', 'Jump'],
     ['<kbd>Q</kbd>', '挥手', 'Wave'],
-    ['<kbd>B</kbd> <kbd>N</kbd>', '在门口：让人领着进门上楼，下楼出门', 'At a doorway: be shown in and up, or down and out'],
+    [
+      '<kbd>B</kbd> <kbd>N</kbd>',
+      '在门口：让人领着进门上楼，下楼出门',
+      'At a doorway: be shown in and up, or down and out'
+    ],
     ['<kbd>V</kbd> <kbd>1</kbd>', '第一人称；魔法棒', 'First person; the magic wand'],
     ['<kbd>J</kbd> <kbd>G</kbd> <kbd>H</kbd>', '手账，地标，这一页', 'Journal, places, this page'],
     ['<kbd>M</kbd> <kbd>P</kbd>', '静音，画质', 'Mute, picture quality'],
@@ -86,7 +98,10 @@ function helpUI() {
     rows = [...KEYS[DEVICE.kind], ...(STORY.on && !STORY.free ? TOWN.slice(0, 2) : TOWN)];
   $('#helpKeysT').innerHTML = title[0] + '<small>' + title[1] + '</small>';
   $('#helpKeys').innerHTML = rows
-    .map(([k, zh, en]) => '<dt>' + (k[0] === '@' ? glyph(k.slice(1)) : k) + '</dt><dd>' + zh + '<small>' + en + '</small></dd>')
+    .map(
+      ([k, zh, en]) =>
+        '<dt>' + (k[0] === '@' ? glyph(k.slice(1)) : k) + '</dt><dd>' + zh + '<small>' + en + '</small></dd>'
+    )
     .join('');
   prefsUI();
 }
@@ -102,7 +117,8 @@ const report = () => {
 $('#softNote').onclick = report;
 canvas.addEventListener('webglcontextlost', report);
 addEventListener('keydown', e => {
-  if (e.code === 'KeyI' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !$('#gpuCard').hidden) toggleHelp(true);
+  if (e.code === 'KeyI' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !$('#gpuCard').hidden)
+    toggleHelp(true);
 });
 
 qualityUI();

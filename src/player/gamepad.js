@@ -18,7 +18,11 @@ const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, RT: 7, VIEW: 8, MENU: 9, UP: 1
 const press = (code, type = 'keydown') =>
   dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true }));
 const family = id =>
-  /054c|dualsense|dualshock|playstation/i.test(id) ? 'ps' : /057e|nintendo|pro controller|joy-con/i.test(id) ? 'nintendo' : 'xbox';
+  /054c|dualsense|dualshock|playstation/i.test(id)
+    ? 'ps'
+    : /057e|nintendo|pro controller|joy-con/i.test(id)
+      ? 'nintendo'
+      : 'xbox';
 const lean = v => (Math.abs(v) < 0.2 ? 0 : (v - Math.sign(v) * 0.2) / 0.8);
 
 let was = [], // which buttons were down a moment ago
@@ -137,6 +141,5 @@ addEventListener('gamepadconnected', () => {
   running = true;
   last = performance.now();
   requestAnimationFrame(poll);
-  if (live.started)
-    toast('<span class="zh">手柄连上了</span><span class="en">Controller connected</span>', 1800);
+  if (live.started) toast('<span class="zh">手柄连上了</span><span class="en">Controller connected</span>', 1800);
 });

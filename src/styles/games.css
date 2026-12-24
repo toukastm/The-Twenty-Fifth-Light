@@ -72,7 +72,9 @@
   color: var(--cream);
   overflow: hidden;
   touch-action: none;
-  transition: transform 0.12s, opacity var(--fast);
+  transition:
+    transform 0.12s,
+    opacity var(--fast);
 }
 #bellpad button::before {
   content: '';
@@ -100,7 +102,9 @@
   opacity: 1;
 }
 #bellpad .hint {
-  box-shadow: 0 0 0 3px #fff, 0 0 22px var(--c);
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 22px var(--c);
 }
 #bellpad .at {
   outline: 2px solid var(--gilt-hi);
@@ -130,7 +134,9 @@ body.touch #bellpad kbd {
   background: var(--gilt-plate);
   color: var(--on-gilt);
   text-align: center;
-  box-shadow: 0 0 0 6px rgb(232 198 132 / 0.2), var(--drop);
+  box-shadow:
+    0 0 0 6px rgb(232 198 132 / 0.2),
+    var(--drop);
   cursor: pointer;
   overflow: hidden;
   touch-action: none;

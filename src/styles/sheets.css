@@ -153,7 +153,9 @@
   border-radius: var(--r-s);
   border: 1px solid var(--hair);
   background: rgb(255 240 208 / 0.05);
-  transition: background var(--fast), color var(--fast);
+  transition:
+    background var(--fast),
+    color var(--fast);
 }
 #wishpick .chips b {
   font: 600 var(--t-lead) / 1.4 var(--serif);
@@ -517,7 +519,9 @@
 #gpuRaw {
   display: block;
   margin: 6px 0;
-  font: 12px/1.6 Consolas, monospace;
+  font:
+    12px/1.6 Consolas,
+    monospace;
   overflow-wrap: anywhere;
   -webkit-user-select: text;
   user-select: text;

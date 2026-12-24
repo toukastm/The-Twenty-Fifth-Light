@@ -60,7 +60,8 @@ function storyStep(dt, t) {
     $('#goT').textContent = '继续旅程';
     $('#goE').textContent = 'Continue';
     $('#again').hidden = false;
-    $('#saveNote').innerHTML = '上次停在 ' + zh + '<small>You were at ' + en[0].toLowerCase() + en.slice(1) + '</small>';
+    $('#saveNote').innerHTML =
+      '上次停在 ' + zh + '<small>You were at ' + en[0].toLowerCase() + en.slice(1) + '</small>';
   }
   g.addEventListener('click', () => {
     if (live.started || g.disabled) return;

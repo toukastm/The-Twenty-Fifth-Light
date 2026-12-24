@@ -44,7 +44,12 @@
   pointer-events: none;
   opacity: 0;
   transition: opacity 1s;
-  background: radial-gradient(ellipse at 50% 46%, rgb(255 186 98 / 0.12), rgb(255 170 90 / 0.05) 40%, rgb(8 8 22 / 0.88));
+  background: radial-gradient(
+    ellipse at 50% 46%,
+    rgb(255 186 98 / 0.12),
+    rgb(255 170 90 / 0.05) 40%,
+    rgb(8 8 22 / 0.88)
+  );
 }
 body.mem #vig {
   opacity: 1;
@@ -164,7 +169,9 @@ body.mem #vig {
   font-size: calc(var(--t-lead) * var(--sub));
   line-height: 1.5;
   text-align: left;
-  transition: background var(--fast), color var(--fast);
+  transition:
+    background var(--fast),
+    color var(--fast);
 }
 #dPick small {
   display: inline;
@@ -191,10 +198,15 @@ body.mem #vig {
   color: #fff9ec;
   text-align: center;
   text-wrap: balance;
-  text-shadow: 0 0 2px rgb(2 6 18 / 0.95), 0 1px 5px rgb(2 6 18 / 0.9), 0 2px 18px rgb(2 6 18 / 0.85);
+  text-shadow:
+    0 0 2px rgb(2 6 18 / 0.95),
+    0 1px 5px rgb(2 6 18 / 0.9),
+    0 2px 18px rgb(2 6 18 / 0.85);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.55s, transform 0.55s var(--ease);
+  transition:
+    opacity 0.55s,
+    transform 0.55s var(--ease);
 }
 #cap::before {
   content: '';
@@ -231,7 +243,9 @@ body.mem #vig {
 #cap.big span {
   font-size: clamp(38px, 6.4vw, 76px);
   color: #ffeabb;
-  text-shadow: 0 0 40px rgb(255 185 90 / 0.65), 0 2px 18px rgb(2 6 18 / 0.7);
+  text-shadow:
+    0 0 40px rgb(255 185 90 / 0.65),
+    0 2px 18px rgb(2 6 18 / 0.7);
 }
 #cap.big small {
   font-size: clamp(18px, 2.2vw, 26px);
@@ -296,7 +310,9 @@ body.reveal #ff {
   box-shadow: var(--drop);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.5s, transform 0.5s var(--ease);
+  transition:
+    opacity 0.5s,
+    transform 0.5s var(--ease);
 }
 #note.on {
   opacity: 1;
@@ -336,8 +352,12 @@ body.touch #note {
   cursor: pointer;
   opacity: 0;
   transform: scale(0.95);
-  transition: opacity 0.45s, transform 0.45s var(--ease);
-  box-shadow: 0 0 110px rgb(255 190 90 / 0.3), var(--drop-far);
+  transition:
+    opacity 0.45s,
+    transform 0.45s var(--ease);
+  box-shadow:
+    0 0 110px rgb(255 190 90 / 0.3),
+    var(--drop-far);
 }
 #gain.on {
   opacity: 1;

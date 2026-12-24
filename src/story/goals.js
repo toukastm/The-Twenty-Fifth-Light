@@ -71,7 +71,8 @@ export function findSpot() {
 function storyPrompt() {
   const s = STORY.near;
   if (s) return glyph('act') + s.zh + '<small>' + s.en + '</small>';
-  if (late.canGive(nearest)) return glyph('act') + '跟' + nearest.name[0] + '说话<small>Talk to ' + nearest.name[1] + '</small>';
+  if (late.canGive(nearest))
+    return glyph('act') + '跟' + nearest.name[0] + '说话<small>Talk to ' + nearest.name[1] + '</small>';
   return STORY.on && !STORY.free ? '' : null;
 }
 function storyBtn() {

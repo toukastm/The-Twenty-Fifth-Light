@@ -49,8 +49,11 @@ export function openGoal() {
   const n = ['brave', 'voice', 'warm'].filter(k => !STORY.done[k]).length;
   if (!n) return late.clockStage();
   STORY.wish = '';
-  setGoal('顺着金线，去听三个愿望（' + (3 - n) + '/3）', 'Follow the golden threads to three wishes (' + (3 - n) + '/3)', () =>
-    [!STORY.done.brave && fawnGoal(), !STORY.done.voice && CAST.ella, !STORY.done.warm && CAST.lady].filter(Boolean)
+  setGoal(
+    '顺着金线，去听三个愿望（' + (3 - n) + '/3）',
+    'Follow the golden threads to three wishes (' + (3 - n) + '/3)',
+    () =>
+      [!STORY.done.brave && fawnGoal(), !STORY.done.voice && CAST.ella, !STORY.done.warm && CAST.lady].filter(Boolean)
   );
 }
 function wishGoalStep() {

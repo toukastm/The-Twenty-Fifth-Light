@@ -96,7 +96,8 @@ function clearView() {
     const dx = c.x - cx,
       dz = c.z - cz,
       a = dx * ux + dz * uz;
-    if (Math.hypot(dx, dz) < 2.7 || (a > 0 && a < far && Math.abs(dx * uz - dz * ux) < 0.9 + a * 0.28)) c.root.visible = false;
+    if (Math.hypot(dx, dz) < 2.7 || (a > 0 && a < far && Math.abs(dx * uz - dz * ux) < 0.9 + a * 0.28))
+      c.root.visible = false;
   }
 }
 /* how far a camera may stand from (x, z) in the direction (ux, uz) before something is in its way */

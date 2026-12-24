@@ -1,7 +1,5 @@
 /* What is in the player's hands right now. A laptop with a touch screen, a phone with a pad: the last thing used decides,
    and every prompt names its keys. */
-import { provide } from '../core/late.js';
-
 export const DEVICE = { kind: matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys', family: 'xbox' };
 const watchers = [];
 export const onDevice = f => watchers.push(f);
@@ -35,9 +33,7 @@ const ACTS = {
 export function glyph(act) {
   const [key, pad] = ACTS[act];
   if (DEVICE.kind === 'touch') return '';
-  return DEVICE.kind === 'pad'
-    ? '<kbd class="pad">' + PAD[DEVICE.family][pad] + '</kbd>'
-    : '<kbd>' + key + '</kbd>';
+  return DEVICE.kind === 'pad' ? '<kbd class="pad">' + PAD[DEVICE.family][pad] + '</kbd>' : '<kbd>' + key + '</kbd>';
 }
 /* pick the wording for the device in use: byDevice({ keys, touch, pad }); a pad falls back to the keyboard's words */
 export const byDevice = o => o[DEVICE.kind] ?? o.keys;
@@ -52,9 +48,3 @@ addEventListener(
   true
 );
 addEventListener('keydown', e => e.isTrusted && useDevice('keys'), true); // a pad speaks through made-up key presses
-
-/* reached from modules that load before this one */
-provide({
-  glyph,
-  byDevice
-});

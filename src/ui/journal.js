@@ -25,7 +25,10 @@ const LETTER_HINT = {
     '总会有人摔倒的地方，是溜冰池。在广场的东南边。',
     'People fall on the ice. The skating pond is south-east of the square.'
   ],
-  baker: ['开到最晚的是面包房。它就在广场附近，进屋去找。', 'The bakery stays open latest. It’s near the square. Go inside.'],
+  baker: [
+    '开到最晚的是面包房。它就在广场附近，进屋去找。',
+    'The bakery stays open latest. It’s near the square. Go inside.'
+  ],
   snowman: ['用胡萝卜当鼻子的人，就站在大树东边。', 'Someone with a carrot for a nose stands just east of the tree.']
 };
 /* the three wishes can be heard in any order, so the hint is about the one that has been taken up, or else the closest */
@@ -148,7 +151,13 @@ function draw() {
     ' / 24</small></h4><ol class="stars">' +
     NOTES.map((n, i) =>
       STORY.stars.includes(i)
-        ? '<li class="on"><button type="button" data-i="' + i + '" aria-label="12.' + (i + 1) + '">' + (i + 1) + '</button></li>'
+        ? '<li class="on"><button type="button" data-i="' +
+          i +
+          '" aria-label="12.' +
+          (i + 1) +
+          '">' +
+          (i + 1) +
+          '</button></li>'
         : '<li>' + (i + 1) + '</li>'
     ).join('') +
     '</ol><div class="day" aria-live="polite"></div><div class="row"><button type="button" class="plain" data-a="again">从头开始 · Start over</button></div></div>';

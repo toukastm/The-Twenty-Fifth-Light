@@ -192,8 +192,16 @@ export const DARK_LINES = {
   ],
   da: [
     ['Er det dig, vi venter på?', 'Are you the one we’re waiting for?', '我们在等的，是你吗？'],
-    ['Klokken er gået i stå, og sneen med den.', 'The clock has stopped, and the snow with it.', '钟停了，雪也跟着停了。'],
-    ['Jeg lader lyset stå i vinduet alligevel.', 'I’ll leave the candle in the window anyway.', '我还是把蜡烛留在窗台上。']
+    [
+      'Klokken er gået i stå, og sneen med den.',
+      'The clock has stopped, and the snow with it.',
+      '钟停了，雪也跟着停了。'
+    ],
+    [
+      'Jeg lader lyset stå i vinduet alligevel.',
+      'I’ll leave the candle in the window anyway.',
+      '我还是把蜡烛留在窗台上。'
+    ]
   ]
 };
 /* after two wishes have been heard, people start to notice; once the clock runs again, they talk about nothing else */
@@ -227,7 +235,11 @@ export const HOPE_LINES = {
   ],
   de: [
     ['Da drüben brennt wieder ein Licht!', 'There’s a light burning over there again!', '那边又有一盏灯亮着！'],
-    ['Irgendetwas kommt zurück. Ich spüre es.', 'Something is coming back. I can feel it.', '有什么东西正在回来。我感觉得到。']
+    [
+      'Irgendetwas kommt zurück. Ich spüre es.',
+      'Something is coming back. I can feel it.',
+      '有什么东西正在回来。我感觉得到。'
+    ]
   ],
   da: [
     ['Se, der er lys i vinduet igen!', 'Look, there’s light in the window again!', '看，窗户里又有光了！'],
@@ -256,7 +268,11 @@ export const SNOW_LINES = {
   ],
   de: [
     ['Es schneit wieder! Schau doch!', 'It’s snowing again! Look!', '又下雪了！你看呀！'],
-    ['Mitternacht! Alle sind am großen Baum.', 'Midnight! Everyone is at the great tree.', '十二点了！大家都在大树那儿。']
+    [
+      'Mitternacht! Alle sind am großen Baum.',
+      'Midnight! Everyone is at the great tree.',
+      '十二点了！大家都在大树那儿。'
+    ]
   ],
   da: [
     ['Det sner igen! Se!', 'It’s snowing again! Look!', '又下雪了！看！'],
@@ -277,8 +293,20 @@ export const KID_DARK = {
     ['I’m staying up till midnight. It’s taking for ever.', '我要撑到十二点。今天怎么这么久都不到。'],
     ['My stocking is still empty. I checked.', '我的袜子还是空的。我看过了。']
   ],
-  fr: [['Il va venir, hein ? J’ai mis mes chaussons.', 'He’s coming, isn’t he? I put my slippers out.', '他会来的，对吧？我把拖鞋都摆好了。']],
-  de: [['Ich bin gar nicht müde. Nur ein bisschen.', 'I’m not tired at all. Only a little bit.', '我一点也不困。就一点点。']],
+  fr: [
+    [
+      'Il va venir, hein ? J’ai mis mes chaussons.',
+      'He’s coming, isn’t he? I put my slippers out.',
+      '他会来的，对吧？我把拖鞋都摆好了。'
+    ]
+  ],
+  de: [
+    [
+      'Ich bin gar nicht müde. Nur ein bisschen.',
+      'I’m not tired at all. Only a little bit.',
+      '我一点也不困。就一点点。'
+    ]
+  ],
   da: [['Er det ikke snart jul?', 'Isn’t it nearly Christmas?', '还没到圣诞节吗？']]
 };
 export const KID_SNOW = {
@@ -309,7 +337,10 @@ export const CAST_LINES = {
     ]
   ],
   bei: [
-    ['letters', [{ zh: '剩下的我来捡。那三封，拜托你了。', en: 'I’ll pick up the rest. I’m counting on you for those three.' }]],
+    [
+      'letters',
+      [{ zh: '剩下的我来捡。那三封，拜托你了。', en: 'I’ll pick up the rest. I’m counting on you for those three.' }]
+    ],
     [
       'hear',
       [
@@ -451,7 +482,12 @@ export const CAST_LINES = {
   baker: [
     [
       '',
-      [{ zh: '我得忙到天亮。整条街，就剩我这盏灯了。', en: 'I’ll be working till morning. Mine is the last light on the street.' }]
+      [
+        {
+          zh: '我得忙到天亮。整条街，就剩我这盏灯了。',
+          en: 'I’ll be working till morning. Mine is the last light on the street.'
+        }
+      ]
     ],
     [
       'L_baker',
@@ -513,13 +549,21 @@ export const CAST_LINES = {
     ],
     [
       'L_snowman',
-      [{ zh: '信我藏在围巾里了。那儿最凉，字不会洇。', en: 'I keep the letter inside my scarf. It’s coldest there, so the ink won’t run.' }]
+      [
+        {
+          zh: '信我藏在围巾里了。那儿最凉，字不会洇。',
+          en: 'I keep the letter inside my scarf. It’s coldest there, so the ink won’t run.'
+        }
+      ]
     ],
     [
       'free',
       [
         { zh: '我算过了，我大概能撑到三月。', en: 'I’ve done the sums. I should last until March.' },
-        { zh: '有人说我鼻子有点歪。我觉得正好。', en: 'Someone says my nose is a little crooked. I think it’s just right.' }
+        {
+          zh: '有人说我鼻子有点歪。我觉得正好。',
+          en: 'Someone says my nose is a little crooked. I think it’s just right.'
+        }
       ]
     ]
   ]

@@ -91,7 +91,9 @@
   width: var(--map);
   height: var(--map);
   border-radius: 50%;
-  box-shadow: 0 0 0 1px rgb(5 10 24 / 0.6), 0 6px 20px rgb(3 9 25 / 0.45);
+  box-shadow:
+    0 0 0 1px rgb(5 10 24 / 0.6),
+    0 6px 20px rgb(3 9 25 / 0.45);
   cursor: pointer;
 }
 #tools {
@@ -106,7 +108,9 @@
   width: var(--tap);
   height: var(--tap);
   border-radius: 50%;
-  transition: background var(--fast), color var(--fast);
+  transition:
+    background var(--fast),
+    color var(--fast);
 }
 #tools svg {
   width: 21px;
@@ -248,7 +252,9 @@ body.story:not(.abroad):not(.free) #tools #browse {
   box-shadow: var(--drop);
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--mid), transform var(--mid) var(--ease);
+  transition:
+    opacity var(--mid),
+    transform var(--mid) var(--ease);
 }
 #toast.on {
   opacity: 1;
@@ -541,7 +547,9 @@ body.fp #dot {
   font-weight: 600;
   line-height: 1.25;
   text-align: center;
-  box-shadow: 0 0 0 6px rgb(232 198 132 / 0.24), var(--drop);
+  box-shadow:
+    0 0 0 6px rgb(232 198 132 / 0.24),
+    var(--drop);
   animation: hopPulse 1.4s infinite ease-in-out;
 }
 #hopOn span {
@@ -610,7 +618,9 @@ body.touch #btns {
   line-height: 1.15;
   box-shadow: 0 3px 14px rgb(3 14 40 / 0.4);
   touch-action: none;
-  transition: background var(--fast), opacity var(--fast);
+  transition:
+    background var(--fast),
+    opacity var(--fast);
 }
 #btns #bJump {
   width: 72px;
@@ -694,7 +704,9 @@ body.alt #bubbles,
 body.cine #hud {
   opacity: 0;
   visibility: hidden;
-  transition: opacity var(--mid), visibility 0s var(--mid);
+  transition:
+    opacity var(--mid),
+    visibility 0s var(--mid);
 }
 body.cine:not(.shout) #bubbles,
 body.cine #goal,

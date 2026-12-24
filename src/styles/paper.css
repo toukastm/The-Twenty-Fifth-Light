@@ -29,7 +29,10 @@
     linear-gradient(180deg, transparent 49.7%, rgb(120 82 50 / 0.07) 50%, transparent 50.4%) local,
     radial-gradient(120% 60% at 50% 0, #fffaf0, var(--paper) 70%);
   color: var(--ink);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.4) inset, 0 0 60px rgb(168 122 62 / 0.16) inset, var(--drop-far);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.4) inset,
+    0 0 60px rgb(168 122 62 / 0.16) inset,
+    var(--drop-far);
   touch-action: pan-y;
   scrollbar-width: thin;
   scrollbar-color: rgb(120 82 50 / 0.4) transparent;
@@ -107,9 +110,14 @@
   color: var(--on-gilt);
   font-size: 18px;
   line-height: 1.5;
-  box-shadow: inset 0 0 0 1px #fff2cf, 0 0 0 7px rgb(232 198 132 / 0.18), var(--drop);
+  box-shadow:
+    inset 0 0 0 1px #fff2cf,
+    0 0 0 7px rgb(232 198 132 / 0.18),
+    var(--drop);
   opacity: 0;
-  transition: opacity 0.7s, transform 0.7s var(--ease);
+  transition:
+    opacity 0.7s,
+    transform 0.7s var(--ease);
 }
 #envelope.on {
   opacity: 1;
@@ -128,7 +136,9 @@
   width: min(560px, 100%);
   padding: 30px clamp(22px, 6vw, 50px) 26px;
   border-radius: 3px 10px 10px 3px;
-  background: linear-gradient(90deg, rgb(150 110 60 / 0.32), transparent 24px), radial-gradient(120% 90% at 50% 30%, #f8ebcd, #e9d3a4);
+  background:
+    linear-gradient(90deg, rgb(150 110 60 / 0.32), transparent 24px),
+    radial-gradient(120% 90% at 50% 30%, #f8ebcd, #e9d3a4);
 }
 #guest h3 {
   margin: 0 0 16px;

@@ -271,8 +271,7 @@ function letterHTML() {
     own = String(L.own || ''),
     b = (L.bless || []).map(i => WISHES.find(w => w.id === i)).filter(Boolean),
     p = [],
-    add = (zh, en, c = '') =>
-      p.push('<p class="zh ' + c + '">' + zh + '</p><p class="en ' + c + '">' + en + '</p>');
+    add = (zh, en, c = '') => p.push('<p class="zh ' + c + '">' + zh + '</p><p class="en ' + c + '">' + en + '</p>');
   add(
     '如果可以为一个人造一个宇宙，只是为了说一声圣诞快乐，它该是什么样子？',
     'If you could make a whole universe for one person, just to say Merry Christmas, what would it be like?'
@@ -522,7 +521,9 @@ async function guestPage() {
     e.stopPropagation();
     go();
   };
+  STORY.mode = {}; // the evening waits for the pen; the keys belong to the page itself (ui/layers.js)
   await until(() => done);
+  STORY.mode = null;
   el.classList.remove('on', 'signed');
   setTimeout(() => (el.hidden = true), 500);
 }

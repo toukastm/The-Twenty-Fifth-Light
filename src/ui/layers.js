@@ -103,8 +103,12 @@ addEventListener(
       return moveFocus(l, ...ARROW[e.code]);
     }
     if (e.code === 'KeyM' || e.code === 'KeyP') return;
-    if (e.code === 'KeyE' && !e.repeat && l.el.contains(document.activeElement)) document.activeElement.click();
-    e.stopImmediatePropagation(); // no preventDefault: Space and Enter still press the button that has the focus
+    /* Space and Enter press the button that has the focus by themselves, if a real hand pressed them */
+    if (!e.repeat && (e.code === 'KeyE' || (!e.isTrusted && ['Space', 'Enter'].includes(e.code)))) {
+      const at = document.activeElement;
+      (l.el.contains(at) && at.tagName === 'BUTTON' ? at : inside(l).find(q => q.tagName === 'BUTTON'))?.click();
+    }
+    e.stopImmediatePropagation();
   },
   true
 );

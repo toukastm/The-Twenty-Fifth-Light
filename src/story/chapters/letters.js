@@ -193,7 +193,14 @@ function lettersOut() {
 }
 /* with letters in the bag, E next to anyone offers them one */
 export const canGive = n =>
-  !!n && STORY.on && !STORY.free && !STORY.lock && STORY.done.letters && !STORY.done.hear && lettersLeft().length > 0 && !n.staged;
+  !!n &&
+  STORY.on &&
+  !STORY.free &&
+  !STORY.lock &&
+  STORY.done.letters &&
+  !STORY.done.hear &&
+  lettersLeft().length > 0 &&
+  !n.staged;
 function storyTalk(n) {
   if (!canGive(n)) return false;
   giveLetter(n);
@@ -305,7 +312,9 @@ async function delivered(l, n) {
   n.c.happyT = 3;
   n.c.hopT = 0.45;
   toast(
-    '<span class="zh">信送到了 · ' + (3 - lettersLeft().length) + ' / 3</span><span class="en">Letter delivered · ' +
+    '<span class="zh">信送到了 · ' +
+      (3 - lettersLeft().length) +
+      ' / 3</span><span class="en">Letter delivered · ' +
       (3 - lettersLeft().length) +
       ' / 3</span>',
     2400
