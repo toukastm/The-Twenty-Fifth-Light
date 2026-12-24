@@ -56,7 +56,13 @@ export default async ({ page, args }) => {
       const keep = new Set([T.CROWD, T.sky, T.ground, T.streetRoot]),
         hidden = [];
       for (const o of T.scene.children)
-        if (!o.isLight && !keep.has(o) && !(o.name || '').startsWith('shadows') && !(o.children[0]?.isLight) && o.visible) {
+        if (
+          !o.isLight &&
+          !keep.has(o) &&
+          !(o.name || '').startsWith('shadows') &&
+          !o.children[0]?.isLight &&
+          o.visible
+        ) {
           hidden.push(o);
           o.visible = false;
         }
@@ -86,8 +92,30 @@ export default async ({ page, args }) => {
             for (const c of T.CHARS) c.root.visible = false;
             cs.forEach((c, i) => {
               c.place(X + (i - (cs.length - 1) / 2) * 0.98, Z, 0);
-              Object.assign(c, { y: 0, lift: 0, speed: 0, waveT: 0, happyT: 0, talkT: 0, hopT: 0, castT: 0, lookK: 0, lookW: 0, lookT: 99, blinkT: 9, gaze: 0, cold: 0, holding: false });
-              const P = { happy: ['happyT', 9], talk: ['talkT', 9], wave: ['waveT', 9], cold: ['cold', 1], hold: ['holding', true] }[pose];
+              Object.assign(c, {
+                y: 0,
+                lift: 0,
+                speed: 0,
+                waveT: 0,
+                happyT: 0,
+                talkT: 0,
+                hopT: 0,
+                castT: 0,
+                lookK: 0,
+                lookW: 0,
+                lookT: 99,
+                blinkT: 9,
+                gaze: 0,
+                cold: 0,
+                holding: false
+              });
+              const P = {
+                happy: ['happyT', 9],
+                talk: ['talkT', 9],
+                wave: ['waveT', 9],
+                cold: ['cold', 1],
+                hold: ['holding', true]
+              }[pose];
               c.pose = P ? null : pose || (c.shape?.snow ? null : null);
               if (P) c[P[0]] = P[1];
               if (pose === 'sit') c.lift = 0.12;
@@ -97,7 +125,7 @@ export default async ({ page, args }) => {
                 c.speed = (u[1] === 'run' ? 4.45 : 1.4) * (c.scale || 1);
                 for (let k = 0; k < 900; k++) {
                   c.update(0.012, 2);
-                  if (k > 90 && Math.abs((((c.phase / 6.28319) % 1) + 1) % 1 - +u[2] / 10) < 0.03) break;
+                  if (k > 90 && Math.abs(((((c.phase / 6.28319) % 1) + 1) % 1) - +u[2] / 10) < 0.03) break;
                 }
               }
               c.root.visible = true;

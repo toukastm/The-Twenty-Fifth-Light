@@ -95,7 +95,7 @@ export const BUS = (() => {
     return { x: c[0] - di.z * lane - dO.z * lane, z: c[1] + di.x * lane + dO.x * lane };
   });
   const driver = new Char(randomLook({ hat: 'santa', coat: 0x3f6fb5, scale: 0.86 }));
-  driver.pose = 'sit';
+  driver.pose = 'drive';
   driver.lift = 0.72;
   return { g, wps, i: 1, x: 0, z: wps[0].z, yaw: Math.PI / 2, speed: 0, bellT: 0, driver };
 })();

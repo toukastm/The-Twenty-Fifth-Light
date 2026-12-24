@@ -88,7 +88,7 @@ export async function memory(id) {
     f.g.rotation.y = 1.2;
     M.fire(-0.4, 0.9, 0.6, 5);
     f.M = M;
-    const r = M.actor(RED(), 1.05, 1.45, -2.2);
+    const r = M.actor(RED(), 1.05, 1.45, -2.2, 'kneel');
     M.cam([2.1, 1.7, 5.4], [-0.1, 0.9, 0.2], [1.3, 1.4, 4.9], [-0.1, 0.9, 0.2], 13);
     M.step(0.2);
     await fade(0, 1);

@@ -62,7 +62,7 @@ function figure(n) {
     c = {
       look, shape, features: faceOf(look, shape), vital: look.vital ?? 1, scale: look.scale || 1, rigPose: newPose(), motion: newMotion(),
       x: 0, y: 0, z: 0, yaw: 0, speed: 0, phase: 0, t: 1.3, waveT: 0, happyT: 0, talkT: 0, blinkT: 99, hopT: 0, castT: 0, surprise: 0,
-      pose: null, lookT: 99, lookW: 0, wt: 0, lookX: 0, lookY: 0, lookZ: 0, lookK: 0, cold: 0, seated: false, sitY: 0.33, holding: false
+      pose: null, lookT: 99, lookW: 0, wt: 0, lookX: 0, lookY: 0, lookZ: 0, lookK: 0, cold: 0, seated: false, sitY: 0.52, holding: false
     };
   c.motion.shiftT = 99;
   c.motion.seed = 1;

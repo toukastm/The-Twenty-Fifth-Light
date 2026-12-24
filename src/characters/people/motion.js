@@ -334,6 +334,7 @@ export function animate(c, dt, face) {
       break;
     }
     case 'sit':
+    case 'drive':
       c.seated = true;
       cPitch = -0.02 + breath * 0.008;
       alx = -0.42;
@@ -345,6 +346,32 @@ export function animate(c, dt, face) {
       ale = 0.95;
       are = 0.9;
       alw = arw = 0.2;
+      if (c.pose === 'drive') {
+        /* both hands on the wheel */
+        alx = -1.12 + 0.05 * sin(t * 1.3);
+        arx = -1.12 - 0.05 * sin(t * 1.3);
+        alz = -0.02;
+        arz = 0.02;
+        aly = ary = 0;
+        ale = are = 0.55;
+      }
+      break;
+    case 'ground':
+      /* down in the snow, knees drawn up, arms round them */
+      y = 0.13 - standing(b);
+      pitch = -0.12;
+      cPitch = 0.24;
+      hPitch = -0.1;
+      lx = -0.1;
+      rx = 0.1;
+      lz = 0.3 * b.leg;
+      rz = 0.34 * b.leg;
+      alx = arx = -0.72;
+      alz = 0.02;
+      arz = -0.02;
+      aly = 0.5;
+      ary = -0.5;
+      ale = are = 0.7;
       break;
     case 'kneel':
     case 'crouch': {
@@ -388,7 +415,7 @@ export function animate(c, dt, face) {
     default:
       c.seated = false;
   }
-  if (c.pose !== 'sit' && c.pose !== 'play') c.seated = false;
+  if (c.pose !== 'sit' && c.pose !== 'play' && c.pose !== 'drive') c.seated = false;
   if (c.seated) {
     /* hips on the seat, knees over its edge, the feet hang or rest */
     const idle = child ? sin(t * 2.6 + m.seed) * 0.09 : 0;
@@ -398,9 +425,9 @@ export function animate(c, dt, face) {
     pitch = -0.02;
     lx = -0.1 * b.girth;
     rx = 0.1 * b.girth;
-    lz = 0.3 * b.leg + idle;
-    rz = 0.32 * b.leg - idle;
-    ly = c.sitY - 0.26 * b.leg + abs(idle) * 0.3;
+    lz = 0.27 * b.leg + idle;
+    rz = 0.29 * b.leg - idle;
+    ly = c.sitY - 0.345 * b.leg + abs(idle) * 0.3;
     ry = ly;
     lp = rp = 0.05;
     lt = -0.12;

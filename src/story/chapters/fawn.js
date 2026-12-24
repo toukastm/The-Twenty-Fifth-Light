@@ -435,7 +435,7 @@ async function fawnMeet() {
     );
   } else if (q === 1) await say('glim', '它往前走了一步。', 'It’s taken one step closer.');
   else {
-    player.pose = 'sit';
+    player.pose = 'ground';
     player.c && 0;
     await wait(2.2);
     await say('glim', '它也坐下了。离你，就一个鼻子那么远。', 'It’s sitting down too. About one nose away from you.');

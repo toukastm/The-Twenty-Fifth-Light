@@ -103,7 +103,7 @@ export class Char {
     this.cold = 0; // 1 hugs itself and shivers
     this.snowOn = 0; // snow lying on hat and shoulders
     this.seated = false;
-    this.sitY = 0.33; // how high the seat holds the hips
+    this.sitY = 0.52; // how high the benches, chairs and sleigh seats of the town hold the hips
     this.lag = 0;
     this.motion = newMotion();
     buildChibi(look, this);

@@ -7,7 +7,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 export default async ({ page, args }) => {
-  const [names = 'gazebo,stall,sing,pond,kid,bus,square,choir,organ,chen,baker,walkers', tag = 'places', mood = 'lit'] = args,
+  const [names = 'gazebo,stall,sing,pond,kid,bus,square,choir,organ,chen,baker,walkers', tag = 'places', mood = 'lit'] =
+      args,
     shots = [];
   for (const name of names.split(',')) {
     const url = await page.evaluate(
@@ -36,22 +37,34 @@ export default async ({ page, args }) => {
         T.moodStep(0.016);
         const see = (x, y, z, yaw, side, dist, high, o = {}) => {
           const a = yaw + side;
-          T.view([x + Math.sin(a) * dist, y + high, z + Math.cos(a) * dist], [x, y + (o.look ?? 0.95), z], { settle: o.settle ?? 8, at: o.at || [x + Math.sin(a) * (dist + 1), z + Math.cos(a) * (dist + 1)] });
+          T.view([x + Math.sin(a) * dist, y + high, z + Math.cos(a) * dist], [x, y + (o.look ?? 0.95), z], {
+            settle: o.settle ?? 8,
+            at: o.at || [x + Math.sin(a) * (dist + 1), z + Math.cos(a) * (dist + 1)]
+          });
         };
-        const N = f => T.NPCS.find(f).c,
-          away = () => T.setPlace(null, -1);
+        const away = () => T.setPlace(null, -1);
         const indoors = n => {
           const h = n.house,
-            y = h.asset.userData.floorLevels[0];
-          T.putPlayer(n.c.x, n.c.z, 0);
+            y = h.asset.userData.floorLevels[0],
+            { x, z } = n.c,
+            a = Math.atan2(h.x - x, h.z - z);
+          T.putPlayer(x, z, 0);
           T.setPlace(h, 0);
-          T.P.base = T.P.baseShow = y;
-          for (let i = 0; i < 12; i++) T.step(0.05);
-          n.c.speed = 0;
-          const a = Math.atan2(h.x - n.c.x, h.z - n.c.z);
-          n.c.yaw = a;
-          n.focusT = 0;
-          see(n.c.x, y, n.c.z, a, 0.4, 2.1, 1.5, { at: [n.c.x + Math.sin(a) * 1.6, n.c.z + Math.cos(a) * 1.6], settle: 1 });
+          T.stand(n, x, z, a, { lift: y });
+          n.house = h;
+          for (let i = 0; i < 6; i++) {
+            T.P.base = T.P.baseShow = y;
+            T.shot(
+              new T.Vec(x + Math.sin(a + 0.4) * 1.9, y + 1.5, z + Math.cos(a + 0.4) * 1.9),
+              new T.Vec(x, y + 1.15, z),
+              0,
+              { sway: 0 }
+            );
+            T.player.x = x + Math.sin(a) * 1.4;
+            T.player.z = z + Math.cos(a) * 1.4;
+            T.step(0.05);
+          }
+          T.player.root.visible = false;
         };
         if (name === 'gazebo') {
           const c = T.CAST.lady.c;
@@ -72,26 +85,36 @@ export default async ({ page, args }) => {
         } else if (name === 'bus') {
           const B = T.BUS;
           B.speed = 0;
-          see(B.x, 0.4, B.z, B.yaw, 0.75, 4.6, 1.5, { settle: 1 });
+          see(B.driver.x, 0.75, B.driver.z, B.yaw, 0.55, 2.4, 1.3, { settle: 1 });
         } else if (name === 'square') T.view([1.6, 1.7, 11.5], [-2.6, 1.0, 4.2], { settle: 6 });
         else if (name === 'walkers') T.view([5, 1.7, 30], [0, 1.1, 14], { settle: 8 });
         else if (name === 'choir' || name === 'organ') {
           const D = T.late.CATH,
             c = name === 'choir' ? D.choir[2] : D.organist;
-          T.travel(T.churchLoc);
-          T.player.z -= 14;
-          for (let i = 0; i < 40; i++) {
-            T.player.z -= 0.6;
+          T.putPlayer(D.px, D.pz + (name === 'organ' ? 18 : 7), Math.PI);
+          for (let i = 0; i < 30; i++) {
+            T.setPlace(T.cathedral, 0);
+            T.P.dom = true;
             T.step(0.05);
           }
           const x = D.px + c.x,
             z = D.pz + c.z,
             y = c.lift;
-          T.shot(new T.Vec(x + 1.1 * (name === 'organ' ? 1.4 : 1), y + 1.55, z + (name === 'organ' ? 2.6 : 2.7)), new T.Vec(x + 0.2, y + 0.95, z), 0, { sway: 0 });
-          for (let i = 0; i < 6; i++) T.step(0.05);
+          T.shot(
+            new T.Vec(x + 1.1 * (name === 'organ' ? 1.4 : 1), y + 1.55, z + (name === 'organ' ? 2.6 : 2.7)),
+            new T.Vec(x + 0.2, y + 0.95, z),
+            0,
+            { sway: 0 }
+          );
+          for (let i = 0; i < 6; i++) {
+            T.setPlace(T.cathedral, 0);
+            T.P.dom = true;
+            T.step(0.05);
+          }
           T.late.storyRender();
           const u = cv.toDataURL('image/jpeg', 0.9);
           T.SC.on = false;
+          T.setPlace(null, -1);
           T.travel(T.treeLoc);
           return u;
         } else if (name === 'toons') {
@@ -112,7 +135,6 @@ export default async ({ page, args }) => {
         T.late.storyRender();
         const u = cv.toDataURL('image/jpeg', 0.9);
         away();
-        void N;
         return u;
       },
       { name, mood }

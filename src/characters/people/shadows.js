@@ -27,6 +27,9 @@ geo.instanceCount = 0;
 const mat = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
+  polygonOffset: true,
+  polygonOffsetFactor: -3,
+  polygonOffsetUnits: -6,
   uniforms: { uFog: { value: 0.0054 } },
   vertexShader: /* glsl */ `
     attribute vec4 aAt, aHow, aCast;
