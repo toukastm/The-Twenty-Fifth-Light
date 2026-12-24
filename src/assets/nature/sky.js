@@ -79,7 +79,7 @@ const DOME_FRAG = `varying vec3 d; uniform float stars,cloud,aurora,drift; unifo
     if (y > -.02) {
       c += milkyWay(n)*stars*smoothstep(.04,.42,y)*(1.0-.75*exp(-ang*3.2)*moon);
       /* the diffuse part of the northern lights: the sky itself takes the colour */
-      if (aurora > .002) { float north = smoothstep(.55,-.75,n.z), arc = exp(-pow((y-.30-.05*sin(n.x*3.0+drift*.02))/.21,2.0)); c += (vec3(.012,.088,.058)*arc+vec3(.03,.014,.06)*exp(-pow((y-.58)/.26,2.0)))*north*aurora*(.65+.5*n2(vec2(n.x*.22+drift*.002,y*.2))); }
+      if (aurora > .002) { float north = smoothstep(.55,-.75,n.z), arc = exp(-pow((y-.30-.05*sin(n.x*3.0+drift*.02))/.21,2.0)); c += (vec3(.01,.056,.04)*arc+vec3(.02,.011,.042)*exp(-pow((y-.58)/.26,2.0)))*north*aurora*(.65+.5*n2(vec2(n.x*.22+drift*.002,y*.2))); }
       vec2 cl = cirrus(vec3(n.x,max(y,.0),n.z)); float dk = clamp(cl.x*.62+cl.y*.8,0.0,1.0);
       float R = .0235; vec3 mu = normalize(cross(vec3(0.0,1.0,0.0),sunD)), mv = cross(sunD,mu); vec2 q = vec2(dot(n,mu),dot(n,mv))/R; float qq = dot(q,q);
       if (moon > 0.0 && qq < 1.12 && dot(n,sunD) > 0.0) { vec3 tx = texture2D(moonTex, vec2(-q.x,q.y)/2.04+.5).rgb; float z = sqrt(max(0.0,1.0-qq)); vec3 N = normalize(vec3(q,z)+vec3(-(tx.r-.5),(tx.g-.5),0.0)*.75); float ph = (1.0-phase)*3.14159; vec3 L = normalize(vec3(sin(ph),.16*sin(ph),cos(ph))); float lit = smoothstep(-.03,.2,dot(N,L))*pow(max(dot(N,L),0.0)+.02,.38), ed = smoothstep(1.03,.965,sqrt(qq)); c = mix(c, vec3(1.0,.965,.89)*pow(tx.b,1.15)*(lit*1.25+.02), ed*moon*(1.0-dk*.5)); }
@@ -242,15 +242,15 @@ function auroraCurtains() {
           float h = .62+position.y*kind.y; vec3 w = vec3(a.x+.12*position.y,h,a.y+.2*position.y);
           vU = vec2(position.x*kind.x+kind.z,position.y); vN = normalize(w);
           float facing = abs(dot(normalize(vec3(-e.y,0.0,e.x)),vN));
-          vK = vec3(gain*smoothstep(from,from+.35,aurora+.001)*min(3.2,.62/(facing+.12))*smoothstep(1.0,.62,abs(position.x)), position.x, facing);
+          vK = vec3(gain*smoothstep(from,from+.35,aurora+.001)*min(1.9,.66/(facing+.24))*smoothstep(0.0,.3,facing)*smoothstep(1.0,.5,abs(position.x)), position.x, facing);
           gl_Position = projectionMatrix*modelViewMatrix*vec4(vN*100.0,1.0); ${AT_INFINITY} }`,
       fragmentShader: `varying vec2 vU; varying vec3 vN,vK; uniform float drift,aurora,cloud; uniform sampler2D uNoise; ${CLOUD_GLSL}
         void main(){ float t = drift*.004, v = vU.y, broad = n2(vec2(vU.x*.075+t*.7,.13+t*.3)), rays = n2(vec2(vU.x*.36-t*1.7,.37+v*.012))*.6+n2(vec2(vU.x*1.35+t*2.6,.71+v*.02))*.4;
           rays = mix(.62, smoothstep(.22,.86,rays)*1.5, .8); float reach = .16+.34*rays+.2*broad;
           float body = smoothstep(0.0,.045,v)*exp(-max(0.0,v-.035)/reach)*(1.0-smoothstep(.72,1.0,v)), a = body*rays*smoothstep(.2,.72,broad)*vK.x*aurora;
-          vec3 c = mix(vec3(.10,.78,.42), vec3(.12,.5,.62), smoothstep(.08,.4,v)); c = mix(c, vec3(.42,.2,.72), smoothstep(.28,.85,v)*.85); c += vec3(.35,.05,.2)*exp(-v*26.0)*.35*smoothstep(.5,1.0,aurora);
+          vec3 c = mix(vec3(.13,.66,.36), vec3(.13,.42,.5), smoothstep(.08,.42,v)); c = mix(c, vec3(.33,.19,.55), smoothstep(.26,.8,v)*.85); c += vec3(.35,.05,.2)*exp(-v*26.0)*.35*smoothstep(.5,1.0,aurora);
           vec2 cl = cirrus(vN); a *= smoothstep(.03,.2,vN.y)*(1.0-clamp(cl.x*.5+cl.y*.7,0.0,1.0));
-          gl_FragColor = vec4(c*a*.5,1.0);
+          gl_FragColor = vec4(c*a*.3,1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`

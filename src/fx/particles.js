@@ -5,6 +5,7 @@ import '../characters/townsfolk.js'; // evaluation order: the loader awaits that
 import { IS_SMALL, R, RI, TAU, _s3, _v3, damp, mulberry32, pick, rand } from '../core/kit.js';
 import { TCFG } from '../core/collision.js';
 import { SMOKE_SRC, scene } from '../world/map.js';
+import { perf } from '../engine/renderer.js';
 import { MOON_DIR, moonL, sources } from '../engine/lighting.js';
 import { CRUISE_ALTITUDE, DU, dom } from '../world/landmark.js';
 import { WIND } from '../world/sky/night.js';
@@ -50,15 +51,16 @@ export function pointPool(n, mat, col) {
 }
 /* ---------- falling snow ----------
    Four veils of it, each a box of flakes that travels with the lens: a few close enough to be out of focus, a crowd at
-   talking distance, a fine far one that gives the air its depth, and a last one the story lays over them (see nearStep).
+   talking distance, a fine far one that gives the air its depth, and one the story lays over them (see nearStep).
    The card moves every flake. What it is given is only how far the snow has fallen and drifted so far, so when the town's
    clock stands still that number stands still and every flake hangs where it was, for as long as anybody cares to look. */
 const VEILS = [
     { n: 70, box: 10, size: [0.012, 0.02] },
+    { n: 900, box: 10, size: [0.02, 0.046], story: true },
     { n: 1250, box: 30, size: [0.02, 0.042] },
-    { n: 2300, box: 60, size: [0.034, 0.066] },
-    { n: 720, box: 10, size: [0.014, 0.034] }
+    { n: 2300, box: 60, size: [0.034, 0.066] }
   ],
+  THIN = [1, 0.72, 0.46], // how much of it a slower machine draws, by perf.tier; the far veil goes first
   WRAP = 480, // every box goes into it a whole number of times, also at an eighth of the speed
   LAMPS = 6,
   INDOORS = 6;
@@ -89,7 +91,7 @@ const SNOW_MAT = new THREE.ShaderMaterial({
       float a = smoothstep(.5,.38,max(abs(rel.x),max(abs(rel.y),abs(rel.z))))*smoothstep(.25,.9,d)*uFade; if (box < 20.0 && kind.y < 0.0) a *= uNear;
       for (int i = 0; i < ${INDOORS}; i++) { if (i >= uRoofs) break; vec2 q = w.xz-uRoof[i].xy; q = abs(vec2(q.x*uRoofT[i].x-q.y*uRoofT[i].y,q.x*uRoofT[i].y+q.y*uRoofT[i].x)); if (q.x < uRoof[i].z && q.y < uRoof[i].w && w.y < uRoofT[i].z) a = 0.0; }
       vec3 see = (w-cameraPosition)/d; float back = pow(max(dot(see,uMoonDir),0.0),5.0), facet = pow(.5+.5*sin(ph*9.0+dot(see,vec3(31.0,23.0,27.0))*(1.0+kind.w)),10.0);
-      vec3 c = uSky+uMoon*(.32+.9*back+.55*facet);
+      vec3 c = uSky+uMoon*(.42+.9*back+.55*facet);
       for (int i = 0; i < ${LAMPS}; i++) { vec3 e = w-uLampP[i].xyz; c += uLampC[i]*uLampP[i].w/(1.2+dot(e,e)*.62); }
       /* a flake at arm's length is a wide pale disc, one farther off a point; the light in it is the same */
       float real = abs(kind.y)*uScale/d, blur = uScale*.0105*max(0.0,1.0/d-.24), px = max(1.35,real+blur); a *= clamp(real*real/(px*px)*1.7,0.0,1.0);
@@ -104,12 +106,12 @@ export const snow = (() => {
   const r = mulberry32(1225),
     p = [],
     k = [];
-  VEILS.forEach(({ n, box, size }, v) => {
+  VEILS.forEach(({ n, box, size, story }) => {
     if (IS_SMALL) n = Math.round(n * 0.6);
     for (let i = 0; i < n; i++) {
       p.push(r(), r(), r());
       /* the story's own veil is told apart by the sign of its size */
-      k.push(box, (size[0] + (size[1] - size[0]) * r()) * (v === 3 ? -1 : 1), r(), r());
+      k.push(box, (size[0] + (size[1] - size[0]) * r()) * (story ? -1 : 1), r(), r());
     }
   });
   const g = new THREE.BufferGeometry();
@@ -121,7 +123,7 @@ export const snow = (() => {
   pts.matrixAutoUpdate = false;
   pts.renderOrder = 7;
   scene.add(pts);
-  return { pts };
+  return { pts, n: k.length / 4 };
 })();
 /* the halls under the minster's roof, in the same order the choir looks them up */
 const HALLS = DU.floorBounds.flat().map(b => ({
@@ -139,8 +141,9 @@ export function updateSnow(dt, t) {
   f.x = (f.x + (0.1 + 2.3 * WIND.x) * dt) % WRAP;
   f.z = (f.z + 2.3 * WIND.z * dt) % WRAP;
   U.uSway.value = t;
-  U.uMoon.value.copy(moonL.color).multiplyScalar(moonL.intensity * 0.32);
-  U.uSky.value.setRGB(0.045, 0.062, 0.115).multiplyScalar(scene.environmentIntensity);
+  snow.pts.geometry.setDrawRange(0, Math.round(snow.n * THIN[perf.tier]));
+  U.uMoon.value.copy(moonL.color).multiplyScalar(moonL.intensity * 0.5);
+  U.uSky.value.setRGB(0.1, 0.13, 0.21).multiplyScalar(scene.environmentIntensity);
   let n = 0;
   if (h) {
     U.uRoof.value[0].set(h.x, h.z, h.W / 2, h.D / 2);

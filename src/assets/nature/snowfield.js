@@ -30,7 +30,7 @@ function fieldMaterial() {
     sh.fragmentShader = sh.fragmentShader
       .replace(
         'void main() {',
-        `varying vec3 vSW; varying vec2 vCover; uniform sampler2D uNoise; uniform float uAurora; float gStreet; ${SPARKLE_GLSL}
+        `varying vec3 vSW; varying vec2 vCover; uniform sampler2D uNoise; uniform float uAurora; float gStreet, gComb, gCrest; ${SPARKLE_GLSL}
         void main() {`
       )
       .replace(
@@ -49,16 +49,16 @@ function fieldMaterial() {
         `#include <normal_fragment_maps>
         { /* soft drifts, and over them ripples lying across the wind; both fade before they get too small to draw */
           vec2 p = vSW.xz, w = vec2(p.x*.83+p.y*.56, p.y*.83-p.x*.56), a = w*vec2(.021,.012), b = w*vec2(.19,.036); float near = 1.0-smoothstep(18.0,75.0,vFogDepth);
-          float h = texture2D(uNoise,a).r, r = texture2D(uNoise,b).g, comb = smoothstep(.42,.68,texture2D(uNoise,p*.017+.6).b)*near;
-          vec2 s = vec2(texture2D(uNoise,a+vec2(.0117,0.0)).r-h, texture2D(uNoise,a+vec2(0.0,.0117)).r-h)*vec2(2.0,1.3) + vec2(texture2D(uNoise,b+vec2(.0039,0.0)).g-r, (texture2D(uNoise,b+vec2(0.0,.0039)).g-r)*.35)*2.3*comb;
+          float h = texture2D(uNoise,a).r, r = texture2D(uNoise,b).g, comb = (.22+.78*smoothstep(.34,.6,texture2D(uNoise,p*.017+.6).b))*near;
+          vec2 s = vec2(texture2D(uNoise,a+vec2(.0117,0.0)).r-h, texture2D(uNoise,a+vec2(0.0,.0117)).r-h)*vec2(3.2,2.1) + vec2(texture2D(uNoise,b+vec2(.0039,0.0)).g-r, (texture2D(uNoise,b+vec2(0.0,.0039)).g-r)*.35)*7.5*comb;
           s = vec2(s.x*.83-s.y*.56, s.x*.56+s.y*.83)*(1.0-gStreet);
-          normal = normalize(normal-mat3(viewMatrix)*vec3(s.x,0.0,s.y)); }`
+          gComb = comb*(1.0-gStreet); gCrest = r; normal = normalize(normal-mat3(viewMatrix)*vec3(s.x,0.0,s.y)); }`
       )
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
         /* what the moon does not reach is lit by the sky alone, and the sky is blue */
-        reflectedLight.indirectDiffuse *= vec3(.80,.87,1.13)*mix(.62,1.0,vCover.x);
+        reflectedLight.indirectDiffuse *= vec3(.80,.87,1.13)*mix(.62,1.0,vCover.x)*mix(1.0,.76+.44*smoothstep(.25,.75,gCrest),gComb);
         reflectedLight.indirectDiffuse += diffuseColor.rgb*vec3(.006,.05,.032)*uAurora;
         reflectedLight.directSpecular += reflectedLight.directDiffuse*sparkle(vSW)*7.0*(1.0-gStreet);`
       );

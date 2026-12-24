@@ -51,6 +51,7 @@ const cells = new Map();
       look: kind === 'spire' ? 0 : r.int(1, 2),
       at: at.toArray(),
       far: far.toArray(),
+      grown: Math.min(1.5, Math.max(0.75, (tall * scale) / 14)),
       tone: r(0.72, 1.18),
       lod: 3
     });
@@ -99,7 +100,7 @@ const cells = new Map();
                 : ['old', 'old', 'spire', 'broad', 'spire', 'old']
           );
       /* farther up they stand wider apart and grow taller, so the wood still closes */
-      plant(kind, x, z, r(0.78, 1.24) * (1 + Math.min(0.38, out * 0.0024)));
+      plant(kind, x, z, r(0.78, 1.2) * (1 + Math.min(0.28, out * 0.002)));
     }
   }
 }
@@ -161,8 +162,15 @@ for (const kind of KINDS) {
   LOOKS[kind] = [near || mid, mid, likeness(A.mergeTree(kind, { lod: 2, skip: ['barkSpruce'] }), 420, false)];
   await stage(47 + KINDS.indexOf(kind) * 0.05, '覆雪云杉与白桦 · Forest');
 }
-const felt = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
-  stand = (geometry, limit) => likeness([{ name: 'distant', geometry, material: felt }], limit, false),
+const felt = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+/* a bough seen from below is still a bough in the open: do not turn its light round with its face */
+felt.onBeforeCompile = sh => {
+  sh.fragmentShader = sh.fragmentShader.replace(
+    '#include <normal_fragment_begin>',
+    THREE.ShaderChunk.normal_fragment_begin.replace(/gl_FrontFacing \? 1\.0 : - ?1\.0/, '1.0')
+  );
+};
+const stand = (geometry, limit) => likeness([{ name: 'distant', geometry, material: felt }], limit, false),
   /* slim, full and broad; each once with drawn boughs and once as hardly more than a silhouette */
   DISTANT = [0.72, 0.9, 1.05].map((waist, seed) => [
     stand(A.createDistantSpruce({ seed, waist, tiers: 6, points: 6 }), 700),
@@ -187,7 +195,7 @@ const STEP = 1.2,
   TURN = Math.cos(0.05),
   MARGIN = 9;
 const REACH = [13, 36, 78],
-  SILHOUETTE = 165;
+  SILHOUETTE = 150;
 export function chooseTrees(force) {
   const eye = camera.position,
     tier = perf.tier;
@@ -215,10 +223,11 @@ export function chooseTrees(force) {
       if (!frustum.intersectsSphere(ball)) continue;
     }
     for (const t of plot.list) {
-      const d = Math.hypot(t.x - eye.x, t.y + 3 - eye.y, t.z - eye.z);
-      let lod = d < REACH[0] * k ? 0 : d < REACH[1] * k ? 1 : d < REACH[2] * k ? 2 : 3;
+      /* what counts is how large it stands in the picture, so a tall tree is drawn well from farther away */
+      const d = Math.hypot(t.x - eye.x, t.y + 3 - eye.y, t.z - eye.z) / (k * t.grown);
+      let lod = d < REACH[0] ? 0 : d < REACH[1] ? 1 : d < REACH[2] ? 2 : 3;
       /* a tree on the border keeps the likeness it has */
-      if (lod !== t.lod && Math.abs(d / k - REACH[Math.min(lod, t.lod)]) < 1.6) lod = t.lod;
+      if (Math.abs(lod - t.lod) === 1 && Math.abs(d - REACH[Math.min(lod, t.lod)]) < 1.6) lod = t.lod;
       t.lod = lod;
       if (lod < 3) LOOKS[t.kind][lod].add(t.at, t.tone);
       else (t.bare ? BARE : DISTANT[t.look][d > SILHOUETTE ? 1 : 0]).add(t.far, t.tone);

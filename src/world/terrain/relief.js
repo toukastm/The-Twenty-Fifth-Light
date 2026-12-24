@@ -102,6 +102,8 @@ export function gridLines(axis) {
   for (const r of across)
     for (const s of [-1, 1])
       for (const e of [r.drive - r.half, -0.12, 0.12, 0.7, 1.4, 2.3, 3.4]) lines.push(r.c + s * (r.half + e));
+  /* the drift across the end of a street wanders, so it needs a few lines of its own */
+  for (const r of across) if (r.out0 || r.out1) lines.push(r.c - r.drive * 0.55, r.c, r.c + r.drive * 0.55);
   for (const e of [121.4, 122.6, 123.6, 124.4, 125.4]) lines.push(-e, e);
   for (let v = lo; v < hi; v += 4) lines.push(v);
   for (let v = 0, step = 3.4; v < RANGE.inner + 40; v += step, step = min(15, step * 1.11)) lines.push(lo - v, hi + v);

@@ -473,16 +473,6 @@ function cathBind() {
   CATH.furn.add(k.toGroup('Choir risers'));
   dom.add(CATH.furn);
 }
-function cathZoneAt(x, z, m = 0) {
-  return DU.floorBounds
-    .flat()
-    .find(
-      b => x > b.min.x + m && x < b.max.x - m && z - dom.position.z > b.min.z + m && z - dom.position.z < b.max.z - m
-    );
-}
-function cathSnowIn(x, y, z) {
-  return y < 35 && !!cathZoneAt(x, z, -0.6);
-}
 TICKS.push((dt, t) => {
   const lc = camera.position,
     zone = P.dom ? { passage: false } : null;
@@ -562,6 +552,5 @@ cathBind();
 
 /* reached from modules that load before this one */
 provide({
-  CATH,
-  cathSnowIn
+  CATH
 });

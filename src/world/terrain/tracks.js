@@ -82,9 +82,9 @@ export function printMaterial() {
           along = kind === 'runner' ? 1 : smooth(0, 0.08, min(j + 1, CELL - j) / CELL),
           edge = smooth(0, 0.08, min(i + 1, CELL - i) / CELL) * along;
         /* packed snow is darker and bluer; what was thrown up at the rim is as white as the rest */
-        map[o] = 238 - 92 * deep;
-        map[o + 1] = 242 - 76 * deep;
-        map[o + 2] = 252 - 36 * deep;
+        map[o] = 238 - 74 * deep;
+        map[o + 1] = 242 - 66 * deep;
+        map[o + 2] = 252 - 42 * deep;
         map[o + 3] = 255 * edge * max(deep * 0.9, rim * 0.62);
         nor[o] = 127.5 + 127.5 * nx * s;
         nor[o + 1] = 127.5 + 127.5 * ny * s;
@@ -105,7 +105,7 @@ export function printMaterial() {
   material = new THREE.MeshStandardMaterial({
     map: tex(map, true),
     normalMap: tex(nor),
-    normalScale: new THREE.Vector2(0.9, 0.9),
+    normalScale: new THREE.Vector2(1.7, 1.7),
     color: 0xdde4f5,
     roughness: 0.9,
     transparent: true,

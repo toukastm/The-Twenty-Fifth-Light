@@ -457,18 +457,18 @@ export function createDistantBirch() {
       ],
       [0.3, 0.3, 0.33]
     );
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 40; i++) {
     const a = i * 2.4 + r(-0.3, 0.3),
-      y = lerp(0.42, 0.98, i / 14),
-      q = 0.5 * pow(1.06 - (y - 0.3) / 0.72, 0.6) * r(0.7, 1),
-      k = r(0.13, 0.24),
-      w = 0.07;
+      y = lerp(0.36, 0.99, pow(i / 39, 0.85)),
+      q = 0.5 * pow(1.06 - (y - 0.3) / 0.72, 0.6) * r(0.45, 1),
+      k = r(0.1, 0.24),
+      w = r(0.025, 0.05);
     /* a branch lifts away from the stem and lets its twigs fall */
     tri(
       [
-        [0, y - 0.16, 0],
-        [sin(a - w * 2) * q, y - r(0.0, 0.05), cos(a - w * 2) * q],
-        [sin(a + w * 2) * q, y - r(0.22, 0.34), cos(a + w * 2) * q]
+        [sin(a) * q * 0.25, y - 0.08, cos(a) * q * 0.25],
+        [sin(a - w) * q, y - r(0, 0.04), cos(a - w) * q],
+        [sin(a + w) * q, y - r(0.1, 0.24), cos(a + w) * q]
       ],
       [k * 0.95, k * 0.95, k * 1.12]
     );
