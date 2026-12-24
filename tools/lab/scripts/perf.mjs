@@ -82,24 +82,27 @@ function account([p, l, quality]) {
     byTriangles: list.toSorted((a, b) => b.triangles - a.triangles).slice(0, 20)
   };
 }
-/* Bytes held by everything reachable from the scene, as the graphics card will hold it. */
+/* Bytes the page still holds of everything reachable from the scene, and bytes of the pictures on the graphics card. */
 function memory() {
   const T = window.__T,
     buffers = new Map(),
     pictures = new Map();
   T.scene.traverse(o => {
-    for (const a of Object.values(o.geometry?.attributes || {})) {
-      const d = a.isInterleavedBufferAttribute ? a.data : a;
-      buffers.set(d.array.buffer, d.array.buffer.byteLength);
+    for (const a of [...Object.values(o.geometry?.attributes || {}), o.geometry?.index, o.instanceMatrix]) {
+      const d = a?.isInterleavedBufferAttribute ? a.data : a;
+      // what engine/thrift.js has let go of has a getter that complains
+      if (d && !Object.getOwnPropertyDescriptor(d, 'array')?.get)
+        buffers.set(d.array.buffer, d.array.buffer.byteLength);
     }
-    if (o.geometry?.index) buffers.set(o.geometry.index.array.buffer, o.geometry.index.array.buffer.byteLength);
-    if (o.instanceMatrix) buffers.set(o.instanceMatrix.array.buffer, o.instanceMatrix.array.buffer.byteLength);
     for (const m of [].concat(o.material || []))
       for (const v of [...Object.values(m), ...Object.values(m.uniforms || {}).map(u => u?.value)])
         if (v?.isTexture && v.image?.width)
           pictures.set(
             v.source,
-            v.image.width * v.image.height * 4 * (v.generateMipmaps || v.mipmaps?.length ? 4 / 3 : 1)
+            v.image.width *
+              v.image.height *
+              (v.format === 1030 ? 2 : 4) * // two channels or four
+              (v.generateMipmaps || v.mipmaps?.length ? 4 / 3 : 1)
           );
   });
   const sum = m => [...m.values()].reduce((a, b) => a + b, 0);
@@ -129,7 +132,9 @@ async function views(page, args) {
   console.log(`quality: ${mode}`);
   console.table(rows);
   const m = await page.evaluate(memory);
-  console.log(`held by the scene: geometry ${mb(m.geometry)} MB, ${m.pictures} pictures ${mb(m.texture)} MB`);
+  console.log(
+    `vertices still in the page: ${mb(m.geometry)} MB; on the card ${m.pictures} pictures, ${mb(m.texture)} MB`
+  );
   console.log(detail.join('\n'));
 }
 
@@ -272,9 +277,21 @@ async function step(page) {
   for (const [k, v] of [...places].sort((a, b) => b[1] - a[1]).slice(0, 44))
     console.log(pad((v / N).toFixed(0), 9) + ' B  ' + k);
 }
+/* as it is for a player: after the rehearsal behind the cover, with the sound on */
+const rehearsed = page =>
+  page.evaluate(() => {
+    const T = window.__T;
+    T.view([0, 4, 40], [0, 4, 0], { quality: 0 });
+    T.live.started = false;
+    const p = T.programme();
+    while (!p.next().done);
+    T.live.started = true;
+    T.audioInit();
+  });
 async function spikes(page) {
   const fileOf = await readable(page),
     cdp = await page.context().newCDPSession(page);
+  await rehearsed(page);
   await cdp.send('Profiler.enable');
   await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
   await cdp.send('Profiler.start');
@@ -504,12 +521,15 @@ async function soak(page, args) {
     cdp = await page.context().newCDPSession(page),
     rows = {};
   await cdp.send('HeapProfiler.enable');
+  await cdp.send('Performance.enable');
+  await rehearsed(page);
   const look = async at => {
     await cdp.send('HeapProfiler.collectGarbage');
     const { usedSize } = await cdp.send('Runtime.getHeapUsage'),
-      dom = await cdp.send('Memory.getDOMCounters');
+      dom = await cdp.send('Memory.getDOMCounters'),
+      sound = (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === 'AudioHandlers')?.value;
     rows[at] = await page.evaluate(
-      ([heap, nodes, listeners]) => {
+      ([heap, nodes, listeners, sound]) => {
         const T = window.__T,
           i = T.renderer.info;
         let objects = 0;
@@ -520,13 +540,14 @@ async function soak(page, args) {
           textures: i.memory.textures,
           programs: i.programs.length,
           objects,
+          'audio nodes': sound,
           'DOM nodes': nodes,
           listeners,
           'light sources': T.sources.length,
           callbacks: T.TICKS.length
         };
       },
-      [usedSize, dom.nodes, dom.jsEventListeners]
+      [usedSize, dom.nodes, dom.jsEventListeners, sound]
     );
   };
   // round the town on foot, into a house and out again, a gift now and then, drawing every ten seconds

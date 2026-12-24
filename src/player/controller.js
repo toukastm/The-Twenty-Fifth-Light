@@ -102,8 +102,8 @@ export function updatePlayer(dt) {
     az = (player.z - oz) / Math.max(dt, 1e-4);
   const asp = hyp(ax, az);
   if (!P.onIce && ml > 0) {
-    P.vx = lerp(P.vx, ax, 0.5);
-    P.vz = lerp(P.vz, az, 0.5);
+    P.vx = damp(P.vx, ax, 42, dt);
+    P.vz = damp(P.vz, az, 42, dt);
   }
   if (live.jumpReq && player.y <= 0.001) {
     P.vy = 6.6;
