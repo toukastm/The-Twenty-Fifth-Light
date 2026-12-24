@@ -59,7 +59,7 @@ jobs:
           - part: chapters one to three
             runs: prologue letters wishes wishes-2 wishes-3 clock
           - part: chapters four to the end
-            runs: tree flight flight-glim epilogue
+            runs: tree flight flight-glim epilogue afterwards
           - part: every save point
             runs: resume-early resume-late
           - part: in one sitting
@@ -76,6 +76,9 @@ jobs:
       - name: The seeded town has not moved
         if: matrix.part == 'chapters one to three'
         run: node tests/e2e/world.mjs
+      - name: The page paints the same with and without helpers
+        if: matrix.part == 'every save point'
+        run: node tests/e2e/helpers.mjs
       - run: node tests/e2e/playthrough.mjs ${{ matrix.runs }}
       - uses: actions/upload-artifact@v4
         if: failure()

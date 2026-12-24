@@ -63,7 +63,8 @@ const taken = []; // where this frame's bubbles stand: x, bottom, half width, he
 const goalEl = $('#goal'),
   corners = { left: 0, leftEnd: 0, right: 0, rightEnd: 0 };
 let goalBox = null,
-  fixedT = 0;
+  fixedT = 0,
+  measuredCine = false;
 function measureFixed(cine) {
   const l = $('#hudL').getBoundingClientRect(),
     r = $('#mini').getBoundingClientRect();
@@ -102,8 +103,9 @@ export function updateBubbles(dt) {
   }
   const cine = document.body.classList.contains('cine'),
     top = cine ? H * 0.085 + 8 : 10; // below the black bar of a scene
-  if ((fixedT -= dt) <= 0) {
+  if ((fixedT -= dt) <= 0 || cine !== measuredCine) {
     fixedT = 0.4;
+    measuredCine = cine;
     measureFixed(cine);
   }
   if (goalBox?.width) taken.push(goalBox.x + goalBox.width / 2, goalBox.bottom, goalBox.width / 2, goalBox.height);
