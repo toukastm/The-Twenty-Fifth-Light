@@ -252,30 +252,35 @@ HOUSES.forEach((h, i) => {
   }
 
   /* ---- against the front wall: two or three things of the trade, close to the steps, the rest left bare ---- */
-  let n = h.special ? 3 : 2 + (r() < 0.4),
-    k = 0;
   const spans = [left, right]
-    .map(([a, b]) => [Math.max(a, -q.hw + 0.1), Math.min(b, q.hw - 0.1)])
-    .filter(([a, b]) => b - a > 0.6);
-  spans.sort((a, b) => b[1] - b[0] - (a[1] - a[0]));
-  for (const [a, b] of spans) {
-    let x = Math.abs(a - q.door) < Math.abs(b - q.door) ? a + 0.25 : b - 0.25;
-    const dir = x < (a + b) / 2 ? 1 : -1;
-    while (n > 0 && k < list.length) {
-      const [id, w, d, turn] = list[k],
-        hx = Math.abs(turn - TURN) < 0.1 ? d : w,
-        hz = Math.abs(turn - TURN) < 0.1 ? w : d;
-      if ((dir > 0 ? b - x : x - a) < hx * 2) break;
-      k++;
-      if (
-        put(l, id, x + dir * hx, q.f + 0.12 + hz, turn * (id === 'bicycle' ? dir : 1), w - 0.1, d - 0.1, {
-          mask: WALK | ROAD | STORY | DOOR | TAKEN
-        })
-      ) {
-        x += dir * (hx * 2 + 0.22 + 0.5 * r());
-        n--;
+      .map(([a, b]) => [Math.max(a, -q.hw + 0.1), Math.min(b, q.hw - 0.1)])
+      .filter(([a, b]) => b - a > 0.6)
+      .sort((a, b) => b[1] - b[0] - (a[1] - a[0])),
+    many = h.special || r() < 0.5 ? 3 : 2,
+    spare = [];
+  let n = 0;
+  for (const thing of list) {
+    if (n >= many || !against(thing)) spare.push(thing);
+    else n++;
+  }
+  /* the first free stretch of wall, looking outwards from the steps */
+  function against([id, w, d, turn]) {
+    const side = Math.abs(turn - TURN) < 0.1,
+      hx = side ? d : w,
+      hz = side ? w : d;
+    for (const [a, b] of spans) {
+      const right = a > q.door;
+      for (let t = 0.15; t + hx * 2 <= b - a + 0.1; t += 0.3) {
+        const x = right ? a + t + hx : b - t - hx;
+        if (
+          put(l, id, x, q.f + 0.12 + hz, turn * (right ? 1 : -1), w - 0.1, d - 0.1, {
+            mask: WALK | ROAD | STORY | DOOR | TAKEN
+          })
+        )
+          return true;
       }
     }
+    return false;
   }
 
   /* ---- round the corner: a long woodpile or shed against the flank, and the yard behind ---- */
@@ -293,8 +298,8 @@ HOUSES.forEach((h, i) => {
         0.3,
         yard
       );
-    if (k < list.length && r() < 0.5) {
-      const [id, w, d] = list[k++];
+    if (spare.length && r() < 0.5) {
+      const [id, w, d] = spare.shift();
       put(l, id, s * (q.hw + 0.35 + d), q.f - 1.1, s * TURN, w - 0.1, d - 0.1, yard);
     }
     if (r() < 0.4) put(l, 'rain-barrel', s * (q.hw + 0.45), q.b + 0.5, r(6), 0.25, 0.25, yard);

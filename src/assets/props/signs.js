@@ -468,3 +468,27 @@ face('heart', 184, 184, (g, w, h) => {
   g.font = `bold 46px ${ZH}`;
   g.fillText('平安', 92, 100);
 });
+
+/* ---- a coir doormat ---- */
+face('doormat', 220, 132, (g, w, h) => {
+  g.fillStyle = '#7c5a34';
+  g.fillRect(0, 0, w, h);
+  let s = 5;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 2600; i++) {
+    g.strokeStyle = ['#8f6c40', '#5f4326', '#a5824f'][i % 3];
+    g.globalAlpha = 0.5;
+    g.beginPath();
+    const x = r() * w,
+      y = r() * h;
+    g.moveTo(x, y);
+    g.lineTo(x + r() * 5 - 2.5, y + r() * 5 - 2.5);
+    g.stroke();
+  }
+  g.globalAlpha = 0.8;
+  g.strokeStyle = '#4a1518';
+  g.lineWidth = 5;
+  g.strokeRect(9, 9, w - 18, h - 18);
+  star(g, w / 2, h / 2, 26, '#4a1518');
+  for (const q of [-1, 1]) sprig(g, w / 2 + q * 34, h / 2, 0.8, q);
+});

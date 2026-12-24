@@ -74,7 +74,7 @@ export const bead = (k, mat, x, y, z, r, color) =>
 
 let padSeed = 0;
 /** cushion of snow for the top of a small thing, base at y = 0 */
-export function pad(w, d, T = 0.06, n = 5) {
+export function pad(w, d, T = 0.06, n = 5, round = 0.3) {
   const s = ++padSeed * 5.17,
     f = i => 0.5 - 0.5 * cos((PI * i) / (n - 1)),
     rows = [];
@@ -83,8 +83,8 @@ export function pad(w, d, T = 0.06, n = 5) {
     for (let i = 0; i < n; i++) {
       const u = f(i),
         v = f(j),
-        x = (u - 0.5) * w,
-        z = (v - 0.5) * d,
+        x = (u - 0.5) * w * sqrt(1 - round * 2 * (v - 0.5) ** 2),
+        z = (v - 0.5) * d * sqrt(1 - round * 2 * (u - 0.5) ** 2),
         e = sqrt(max(0, sin(PI * u)) * max(0, sin(PI * v)));
       row.push({ p: [x, -0.004, z], d: [0, T * (0.55 + 0.7 * noise3(x * 4 + s, z * 4, s)) * e, 0], h: [0, 1, 0] });
     }
@@ -92,14 +92,30 @@ export function pad(w, d, T = 0.06, n = 5) {
   }
   return snowGrid(rows);
 }
-export const snow = (k, w, d, T, x, y, z, o = {}) => k.add('snow', pad(w, d, T, o.n), { m: placeAt(x, y, z, o) });
+export const snow = (k, w, d, T, x, y, z, o = {}) =>
+  k.add('snow', pad(w, d, T, o.n, o.round), { m: placeAt(x, y, z, o) });
+
+/** under a roof nothing is snowed on. Weathered wood and paint added inside fn stay bare: the flag travels as a whole
+   number of texture repeats and becomes an attribute when the prop is baked */
+export const DRY = 512;
+export const WEATHERED = new Set(['board', 'paint', 'iron', 'greens', 'granite', 'rubble']);
+export function shelter(k) {
+  const add = k.add;
+  k.add = (key, geo, o = {}) => add.call(k, key, geo, WEATHERED.has(key) ? { ...o, du: ((o.du || 0) % DRY) + DRY } : o);
+  return () => (k.add = add);
+}
+export function sheltered(k, fn) {
+  const open = shelter(k);
+  fn();
+  open();
+}
 
 /** shovelled or drifted heap: a lumpy dome that runs out into the ground */
 export function heap(rx, rz, h, seed = 1, o = {}) {
   const rings = o.rings || 6,
     n = o.n || 16,
     rows = [];
-  for (let i = 0; i <= rings; i++) {
+  for (let i = rings; i >= 0; i--) {
     const t = i / rings,
       row = [];
     for (let j = 0; j <= n; j++) {

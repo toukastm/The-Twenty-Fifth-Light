@@ -8,6 +8,7 @@ import { renderer } from '../engine/renderer.js';
 import { Vec } from '../engine/lighting.js';
 import { pavement } from '../world/streets.js';
 import { hLocal, hWorld } from '../world/scenery.js';
+import { behindProp } from '../world/dressing/field.js';
 import { ALL_BUILDINGS, HOUSES, blockAt, inRange, stairNames } from '../world/houses.js';
 import { CAM, P, btn, player } from './input.js';
 import { BUS } from '../world/bus.js';
@@ -158,7 +159,7 @@ export function camHit(x, y, z) {
       if (Math.abs(q.x) < h.W * 0.5 - 0.18 && q.z > -5.18 && q.z < [5.2, 5.2, 5.42, 4.35, 5.2][h.v]) return true;
     }
   }
-  return Math.hypot(x, z) < 3.75 && y < 18.83;
+  return (Math.hypot(x, z) < 3.75 && y < 18.83) || behindProp(x, y, z);
 }
 export function navStep(pos, dt) {
   const b = P.active || blockAt(pos.x, pos.z) || blockAt(player.x, player.z);

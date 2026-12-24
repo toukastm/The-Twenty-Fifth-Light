@@ -13,6 +13,7 @@ import {
   chamferBox,
   cos,
   crate,
+  firTree,
   heap,
   lantern,
   lerp,
@@ -23,6 +24,8 @@ import {
   ridge,
   rng,
   rod,
+  shelter,
+  sheltered,
   sin,
   snow,
   turn,
@@ -145,7 +148,7 @@ function chalet(k, i) {
     box(k, 'board', 0.17, 2.62, 0.05, j * 0.171, 1.33, -0.9, j % 3 ? '#caa57d' : '#b8926a', 0.006);
   }
   for (const y of [0.13, 0.92]) box(k, 'paint', 2.98, 0.1, 0.07, 0, y, 0.945, stain);
-  box(k, 'board', 3.16, 0.07, 0.86, 0, 1.02, 0.59, '#ffe0b4', 0.02);
+  sheltered(k, () => box(k, 'board', 3.16, 0.07, 0.86, 0, 1.02, 0.59, '#ffe0b4', 0.02));
   box(k, 'board', 2.7, 0.05, 0.5, 0, 0.62, 0.55, C.oak);
   for (const s of [-1, 1]) {
     for (const w of [-1, 1]) {
@@ -250,7 +253,9 @@ function chalet(k, i) {
   box(k, 'board', 1.5, 0.48, 0.05, 0, 0.52, 0.97, C.dark, 0.012);
   putFace(k, 'stall-' + i, 1.42, 0.4, placeAt(0, 0.52, 0.999));
   /* shelves behind the keeper */
-  for (const h of [1.42, 1.86]) box(k, 'board', 2.6, 0.04, 0.26, 0, h, -0.72, '#e6c08e', 0.008);
+  sheltered(k, () => {
+    for (const h of [1.42, 1.86]) box(k, 'board', 2.6, 0.04, 0.26, 0, h, -0.72, '#e6c08e', 0.008);
+  });
   k.add('snow', heap(1.9, 0.6, 0.16, i + 7, { rings: 4, n: 16 }), { m: placeAt(0, 0, -1.3) });
 }
 const trades = [
@@ -607,7 +612,7 @@ function barrow(k, name, color) {
   for (const s of [-1, 1])
     k.at(placeAt(s * 0.78, 0.46, -0.12, { ry: PI / 2 }), () => wheel(k, 0.46, { color, mat: 'paint', spokes: 10 }));
   rod(k, 'iron', [-0.8, 0.46, -0.12], [0.8, 0.46, -0.12], 0.02);
-  box(k, 'board', 1.86, 0.06, 1.02, 0, 0.82, 0, '#e8c394', 0.016);
+  sheltered(k, () => box(k, 'board', 1.86, 0.06, 1.02, 0, 0.82, 0, '#e8c394', 0.016));
   for (const s of [-1, 1]) {
     box(k, 'paint', 1.9, 0.2, 0.04, 0, 0.76, s * 0.53, color);
     box(k, 'paint', 0.04, 0.2, 1.06, s * 0.95, 0.76, 0, color);
@@ -680,7 +685,7 @@ export function defineMarket(F) {
       'stall-' + i,
       k => {
         chalet(k, i);
-        trades[i](k);
+        sheltered(k, () => trades[i](k));
       },
       { near: 25, far: 125, cell: 0.13, drop: ['foliage', 'ember', 'brass', 'bauble', 'ice'] }
     );
@@ -688,6 +693,7 @@ export function defineMarket(F) {
     'cart-toys',
     k => {
       barrow(k, 'cart-toys', '#8f2329');
+      shelter(k);
       nutcracker(k, -0.62, 0.85, 0.05, 0.62, '#a3202a', 0.1);
       nutcracker(k, -0.34, 0.85, -0.12, 0.74, '#24503c', -0.05);
       nutcracker(k, -0.05, 0.85, 0.02, 0.56, '#31517e', 0.05);
@@ -763,6 +769,7 @@ export function defineMarket(F) {
     'cart-wool',
     k => {
       barrow(k, 'cart-wool', '#2c4a72');
+      shelter(k);
       const dye = ['#a3202a', '#d9c39a', '#2f5f47', '#31517e', '#c98a35', '#8a6fa3', '#efe6d6'];
       for (let a = 0; a < 7; a++)
         for (let b = 0; b < 3; b++) {
@@ -811,6 +818,7 @@ export function defineMarket(F) {
     'cart-candles',
     k => {
       barrow(k, 'cart-candles', '#8a5a1c');
+      shelter(k);
       const r = rng(6),
         wax = ['#e2a83a', '#d9992c', '#efe0ba', '#b3202a'];
       const candle = (x, y, z, q, h, c, lit) => {
@@ -899,6 +907,7 @@ export function defineMarket(F) {
     'barrel-table',
     k => {
       cask(k, 0.3, 0.98, C.oak);
+      shelter(k);
       disc(k, 0, 0.98, 0, 0.43, 0.035, '#e3bd8b', 18, 'board');
       mug(k, 0.18, 1.015, 0.12, C.red, 0.4);
       mug(k, -0.16, 1.015, 0.2, '#efe2c4', 2);
@@ -993,15 +1002,9 @@ export function defineMarket(F) {
         const x = -1.05 + j * 0.52,
           h = r(1.5, 1.95);
         k.at(placeAt(x, 0.04, 0.4, { rx: -0.24, rz: r(-0.06, 0.06) }), () => {
-          rod(k, 'board', [0, 0, 0], [0, h * 0.95, 0], 0.024, C.dark, { r2: 0.008, sides: 6 });
-          const p = [];
-          for (let i = 0; i <= 9; i++) p.push([0.03 * cos(i * 2), 0.24 + (h - 0.3) * (i / 9), 0.03 * sin(i * 2)]);
-          pineRope(k, p, { size: 0.33 - 0.02 * j, step: 0.045, berries: 0, seed: j + 3 });
-          for (const y of [0.35, 0.6])
-            k.add('paint', new THREE.TorusGeometry(0.12, 0.007, 3, 10), {
-              m: placeAt(0, h * y, 0, { rx: PI / 2 }),
-              color: '#d8c49a'
-            });
+          firTree(k, h, 0.25, 0.22, { seed: j + 3, n: 84 });
+          for (const y of [0.32, 0.55])
+            rod(k, 'paint', [0, h * y, 0], [0, h * y + 0.03, 0], 0.17 - y * 0.12, '#d8c49a', { sides: 9 });
         });
       }
       k.add('snow', heap(1.6, 0.55, 0.16, 4, { rings: 4, n: 14 }));
@@ -1101,6 +1104,7 @@ const robe = (k, x, y, z, h, c, head = '#e9b993', extra) => {
   if (extra) extra();
 };
 export function pyramidRotor(k) {
+  /* its own warmth keeps it clear of snow */
   rod(k, 'board', [0, 0.7, 0], [0, 5.0, 0], 0.045, C.oak, { sides: 8 });
   for (const [y, r] of TIER)
     k.add('board', new THREE.CylinderGeometry(r, r, 0.045, 24), { m: placeAt(0, y - 0.03, 0), color: '#e6c08e' });

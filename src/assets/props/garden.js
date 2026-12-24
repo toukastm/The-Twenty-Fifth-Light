@@ -50,8 +50,8 @@ function hedge(k, L, h, w, seed) {
     }
   for (const s of [0, seg])
     for (let j = 1; j < n - 1; j++) core.flat(P(s, 0), P(s, j), P(s, j + 1), [s ? 1 : -1, 0, 0]);
-  k.add('greens', core, { color: '#12261b' });
-  const m = Math.round(L * 34);
+  k.add('greens', core, { color: '#2c5239' });
+  const m = Math.round(L * 62);
   for (let i = 0; i < m; i++) {
     const s = i & 1 ? 1 : -1,
       x = (((i * 0.618034) % 1) - 0.5) * L,
@@ -224,32 +224,8 @@ export function defineGarden(F) {
     ['green', '#3f6653'],
     ['blue', '#4c6d8f'],
     ['red', '#8f2b2c']
-  ]) {
+  ])
     F.define('picket-' + n, k => pickets(k, 1.6, 0.86, c), { near: 20, far: 72, cell: 0.2 });
-    F.define(
-      'picket-gate-' + n,
-      k => {
-        for (const x of [0, 1.1]) {
-          box(k, 'paint', 0.11, 1.16, 0.11, x - 0.55, 0.58, -0.02, c);
-          snow(k, 0.15, 0.15, 0.1, x - 0.55, 1.15, -0.02, { n: 5 });
-        }
-        k.at(placeAt(-0.5, 0, 0, { ry: 1.15 }), () =>
-          k.at(placeAt(0.48, 0, 0), () => {
-            pickets(k, 0.92, 0.84, c);
-          })
-        );
-      },
-      { near: 20, far: 60, cell: 0.2 }
-    );
-  }
-  F.define(
-    'fence-post',
-    k => {
-      box(k, 'board', 0.11, 1.08, 0.11, 0, 0.54, 0, C.dark);
-      snow(k, 0.15, 0.15, 0.09, 0, 1.07, 0, { n: 5 });
-    },
-    { near: 24, far: 70, cell: 0.1 }
-  );
   for (const v of [1, 2])
     F.define('drywall-' + v, k => wall(k, 2, 0.72, 0.42, v * 9), { near: 24, far: 100, cell: 0.24 });
   F.define(
@@ -321,17 +297,17 @@ export function defineGarden(F) {
       'shrub-' + v,
       k => {
         const r = rng(v * 17);
-        ball(k, 'greens', 0, h * 0.42, 0, R * 0.7, '#12261b', [1, (h / R) * 0.62, 1], 9);
-        for (let i = 0; i < 54; i++) {
-          const t = (i + 0.5) / 54,
+        ball(k, 'greens', 0, h * 0.42, 0, R * 0.7, '#2c5239', [1, (h / R) * 0.62, 1], 9);
+        for (let i = 0; i < 110; i++) {
+          const t = (i + 0.5) / 110,
             a = i * 2.39996,
             y = 1 - 1.15 * t,
             q = Math.sqrt(Math.max(0, 1 - y * y));
           spray(
             k,
-            [cos(a) * q * R * 0.55, h * 0.42 + y * h * 0.4, sin(a) * q * R * 0.55],
+            [cos(a) * q * R * 0.66, h * 0.42 + y * h * 0.44, sin(a) * q * R * 0.66],
             [cos(a) * q, y * 0.8 + 0.35, sin(a) * q],
-            R * 0.55 * r(0.8, 1.15),
+            R * 0.36 * r(0.8, 1.15),
             [cos(a) * q, y + 0.4, sin(a) * q],
             r(0.7, 1.05),
             r(-0.4, 0.4)
@@ -347,8 +323,8 @@ export function defineGarden(F) {
       box(k, 'board', 0.92, 0.32, 0.3, 0, 0.16, 0, C.oak, 0.015);
       for (const x of [-0.4, 0.4]) box(k, 'board', 0.05, 0.36, 0.32, x, 0.18, 0, C.dark, 0.008);
       const r = rng(4);
-      for (let i = 0; i < 20; i++) {
-        const x = r(-0.38, 0.38),
+      for (let i = 0; i < 40; i++) {
+        const x = r(-0.4, 0.4),
           s = i & 1 ? 1 : -1;
         spray(k, [x, 0.3, 0], [r(-0.6, 0.6), r(0.3, 1.2), s * r(0.2, 0.8)], r(0.18, 0.28), [0, 0.6, s], r(0.75, 1.1));
       }

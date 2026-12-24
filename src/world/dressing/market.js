@@ -73,7 +73,7 @@ place('fruit-crates', 14.2, 12.4, -0.9);
 {
   const H = 4.98,
     masts = [24, -24, -66, -114, 156, 204].map(d => {
-      const [x, z] = ring(d, 18.8);
+      const [x, z] = ring(d, 17.1);
       place('mast', x, z, inward(x, z));
       return [x, H, z];
     }),

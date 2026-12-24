@@ -12,6 +12,7 @@ import {
   cos,
   crate,
   drape,
+  sheltered,
   firTree,
   heap,
   lantern,
@@ -19,7 +20,6 @@ import {
   pad,
   pineRope,
   placeAt,
-  pineWreath,
   rng,
   rod,
   sin,
@@ -28,6 +28,7 @@ import {
   turn,
   wheel
 } from './shapes.js';
+import { putFace } from './signs.js';
 
 /* ---------- What people leave by a winter door ---------- */
 
@@ -131,7 +132,7 @@ function churn(k, x = 0, z = 0, s = 1) {
   k.at(placeAt(x, 0, z, { s }), () => {
     turn(
       k,
-      'iron',
+      'tin',
       [
         [0.15, 0],
         [0.155, 0.02],
@@ -148,18 +149,18 @@ function churn(k, x = 0, z = 0, s = 1) {
       0,
       0,
       0,
-      '#fff6ea',
+      '#c9c4b8',
       14
     );
     for (const y of [0.05, 0.36])
-      k.add('iron', new THREE.TorusGeometry(0.153, 0.009, 4, 14), {
+      k.add('tin', new THREE.TorusGeometry(0.153, 0.009, 4, 14), {
         m: placeAt(0, y, 0, { rx: PI / 2 }),
-        color: '#fff6ea'
+        color: '#c9c4b8'
       });
     for (const d of [-1, 1])
       bend(
         k,
-        'iron',
+        'tin',
         [
           [d * 0.13, 0.42, 0],
           [d * 0.2, 0.44, 0],
@@ -167,11 +168,11 @@ function churn(k, x = 0, z = 0, s = 1) {
           [d * 0.09, 0.53, 0]
         ],
         0.01,
-        '#fff6ea',
+        '#c9c4b8',
         8,
         4
       );
-    snow(k, 0.2, 0.2, 0.06, 0, 0.62, 0, { n: 5 });
+    snow(k, 0.2, 0.2, 0.06, 0, 0.62, 0, { n: 5, round: 1 });
   });
 }
 /** apples, potatoes, coals: a filled basket or crate */
@@ -319,7 +320,7 @@ export function defineYard(F) {
       for (let i = 0; i < 4; i++)
         box(k, 'board', 2.5, 0.025, 0.24, 0, 1.79 - i * 0.082, -0.31 + i * 0.205, C.oak, 0.006, { rx: 0.4 });
       snow(k, 2.5, 0.92, 0.17, 0, 1.69, 0, { rx: 0.4, n: 8 });
-      stack(k, 2.05, 1.32, 5);
+      sheltered(k, () => stack(k, 2.05, 1.32, 5));
       box(k, 'board', 0.6, 0.16, 0.36, 0.55, 1.36, 0, C.oak, 0.02);
       snow(k, 0.5, 0.2, 0.05, -0.6, 1.42, 0.14);
     },
@@ -328,7 +329,7 @@ export function defineYard(F) {
   F.define(
     'woodstack',
     k => {
-      stack(k, 1.35, 0.72, 8);
+      sheltered(k, () => stack(k, 1.35, 0.72, 8));
       for (const s of [-1, 1]) rod(k, 'board', [s * 0.72, 0, 0], [s * 0.74, 0.95, 0], 0.03, BARK, { sides: 6 });
       snow(k, 1.45, 0.46, 0.13, 0, 0.8, 0, { n: 7 });
     },
@@ -503,7 +504,7 @@ export function defineYard(F) {
     'barrel',
     k => {
       cask(k, 0.25, 0.78);
-      snow(k, 0.48, 0.48, 0.11, 0, 0.75, 0, { n: 6 });
+      snow(k, 0.5, 0.5, 0.11, 0, 0.75, 0, { n: 6, round: 1 });
     },
     { near: 26, far: 55, cell: 0.12 }
   );
@@ -511,10 +512,10 @@ export function defineYard(F) {
     'barrels',
     k => {
       cask(k, 0.25, 0.78);
-      snow(k, 0.48, 0.48, 0.11, 0, 0.75, 0, { n: 6 });
+      snow(k, 0.5, 0.5, 0.11, 0, 0.75, 0, { n: 6, round: 1 });
       k.at(placeAt(0.62, 0, 0.1), () => {
         cask(k, 0.2, 0.62, C.dark);
-        snow(k, 0.38, 0.38, 0.08, 0, 0.59, 0, { n: 6 });
+        snow(k, 0.4, 0.4, 0.08, 0, 0.59, 0, { n: 6, round: 1 });
       });
       k.at(placeAt(0.36, 0.2, 0.55, { rz: PI / 2, ry: 0.5 }), () =>
         k.at(placeAt(0, -0.3, 0), () => cask(k, 0.17, 0.52, C.oak))
@@ -602,13 +603,13 @@ export function defineYard(F) {
     k => {
       basket(k, 0.22, 0.24);
       const r = rng(8);
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < 30; i++) {
         const a = i * 2.4;
         spray(
           k,
           [cos(a) * 0.06, 0.18, sin(a) * 0.06],
           [cos(a) * 0.7, r(0.5, 1.2), sin(a) * 0.7],
-          r(0.22, 0.34),
+          r(0.13, 0.2),
           [cos(a), 0.6, sin(a)],
           r(0.8, 1.1)
         );
@@ -621,7 +622,7 @@ export function defineYard(F) {
     k => {
       turn(
         k,
-        'iron',
+        'tin',
         [
           [0.11, 0],
           [0.15, 0.26],
@@ -638,7 +639,7 @@ export function defineYard(F) {
       );
       bend(
         k,
-        'iron',
+        'tin',
         [
           [-0.15, 0.25, 0],
           [-0.12, 0.38, 0.06],
@@ -651,7 +652,7 @@ export function defineYard(F) {
         12,
         4
       );
-      snow(k, 0.24, 0.24, 0.1, 0, 0.17, 0, { n: 5 });
+      snow(k, 0.24, 0.24, 0.1, 0, 0.19, 0, { n: 6, round: 1 });
     },
     { near: 20, far: 26 }
   );
@@ -786,10 +787,10 @@ export function defineYard(F) {
   F.define(
     'doormat',
     k => {
-      k.add('paint', chamferBox(0.82, 0.024, 0.5, 0.008), { m: placeAt(0, 0.012, 0), color: '#8d6c44' });
-      for (const s of [-1, 1]) box(k, 'paint', 0.78, 0.008, 0.03, 0, 0.026, s * 0.19, C.wine, 0.003);
-      for (let i = 0; i < 5; i++)
-        box(k, 'paint', 0.06, 0.008, 0.06, -0.24 + i * 0.12, 0.026, 0, C.wine, 0.003, { ry: PI / 4 });
+      sheltered(k, () =>
+        k.add('paint', chamferBox(0.84, 0.024, 0.52, 0.008), { m: placeAt(0, 0.012, 0), color: '#6b4a2a' })
+      );
+      putFace(k, 'doormat', 0.8, 0.48, placeAt(0, 0.026, 0, { rx: -PI / 2 }));
     },
     { near: 18, far: 20, still: true }
   );
@@ -835,7 +836,7 @@ export function defineYard(F) {
       /* a small fir in a tub, with lights */
       cask(k, 0.21, 0.36, C.oak, { lid: false, seg: 12 });
       firTree(k, 1.62, 0.46, 0.46, { lights: 26, baubles: 9 });
-      snow(k, 0.34, 0.34, 0.06, 0, 0.27, 0, { n: 5 });
+      snow(k, 0.38, 0.38, 0.06, 0, 0.27, 0, { n: 5, round: 1 });
       k.add('brass', new THREE.OctahedronGeometry(0.06, 0), { m: placeAt(0, 1.66, 0, { s: [1, 1.5, 0.6] }) });
     },
     { near: 26, far: 62, cell: 0 }
@@ -899,7 +900,7 @@ export function defineYard(F) {
         16,
         4
       );
-      k.add('snow', pad(0.5, 0.5, 0.2, 7), { m: placeAt(0, 1.28, 0) });
+      k.add('snow', pad(0.5, 0.5, 0.2, 7, 1), { m: placeAt(0, 1.28, 0) });
     },
     { near: 30, far: 60, cell: 0.07 }
   );
@@ -1084,7 +1085,7 @@ export function defineYard(F) {
       box(k, 'granite', 0.9, 0.16, 0.7, 0, 0.06, 0.12, undefined, 0.03);
       turn(
         k,
-        'iron',
+        'paint',
         [
           [0.14, 0.12],
           [0.1, 0.2],
@@ -1099,25 +1100,25 @@ export function defineYard(F) {
         0,
         0,
         0,
-        '#5c8a70',
+        '#3f6b55',
         14
       );
       bend(
         k,
-        'iron',
+        'paint',
         [
           [0, 0.95, 0.06],
           [0, 0.98, 0.26],
           [0, 0.88, 0.32]
         ],
         0.035,
-        '#5c8a70',
+        '#3f6b55',
         10,
         7
       );
       bend(
         k,
-        'iron',
+        'paint',
         [
           [0, 1.24, -0.06],
           [0.02, 1.36, -0.2],
@@ -1125,7 +1126,7 @@ export function defineYard(F) {
           [0.05, 0.86, -0.56]
         ],
         0.018,
-        '#5c8a70',
+        '#3f6b55',
         12,
         6
       );
@@ -1143,7 +1144,7 @@ export function defineYard(F) {
         { m: placeAt(0, 0.38, 0.32) }
       );
       k.add('ice', heap(0.24, 0.2, 0.12, 2, { rings: 4, n: 12 }), { m: placeAt(0, 0.14, 0.33) });
-      k.add('snow', pad(0.24, 0.24, 0.12, 6), { m: placeAt(0, 1.32, 0) });
+      k.add('snow', pad(0.24, 0.24, 0.12, 6, 1), { m: placeAt(0, 1.32, 0) });
     },
     { near: 30, far: 58, cell: 0.07 }
   );
@@ -1165,7 +1166,6 @@ export function defineYard(F) {
     },
     { near: 24, far: 34, still: true }
   );
-  F.define('door-wreath', k => pineWreath(k, 0.27), { near: 26, far: 44, still: true });
   F.define(
     'candle-arch',
     k => {

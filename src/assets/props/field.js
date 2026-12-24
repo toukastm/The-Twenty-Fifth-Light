@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Kit, toLinearRgb } from '../core/geometry.js';
 import { materialLibrary } from '../materials/building.js';
-import { spraysGeometry } from './shapes.js';
+import { DRY, WEATHERED, spraysGeometry } from './shapes.js';
 
 /* ---------- A field of props ----------
    Hundreds of small things stand about a town, in dozens of kinds and a dozen materials. Instancing each kind would cost
@@ -11,7 +11,9 @@ import { spraysGeometry } from './shapes.js';
 
 const ATTRIBUTES = { position: 3, normal: 3, uv: 2, color: 3 };
 const EXTRA = { snow: { aSnow: 3 }, foliage: { aCN: 3 }, twigs: { aCN: 3 } };
-const layout = key => ({ ...ATTRIBUTES, ...EXTRA[key] });
+const layout = key => ({ ...ATTRIBUTES, ...EXTRA[key], ...(WEATHERED.has(key) && { aDry: 1 }) });
+/* the houses' timber is stained nearly black and their iron is black; small things of bare wood have to read at night */
+const LIGHTER = { board: 1.75, iron: 2.6 };
 
 /** every vertex of a kit, nested parts resolved, as one plain geometry per material */
 export function bake(kit) {
@@ -41,7 +43,13 @@ export function bake(kit) {
         tint = c === undefined ? null : toLinearRgb(c),
         flip = m && m.determinant() < 0;
       if (m) nm.getNormalMatrix(m);
+      if (L.aDry) {
+        const uv = g.attributes.uv.array,
+          dry = geo.attributes.aDry.array;
+        for (let i = 0; i < n; i++) dry[o + i] = uv[i * 2] > DRY / 2 ? 0 : 1;
+      }
       for (const name in L) {
+        if (name === 'aDry') continue;
         const src = g.attributes[name],
           dst = geo.attributes[name].array,
           s = L[name];
@@ -56,6 +64,7 @@ export function bake(kit) {
           }
           v.fromArray(src.array, a * 3);
           if (name === 'color') {
+            v.multiplyScalar(LIGHTER[key] || 1);
             if (tint) v.set(v.x * tint[0], v.y * tint[1], v.z * tint[2]);
           } else if (m) {
             if (name === 'position') v.applyMatrix4(m);
@@ -150,8 +159,15 @@ function batchedMaterial(key) {
     sh.vertexShader = sh.vertexShader
       .replaceAll('USE_INSTANCING', 'USE_BATCHING')
       .replaceAll('instanceMatrix', 'batchingMatrix');
+    if (!WEATHERED.has(key)) return;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aDry; varying float vDry;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDry = aDry;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vDry;')
+      .replace('* (gl_FrontFacing ? 1.0 : 0.0);', '* (gl_FrontFacing ? vDry : 0.0);');
   };
-  m.customProgramCacheKey = () => 'field' + id;
+  m.customProgramCacheKey = () => 'field' + WEATHERED.has(key) + id;
   return (def.batched = m);
 }
 
@@ -184,6 +200,7 @@ export class PropField {
     const k = new Kit();
     kind.make(k);
     kind.geos = [];
+    kind.triangles = [0, 0]; // near and far, for the laboratory
     const sphere = new THREE.Sphere(),
       box = new THREE.Box3(),
       plain = kind.coarse && bakeModel(kind.coarse());
@@ -197,6 +214,8 @@ export class PropField {
         if (far && far !== geo) far.computeBoundingSphere();
       }
       kind.geos.push({ key, geo, far, id: -1, farId: -1 });
+      kind.triangles[0] += geo.attributes.position.count / 3;
+      if (far) kind.triangles[1] += far.attributes.position.count / 3;
     }
     box.getBoundingSphere(sphere);
     kind.sphere = sphere;

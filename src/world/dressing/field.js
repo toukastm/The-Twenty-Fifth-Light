@@ -238,6 +238,26 @@ let halo = 0;
 export const glow = (x, y, z, size = 0.3, colour = WARM, steady = true) =>
   HALOS.add(x, y, z, colour, size, steady ? -1 : (halo = (halo + 0.618) % 1));
 
+/* what would come between the lens and the person it follows: [radius, height] */
+const BULK = {
+    'skate-hut': [1.9, 3.1],
+    'shed-a': [1.7, 2.6],
+    'shed-b': [1.35, 2.7],
+    nativity: [2, 3.2],
+    'pyramid-frame': [2.1, 5],
+    'carousel-frame': [2.8, 4.4],
+    hayrick: [1.1, 2.3],
+    'hedge-tall': [0.9, 1.5]
+  },
+  bulky = [];
+for (const k of ['stall-0', 'stall-1', 'stall-2', 'stall-3']) BULK[k] = [1.75, 3.5];
+for (const k of ['cart-toys', 'cart-wool', 'cart-candles']) BULK[k] = [1.05, 2.5];
+export function behindProp(x, y, z) {
+  if (y > 5) return false;
+  for (const b of bulky) if (y < b.h && (x - b.x) ** 2 + (z - b.z) ** 2 < b.r2) return true;
+  return false;
+}
+
 const _p = new THREE.Vector3();
 const shades = [];
 /** stand a prop on the ground. o: { y, s: scale, rx, rz: tilt, color, solid: false to let people through } */
@@ -251,6 +271,7 @@ export function place(id, x, z, ry = 0, o = {}) {
     _p.set(gx, gy, gz).applyMatrix4(m);
     glow(_p.x, _p.y, _p.z, size * s, colour);
   }
+  if (BULK[id]) bulky.push({ x, z, r2: (BULK[id][0] * s) ** 2, h: y + BULK[id][1] * s });
   if (SOLID[id] && o.solid !== false) solid(SOLID[id], x, z, ry, s, id);
   return item;
 }

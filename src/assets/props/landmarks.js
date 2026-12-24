@@ -22,6 +22,8 @@ import {
   ridge,
   rng,
   rod,
+  shelter,
+  sheltered,
   sin,
   snow,
   spray,
@@ -203,7 +205,8 @@ function gazebo(k) {
   for (let i = 0; i < 17; i++) {
     const x = -3.12 + i * 0.39,
       z = Math.min(3.28, 3.28 * 1.414 - Math.abs(x)) - 0.06;
-    if (z > 0.2) box(k, 'board', 0.375, 0.035, z * 2, x, 0.185, 0, i % 3 ? '#cfa57b' : '#b98d65', 0.006);
+    if (z > 0.2)
+      sheltered(k, () => box(k, 'board', 0.375, 0.035, z * 2, x, 0.185, 0, i % 3 ? '#cfa57b' : '#b98d65', 0.006));
   }
   /* posts stand where the ring of colliders is: eighths of a turn, half a step off the axes */
   for (let i = 0; i < 8; i++) {
@@ -382,6 +385,7 @@ function gazebo(k) {
     0
   );
   /* the couple's bench, under the roof and clear of snow */
+  shelter(k);
   k.at(placeAt(-1.4, 0.16, 0.2, { ry: PI / 2 }), () => {
     for (const s of [-1, 1]) {
       box(k, 'paint', 0.07, 0.44, 0.5, s * 0.82, 0.22, 0, white, 0.015);
@@ -532,7 +536,7 @@ function snowPerson(k, o) {
             });
           for (let i = 0; i < 3; i++) bead(k, 'paint', 0.012 * i, 0.01 + 0.01 * i, 0.03, 0.018, C.red);
         });
-        snow(k, 0.38, 0.38, 0.08, 0, 0.4, 0, { n: 5 });
+        snow(k, 0.42, 0.42, 0.08, 0, 0.4, 0, { n: 6, round: 1 });
       });
       rod(k, 'board', [-0.86, 0, 0.2], [-0.84, 1.62, 0.14], 0.016, C.pale, { sides: 6 });
       for (let i = 0; i < 10; i++)
@@ -650,7 +654,7 @@ export function defineLandmarks(F) {
     k => {
       rod(k, 'board', [0, 0, 0], [0, 1.52, 0], 0.062, '#d9b48c', { sides: 9 });
       ball(k, 'paint', 0, 1.58, 0, 0.1, C.red, [1, 0.8, 1], 9);
-      snow(k, 0.2, 0.2, 0.09, 0, 1.62, 0, { n: 5 });
+      snow(k, 0.2, 0.2, 0.09, 0, 1.64, 0, { n: 5, round: 1 });
       pineRope(
         k,
         [
@@ -811,6 +815,7 @@ export function defineLandmarks(F) {
         rod(k, 'iron', [0, -0.3, -0.05], [0, -0.5, -0.05], 0.012);
       });
       /* straw */
+      const open = shelter(k);
       k.add('paint', heap(1.5, 0.95, 0.1, 6, { rings: 4, n: 14 }), { m: placeAt(0, 0.12, 0.2), color: '#c19a55' });
       for (let i = 0; i < 40; i++) {
         const a = r(TAU),
@@ -946,6 +951,7 @@ export function defineLandmarks(F) {
             for (const q of [-0.09, 0.1])
               rod(k, 'paint', [s * 0.07, 0, q], [s * 0.07, 0.14, q], 0.018, '#43362f', { sides: 4 });
         });
+      open();
       k.at(placeAt(0, h + 0.02, 0.5), () => lantern(k, 0.38, { snow: false }));
       for (const s of [-1, 1]) k.at(placeAt(s * 2.05, 0, 1.3), () => lantern(k, 0.46));
       pineRope(
@@ -976,7 +982,7 @@ export function defineLandmarks(F) {
       }
       k.add('greens', new THREE.TorusGeometry(R, 0.24, 8, 32), {
         m: placeAt(0, 0.52, 0, { rx: PI / 2 }),
-        color: '#12261b'
+        color: '#2c5239'
       });
       const r = rng(3);
       for (let i = 0; i < 230; i++) {
