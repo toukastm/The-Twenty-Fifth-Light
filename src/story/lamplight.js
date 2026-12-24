@@ -70,7 +70,7 @@ const SHINE = (() => {
     vertexShader:
       'attribute float aOn;uniform float uN;varying vec2 vU;varying float vA;void main(){vU=uv*2.-1.;vec4 mv=modelViewMatrix*instanceMatrix*vec4(position,1.);float q=length((modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz);vA=aOn*exp(-.0062*length(mv.xyz))*mix(uN,1.,smoothstep(9.,26.,q));gl_Position=projectionMatrix*mv;}',
     fragmentShader:
-      'varying vec2 vU;varying float vA;void main(){float r=length(vU);if(r>1.)discard;float a=1.-r;gl_FragColor=vec4(vec3(1.,.36,.075)*a*a*(.34+.55*a)*vA,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
+      'varying vec2 vU;varying float vA;void main(){float r=length(vU);if(r>1.)discard;float a=1.-r;gl_FragColor=vec4(vec3(1.,.36,.075)*a*a*(.28+.46*a)*vA,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
   });
   const im = new THREE.InstancedMesh(g, m, N);
   L.forEach((s, i) => im.setMatrixAt(i, new THREE.Matrix4().makeScale(11, 1, 11).setPosition(s.p.x, 0.2, s.p.z)));

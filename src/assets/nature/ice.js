@@ -154,7 +154,7 @@ function createPondIce({ radius = 7, ring } = {}) {
           vec2 d = normalize(M.xz); float b = dot(P,d), W = ${ring.radius.toFixed(3)}, reach = -b+sqrt(max(0.0,b*b-dot(P,P)+W*W)); vec2 hit = P+d*reach; float y = M.y/length(M.xz)*reach;
           float turn = fract(atan(hit.y,hit.x)/6.28318)*${ring.spans.toFixed(1)}, span = fract(turn)*${ring.bulbs.toFixed(1)}, k = floor(span+.5), lamp = mod(k,${ring.colours.length.toFixed(1)}); vec3 hue = vec3(0.0); for (int i = 0; i < ${ring.colours.length}; i++) if (abs(float(i)-lamp) < .5) hue = uBulbs[i];
           vec2 off = vec2((span-k)*6.28318*W/${(ring.spans * ring.bulbs).toFixed(1)}, y-(${ring.height.toFixed(2)}-${ring.sag.toFixed(2)}*sin(k/${ring.bulbs.toFixed(1)}*3.14159))); float soft = 1.0+reach*.12;
-          seen += hue*uBulbOn*(2.6*exp(-dot(off*vec2(9.0,2.6)/soft,off*vec2(9.0,2.6)/soft))+.4*exp(-dot(off*vec2(2.4,.9)/soft,off*vec2(2.4,.9)/soft)))/soft;
+          seen += hue*uBulbOn*(1.9*exp(-dot(off*vec2(13.0,2.7)/soft,off*vec2(13.0,2.7)/soft))+.2*exp(-dot(off*vec2(3.4,.95)/soft,off*vec2(3.4,.95)/soft)))/soft;
           /* beyond them the great tree, and lit windows low along the streets */
           vec2 home = normalize(-uCentre.xz); float side = dot(M.xz,vec2(-home.y,home.x)), up = M.y; float fir = step(0.0,dot(M.xz,home))*exp(-pow(side/max(.02,.15-up*.36),2.0)*1.6)*smoothstep(.44,.30,up);
           seen += vec3(1.0,.52,.16)*uTree*fir*(.10+.5*smoothstep(.55,.9,texture2D(uNoise,vec2(side*2.7,up*.7)).g));

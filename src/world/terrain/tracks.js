@@ -120,7 +120,7 @@ export function printMaterial() {
 const cellUV = (kind, u, v) => {
   const k = KINDS.indexOf(kind),
     q = 1.5 / CELL;
-  return [((k % 2) + q + u * (1 - 2 * q)) / 2, (floor(k / 2) + (kind === 'runner' ? v : q + v * (1 - 2 * q))) / 2];
+  return [((k % 2) + q + u * (1 - 2 * q)) / 2, (floor(k / 2) + q + v * (1 - 2 * q)) / 2];
 };
 /** one print, one metre square, toes towards +z; scale it to PRINT_SIZE */
 export function printGeometry(kind) {
@@ -136,8 +136,9 @@ const pos = [],
   ix = [];
 const underRoof = (x, z) =>
   MAP.lots.some(l => x > l.rect.x0 - 0.5 && x < l.rect.x1 + 0.5 && z > l.rect.z0 - 0.5 && z < l.rect.z1 + 0.5);
+const barred = (x, z) => hypot(x, z) < 24.6 || onRoad(x, z, 2.5) || underRoof(x, z);
 function mark(kind, x, z, a, scale = 1) {
-  if (hypot(x, z) < 24.6 || onRoad(x, z, 2.5) || underRoof(x, z)) return;
+  if (barred(x, z)) return;
   const [w, l] = PRINT_SIZE[kind],
     c = cos(a),
     s = sin(a),
@@ -173,7 +174,35 @@ function walk(kind, points, { scale = 1, stride = 0.62, side = 0.12, jitter = 0.
     mark(kind, p.x + cos(a) * s, p.z - sin(a) * s, a + rnd(-0.12, 0.12) + s * 0.6, scale * rnd(0.95, 1.05));
   }
 }
-const drag = (points, o) => walk('runner', points, { stride: PRINT_SIZE.runner[1] * 0.985, side: 0, jitter: 0, ...o });
+/* a runner leaves no steps, it leaves a line: one ribbon that bends with the way it went */
+function drag(points) {
+  const curve = new THREE.CatmullRomCurve3(points.map(([x, z]) => new THREE.Vector3(x, 0, z))),
+    [w, tile] = PRINT_SIZE.runner,
+    PER = 4,
+    n = floor(curve.getLength() / tile) * PER,
+    p = new THREE.Vector3(),
+    t = new THREE.Vector3();
+  const rib = i => {
+    curve.getPointAt(i / n, p);
+    curve.getTangentAt(i / n, t);
+    return [-1, 1].map(s => {
+      const x = p.x + (s * w * t.z) / 2,
+        z = p.z - (s * w * t.x) / 2;
+      return [x, pavement(x, z) + 0.012, z];
+    });
+  };
+  for (let i = 0; i < n; i++) {
+    const a = rib(i);
+    if (barred(p.x, p.z)) continue;
+    const b = rib(i + 1),
+      k = pos.length / 3,
+      v = 1 - (i % PER) / PER;
+    pos.push(...a[0], ...a[1], ...b[0], ...b[1]);
+    uvs.push(...cellUV('runner', 0, v), ...cellUV('runner', 1, v));
+    uvs.push(...cellUV('runner', 0, v - 1 / PER), ...cellUV('runner', 1, v - 1 / PER));
+    ix.push(k, k + 2, k + 1, k + 2, k + 3, k + 1);
+  }
+}
 const child = { scale: 0.72, stride: 0.44, side: 0.09 };
 
 /* the skating pond: in by the gate in the hedge, round to the bench, out the other way */

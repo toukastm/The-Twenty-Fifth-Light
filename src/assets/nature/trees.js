@@ -383,11 +383,11 @@ export function createDistantSpruce({ seed = 1, tiers = 6, points = 7, waist = 0
     },
     snow = () => {
       const k = r(0.2, 0.42);
-      return [k * 0.84, k * 0.95, k * 1.1];
+      return [k * 0.86, k * 0.96, k * 1.04];
     },
     dark = () => {
       const k = r(0.7, 1.25);
-      return [0.011 * k, 0.03 * k, 0.027 * k];
+      return [0.013 * k, 0.04 * k, 0.029 * k];
     };
   for (let t = 0; t < tiers; t++) {
     const s = t / tiers,

@@ -39,6 +39,7 @@ export const SKY_BASE_GLSL = `
   vec3 skyBase(vec3 n){ float y = max(n.y,0.0), ang = acos(clamp(dot(n,sunD),-1.0,1.0)), lum = .35+.65*phase;
     vec3 c = mix(fogC, hor, smoothstep(0.0,.07,y)*.55); c = mix(c, mid, smoothstep(.03,.3,y)); c = mix(c, top, smoothstep(.16,.86,y));
     c += town*exp(-y*9.0)*(.55+.45*sin(atan(n.x,n.z)+.7))*(1.0-day);
+    c = mix(c, vec3(.78,.95,1.5)*dot(c,vec3(.3,.5,.2)), .22);
     return c + sunC*moon*lum*(.1*exp(-ang*6.0)+.05*exp(-ang*2.1)); }`;
 
 /** cloud cover along a direction: x = combed high cirrus, y = the softer veil under it */
@@ -72,7 +73,7 @@ const DOME_FRAG = `varying vec3 d; uniform float stars,cloud,aurora,drift; unifo
     vec2 q = vec2(l,b); float w = n2(q*vec2(.5,.9)+.31)-.5, bb = b+w*.16, wide = exp(-bb*bb*26.0), core = exp(-bb*bb*120.0);
     float knots = n2(q*vec2(.62,1.3)+vec2(.1,.6))*.6+n2(q*vec2(1.9,3.1)+.2)*.3+n2(q*vec2(5.3,7.9))*.14, dust = smoothstep(.42,.74,n2(q*vec2(.8,2.3)+vec2(.7,.2))*.62+n2(q*vec2(2.6,5.2)+.5)*.4);
     float g = (wide*.42+core*.75)*(.25+1.15*smoothstep(.28,.85,knots))*(1.0-dust*.72*exp(-bb*bb*150.0));
-    return mix(vec3(.075,.092,.165), vec3(.135,.12,.15), core*(.35+.65*knots))*g; }
+    return mix(vec3(.10,.122,.205), vec3(.20,.172,.20), core*(.35+.65*knots))*g; }
   void main(){ vec3 n = normalize(d); float y = n.y, sd = max(dot(n,sunD),0.0), ang = acos(clamp(dot(n,sunD),-1.0,1.0)), lum = .35+.65*phase; vec3 c = skyBase(n);
     c += sunC*(pow(sd,6.0)*.2*(1.0-smoothstep(0.0,.5,y))*day + pow(sd,60.0)*.35*day);
     if (y > -.02) {
@@ -175,7 +176,7 @@ function starField(count) {
         void main(){ vec3 n = normalize(position); vec2 cl = cirrus(n); float air = exp(-.16/(n.y+.05)), ph = flux.y*6.2832;
           float tw = 1.0+(.12+.3*(1.0-n.y))*sin(drift*(1.6+4.0*flux.y)+ph)*sin(drift*(.9+2.3*fract(flux.y*7.0))+ph*3.0);
           float f = flux.x*air*stars*tw*(1.0-clamp(cl.x*.7+cl.y*.85,0.0,1.0))*(1.0-.8*smoothstep(.34,.02,acos(clamp(dot(n,sunD),-1.0,1.0)))*moon);
-          vK = clamp(log2(1.0+f*1.7),0.0,2.6); vR = (1.6+vK*1.9)*px; vC = color*min(f*2.2,1.5)*step(.012,f);
+          vK = clamp(log2(1.0+f*1.7),0.0,2.6); vR = (1.6+vK*1.9)*px; vC = color*min(f*3.1,1.6)*step(.012,f);
           gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); ${AT_INFINITY} gl_PointSize = vR*2.0; }`,
       fragmentShader: `varying vec3 vC; varying float vR,vK; uniform float px; void main(){ vec2 q = (gl_PointCoord-.5)*2.0*vR/px; float e = dot(q,q), edge = 1.0-smoothstep(.6,1.0,sqrt(e)*px/vR);
         float a = exp(-e*1.15) + .085*vK*exp(-sqrt(e)*1.05)*edge + .05*vK*max(0.0,vK-1.0)*(exp(-abs(q.x)*3.2-abs(q.y)*.62)+exp(-abs(q.y)*3.2-abs(q.x)*.62))*edge;
@@ -271,7 +272,7 @@ export function createWinterSky(radius = 600) {
   m.name = 'winterSky';
   m.renderOrder = 100;
   m.frustumCulled = false;
-  const stars = starField(4600),
+  const stars = starField(6400),
     lights = auroraCurtains();
   m.add(stars, lights);
   let last = uniforms.uTime.value;

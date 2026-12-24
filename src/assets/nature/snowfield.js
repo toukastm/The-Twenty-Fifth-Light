@@ -36,9 +36,9 @@ function fieldMaterial() {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        { vec4 big = texture2D(uNoise, vSW.xz*.0113), mid = texture2D(uNoise, vSW.xz*.083+.4);
+        { vec4 big = texture2D(uNoise, vSW.xz*.0113), wide = texture2D(uNoise, vSW.xz*.0031+.2), mid = texture2D(uNoise, vSW.xz*.083+.4);
           /* old snow is a little grey, fresh snow a little blue, and nobody has walked where it is brightest */
-          diffuseColor.rgb *= mix(vec3(.86,.87,.92), vec3(1.0,1.01,1.02), smoothstep(.25,.75,big.r*.65+mid.b*.35));
+          diffuseColor.rgb *= mix(vec3(.74,.77,.87), vec3(1.0,1.01,1.02), smoothstep(.3,.66,big.r*.5+wide.g*.3+mid.b*.2));
           diffuseColor.rgb *= mix(vec3(.4,.47,.62), vec3(1.0), vCover.x);
           /* far streets are not drawn; from the air they would leave the town without any, so their setts are painted here */
           gStreet = smoothstep(.35,.65,vCover.y)*smoothstep(.3,.62, mid.g*.55+big.b*.3+vCover.y*.34-.12);
@@ -50,7 +50,7 @@ function fieldMaterial() {
         { /* soft drifts, and over them ripples lying across the wind; both fade before they get too small to draw */
           vec2 p = vSW.xz, w = vec2(p.x*.83+p.y*.56, p.y*.83-p.x*.56), a = w*vec2(.021,.012), b = w*vec2(.19,.036); float near = 1.0-smoothstep(18.0,75.0,vFogDepth);
           float h = texture2D(uNoise,a).r, r = texture2D(uNoise,b).g, comb = smoothstep(.42,.68,texture2D(uNoise,p*.017+.6).b)*near;
-          vec2 s = vec2(texture2D(uNoise,a+vec2(.0117,0.0)).r-h, texture2D(uNoise,a+vec2(0.0,.0117)).r-h)*vec2(1.1,.7) + vec2(texture2D(uNoise,b+vec2(.0039,0.0)).g-r, (texture2D(uNoise,b+vec2(0.0,.0039)).g-r)*.35)*2.3*comb;
+          vec2 s = vec2(texture2D(uNoise,a+vec2(.0117,0.0)).r-h, texture2D(uNoise,a+vec2(0.0,.0117)).r-h)*vec2(2.0,1.3) + vec2(texture2D(uNoise,b+vec2(.0039,0.0)).g-r, (texture2D(uNoise,b+vec2(0.0,.0039)).g-r)*.35)*2.3*comb;
           s = vec2(s.x*.83-s.y*.56, s.x*.56+s.y*.83)*(1.0-gStreet);
           normal = normalize(normal-mat3(viewMatrix)*vec3(s.x,0.0,s.y)); }`
       )

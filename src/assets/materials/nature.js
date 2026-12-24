@@ -47,7 +47,12 @@ export function foliageMat(t, o) {
       uGB: uniforms.uGB
     });
     const inst = o.mode === 'inst',
-      px = t.map.image.width;
+      px = t.map.image.width,
+      /* the little cushions melt out of the smaller mip levels; a wood seen from afar would lose its snow without this */
+      far =
+        inst || o.frost
+          ? 'float laden = 0.0;'
+          : `vec2 tm = vAlphaMapUv*${px}.0; float laden = clamp(.5*log2(max(dot(dFdx(tm),dFdx(tm)),dot(dFdy(tm),dFdy(tm))))*.085,0.0,.3);`;
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <common>',
@@ -75,7 +80,7 @@ export function foliageMat(t, o) {
         '#include <color_fragment>',
         `#include <color_fragment>
         vec3 om = texture2D(roughnessMap, vRoughnessMapUv).rgb; float sm = om.b, up = (gl_FrontFacing ? 1.0 : -1.0)*normalize(vCN).y, nz = texture2D(uNoise, vWP.xz*.55+vWP.y*.31).g;
-        float n4 = texture2D(uNoise, vWP.xz*2.3+vWP.y*1.7).g; gSnow = smoothstep(.0,.5, ${o.frost ? '0.0' : '(.6-om.r)*.75'} + sm*${(o.snow ?? 1).toFixed(2)} + (nz-.5)*.8 + (n4-.5)*.3 - ${(o.cut ?? 0.5).toFixed(2)} - (1.0-min(uSnow,1.4))*.9) * smoothstep(${o.frost ? '-1.2,-.4' : o.mode === 'inst' ? '-.12,.4' : '-.42,.3'}, up);
+        float n4 = texture2D(uNoise, vWP.xz*2.3+vWP.y*1.7).g; ${far} gSnow = smoothstep(.0,.5, ${o.frost ? '0.0' : '(.6-om.r)*.75'} + laden + sm*${(o.snow ?? 1).toFixed(2)} + (nz-.5)*.8 + (n4-.5)*.3 - ${(o.cut ?? 0.5).toFixed(2)} - (1.0-min(uSnow,1.4))*.9) * smoothstep(${o.frost ? '-1.2,-.4' : o.mode === 'inst' ? '-.12,.4' : '-.42,.3'}, up);
         diffuseColor.rgb = mix(diffuseColor.rgb, ${o.frost ? 'vec3(.8,.87,.97)' : 'vec3(.84,.885,.96)'}, gSnow*${o.frost ? '.8' : '.95'});`
       )
       .replace(

@@ -250,5 +250,9 @@ export function woods(x, z, y = landHeight(x, z)) {
   const patch = rolling(x * 0.0165 + 3, z * 0.0165 + 8, 3),
     line = 118 + 46 * rolling(x * 0.009, z * 0.009, 3),
     lane = 1 - way(x, z, 6, 9);
-  return smooth(-0.62, -0.18, patch + smooth(60, 10, q) * 0.25) * (1 - smooth(line - 26, line + 14, y)) * lane;
+  return (
+    smooth(-0.62, -0.18, patch + smooth(60, 10, q) * 0.25 + smooth(110, 240, q) * 0.4) *
+    (1 - smooth(line - 26, line + 14, y)) *
+    lane
+  );
 }

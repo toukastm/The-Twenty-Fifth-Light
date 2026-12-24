@@ -54,7 +54,7 @@ export function pointPool(n, mat, col) {
    The card moves every flake. What it is given is only how far the snow has fallen and drifted so far, so when the town's
    clock stands still that number stands still and every flake hangs where it was, for as long as anybody cares to look. */
 const VEILS = [
-    { n: 90, box: 10, size: [0.012, 0.02] },
+    { n: 70, box: 10, size: [0.012, 0.02] },
     { n: 1250, box: 30, size: [0.02, 0.042] },
     { n: 2300, box: 60, size: [0.034, 0.066] },
     { n: 720, box: 10, size: [0.014, 0.034] }
@@ -92,9 +92,9 @@ const SNOW_MAT = new THREE.ShaderMaterial({
       vec3 c = uSky+uMoon*(.32+.9*back+.55*facet);
       for (int i = 0; i < ${LAMPS}; i++) { vec3 e = w-uLampP[i].xyz; c += uLampC[i]*uLampP[i].w/(1.2+dot(e,e)*.62); }
       /* a flake at arm's length is a wide pale disc, one farther off a point; the light in it is the same */
-      float real = abs(kind.y)*uScale/d, blur = uScale*.0105*max(0.0,1.0/d-.24), px = max(1.35,real+blur); a *= clamp(real*real/(px*px)*2.2,0.0,1.0);
+      float real = abs(kind.y)*uScale/d, blur = uScale*.0105*max(0.0,1.0/d-.24), px = max(1.35,real+blur); a *= clamp(real*real/(px*px)*1.7,0.0,1.0);
       vBlur = clamp(blur/px,0.0,1.0); vC = vec4(c,a*exp(-${(TCFG.fogDensity * 1.05).toFixed(5)}*d)); gl_PointSize = px*2.0; gl_Position = projectionMatrix*mv; if (a <= 0.0) gl_Position = vec4(2.0,2.0,2.0,1.0); }`,
-  fragmentShader: `varying vec4 vC; varying float vBlur; void main(){ float r = length(gl_PointCoord-.5)*2.0; if (r > 1.0) discard; float soft = pow(1.0-r,1.25)*1.35, disc = smoothstep(1.0,.72,r)*(.55+.3*r*r);
+  fragmentShader: `varying vec4 vC; varying float vBlur; void main(){ float r = length(gl_PointCoord-.5)*2.0; if (r > 1.0) discard; float soft = pow(1.0-r,1.25)*1.35, disc = smoothstep(1.0,.45,r)*.6;
       gl_FragColor = vec4(vC.rgb, vC.a*min(1.0,mix(soft,disc,vBlur)));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
