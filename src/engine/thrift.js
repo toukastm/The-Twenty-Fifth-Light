@@ -105,6 +105,19 @@ for (const b of bands) inside(b.set);
 for (const g of likenesses.rest()) thin(g);
 clearWorkshop();
 
+/* ---------- one program for one surface ----------
+   three.js compiles a surface once for single meshes, once for instanced ones and once more for tinted instances. A single
+   mesh is an instanced one with one instance, and an untinted one is tinted white: seen like that, the oak of a table and
+   the oak of a hundred chair legs share a program, and so do most surfaces that differ only in their pictures. */
+const HERE = new THREE.InstancedBufferAttribute(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), 16),
+  WHITE = new THREE.InstancedBufferAttribute(new Float32Array([1, 1, 1]), 3, false, 1 << 24); // one value for all of them
+scene.traverse(o => {
+  if (!o.isMesh || o.isSkinnedMesh || o.isBatchedMesh || !o.material.isMeshStandardMaterial) return;
+  if (!o.isInstancedMesh)
+    Object.assign(o, { isInstancedMesh: true, instanceMatrix: HERE, count: 1, morphTexture: null });
+  o.instanceColor ||= WHITE;
+});
+
 /* ---------- pictures ---------- */
 export const pictures = new Set();
 const waiting = new Map(); // how many textures still have to send the same picture
