@@ -20,10 +20,10 @@ import { byDevice } from '../ui/device.js';
 import { showBubble, toast } from '../ui/hud.js';
 import { camHit } from '../player/navigation.js';
 import { SHC } from '../player/controller.js';
-import { clock } from '../characters/behaviour.js';
+import '../characters/behaviour.js'; // evaluation order: the loader awaits that module first
 import { speakNPC } from '../audio/voice.js';
 import { RIDE, SANTA, SPX, giftPreset } from './route.js';
-import { RUNNER_TIPS, SLEIGH } from './sleigh.js';
+import { RUNNER_TIPS, SLEIGH, noseGlow } from './sleigh.js';
 import {
   RIBBONS,
   SLIP,
@@ -511,8 +511,7 @@ export function gallop(dt, rate) {
     d.bod.position.y = g ? Math.abs(Math.sin(d.ph)) * 0.12 : Math.sin(d.ph * 0.7) * 0.015;
     d.bod.rotation.x = g ? Math.sin(d.ph * 2) * 0.06 : 0;
     d.head.rotation.x = g ? Math.sin(d.ph * 2 + 0.6) * 0.12 : Math.sin(d.ph * 0.4) * 0.05;
-    if (d.glow)
-      d.glow.material.opacity = SLEIGH.root.visible ? (0.75 + 0.25 * Math.sin(clock.t * 4)) * SLEIGH.fadeK : 0;
+    if (d.glow) noseGlow(d, 0.95 + 0.12 * Math.sin(d.ph * 0.4), SLEIGH.root.visible ? SLEIGH.fadeK : 0);
   }
 }
 export function reinsUpdate() {
@@ -521,15 +520,15 @@ export function reinsUpdate() {
   let j = 0;
   for (let k = 0; k < team.length; k++) {
     const d = team[k],
-      s = 0.95,
+      s = d.g.scale.x,
       cy = (1.27 + d.bod.position.y) * s,
       cz = d.z + 0.42 * s;
     const hx = k % 2 ? 0.22 : -0.22;
-    rp.set([hx, 1.66, 0.78, d.x, cy, cz], j);
+    rp.set([hx, 1.66, 0.78, d.g.position.x, d.g.position.y + cy, cz], j);
     j += 6;
-    const fx = k === 4 ? 0 : d.x,
+    const fx = k === 4 ? 0 : k < 2 ? d.x : team[k - 2].g.position.x,
       fz = k < 2 ? 1.75 : team[k - 2].z + 0.25;
-    rp.set([k < 2 ? d.x * 0.7 : fx, k < 2 ? 0.72 : 0.95, fz, d.x, cy - 0.1, cz - 0.3], j);
+    rp.set([k < 2 ? d.x * 0.7 : fx, k < 2 ? 0.72 : 0.95, fz, d.g.position.x, d.g.position.y + cy - 0.1, cz - 0.3], j);
     j += 6;
   }
   SLEIGH.reins.geometry.attributes.position.needsUpdate = true;

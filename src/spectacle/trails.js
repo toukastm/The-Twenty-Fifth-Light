@@ -4,70 +4,105 @@ import { IS_SMALL, R, TAU, pick, rand } from '../core/kit.js';
 import { TCFG } from '../core/collision.js';
 import { scene } from '../world/map.js';
 import { camera } from '../engine/renderer.js';
-import { ADD_MAT, SOFT_MAT, pointPool, snow } from '../fx/particles.js';
-import { clock } from '../characters/behaviour.js';
+import { A } from '../engine/lighting.js';
+import { SOFT_MAT, pointPool, snow } from '../fx/particles.js';
+import '../characters/behaviour.js'; // evaluation order: the loader awaits that module first
 import { SPX_ATLAS } from './sleigh.js';
 
-/* ---------- glowing ribbons behind the runners, stardust, slipstream streaks ---------- */
-function mkRibbon(n) {
+/* ---------- ribbons of light behind the runners ----------
+   A strip that remembers where the runner has been. Across, it is a thin bright thread in a soft veil; along, it cools
+   from candle gold to the colour it was given, thins out and is gone. Nothing is allocated while it runs. */
+const RIBBON_MAT = new THREE.ShaderMaterial({
+  uniforms: { uTime: A.uniforms.uTime },
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending,
+  vertexShader: `attribute vec4 tint; attribute vec2 along; varying vec4 vC; varying vec2 vU; void main(){ vC = tint; vU = along; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  /* the tints are given as they should look on the screen: squared, they are light */
+  fragmentShader: `uniform float uTime; varying vec4 vC; varying vec2 vU;
+    void main(){ float x = abs(vU.x), k = vU.y, thread = exp(-x*x*70.0), veil = pow(1.0-x,2.2);
+      float shimmer = .72+.28*sin(k*46.0-uTime*7.0+sin(k*17.0+uTime*2.0)*1.6);
+      vec3 c = mix(vec3(1.0,.80,.42),vC.rgb*vC.rgb,smoothstep(.0,.55,k));
+      gl_FragColor = vec4(c*(thread*(1.0-k)*.95+veil*.17)*shimmer*vC.a,1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+});
+export function mkRibbon(n, parent, gap = 0.7) {
   const pos = new Float32Array(n * 6),
-    col = new Float32Array(n * 6),
+    tint = new Float32Array(n * 8),
+    along = new Float32Array(n * 4),
+    ix = [],
     g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const ix = [];
-  for (let i = 0; i < n - 1; i++) {
-    const a = i * 2;
-    ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  for (let i = 0; i < n; i++) {
+    along.set([-1, i / (n - 1), 1, i / (n - 1)], i * 4);
+    if (i < n - 1) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('tint', new THREE.BufferAttribute(tint, 4).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('along', new THREE.BufferAttribute(along, 2));
   g.setIndex(ix);
-  const m = new THREE.Mesh(
-    g,
-    new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide
-    })
-  );
+  const m = new THREE.Mesh(g, RIBBON_MAT);
+  m.name = 'ribbon';
   m.frustumCulled = false;
   m.visible = false;
-  scene.add(m);
-  return { m, g, pos, col, n, hist: [] };
+  parent.add(m);
+  /* past: x, y, z of the runner and the direction across it, newest first; `hist.length = 0` forgets them */
+  return { m, g, pos, tint, n, gap: gap * gap, past: new Float32Array(n * 6), hist: { length: 0 } };
 }
-export const RIBBONS = [mkRibbon(46), mkRibbon(46)];
+export const RIBBONS = [mkRibbon(60, scene), mkRibbon(60, scene)];
 export function ribbonStep(R, p, side, width, fade, c) {
-  const h = R.hist;
-  if (!h.length || h.length < 2 || h[1].p.distanceToSquared(p) > 0.5) {
-    h.unshift({ p: p.clone(), s: side.clone() });
-    if (h.length > R.n) h.pop();
-  } else {
-    h[0].p.copy(p);
-    h[0].s.copy(side);
+  const h = R.past,
+    d = R.hist.length > 1 ? (h[6] - p.x) ** 2 + (h[7] - p.y) ** 2 + (h[8] - p.z) ** 2 : 1e9;
+  if (d > R.gap) {
+    h.copyWithin(6, 0, h.length - 6);
+    R.hist.length = Math.min(R.n, R.hist.length + 1);
   }
+  h[0] = p.x;
+  h[1] = p.y;
+  h[2] = p.z;
+  h[3] = side.x;
+  h[4] = side.y;
+  h[5] = side.z;
+  /* the strip slides with its newest point, or it would tick every time a new one is added */
+  const slide = d > R.gap ? 0 : Math.sqrt(d / R.gap),
+    last = R.hist.length - 1;
   for (let i = 0; i < R.n; i++) {
-    const e = h[Math.min(i, h.length - 1)],
-      k = i / (R.n - 1),
-      w = width * (1 - k * 0.7) * 0.32,
-      a = i < h.length ? (1 - k) * (1 - k) * fade * 0.52 : 0,
-      j = i * 6;
-    R.pos[j] = e.p.x + e.s.x * w;
-    R.pos[j + 1] = e.p.y + e.s.y * w;
-    R.pos[j + 2] = e.p.z + e.s.z * w;
-    R.pos[j + 3] = e.p.x - e.s.x * w;
-    R.pos[j + 4] = e.p.y - e.s.y * w;
-    R.pos[j + 5] = e.p.z - e.s.z * w;
-    const tw = 0.75 + 0.25 * Math.sin(i * 0.9 - clock.t * 9);
-    R.col[j] = R.col[j + 3] = c[0] * a * tw;
-    R.col[j + 1] = R.col[j + 4] = c[1] * a * tw;
-    R.col[j + 2] = R.col[j + 5] = c[2] * a * tw;
+    const e = Math.min(i, last) * 6,
+      k = Math.min(1, (i + (i ? slide : 0)) / (R.n - 1)),
+      w = width * (0.42 + 1.5 * k),
+      a = i <= last ? (1 - k) * (1 - k) * fade : 0;
+    for (let q = 0; q < 3; q++) {
+      R.pos[i * 6 + q] = h[e + q] + h[e + 3 + q] * w;
+      R.pos[i * 6 + 3 + q] = h[e + q] - h[e + 3 + q] * w;
+      R.tint[i * 8 + q] = R.tint[i * 8 + 4 + q] = c[q];
+    }
+    R.tint[i * 8 + 3] = R.tint[i * 8 + 7] = a;
   }
   R.g.attributes.position.needsUpdate = true;
-  R.g.attributes.color.needsUpdate = true;
+  R.g.attributes.tint.needsUpdate = true;
 }
+
+/* ---------- stardust ----------
+   Grains, not discs: each has a hard bright heart a few centimetres wide and next to nothing around it. Under a pixel
+   and a half it stops shrinking and grows dim instead, so far dust is a shimmer and near dust a spark. */
+export const DUST_MAT = new THREE.ShaderMaterial({
+  uniforms: { uScale: SOFT_MAT.uniforms.uScale },
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  vertexShader: `attribute float a; attribute float sz; attribute vec3 color; uniform float uScale; varying vec3 vC;
+    void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); float d = length(mv.xyz), real = sz*.42*uScale/d, px = clamp(real,1.5,18.0);
+      vC = color*color*a*min(1.0,real*real/(px*px)*1.6+.1)*exp(-${(TCFG.fogDensity * 0.5).toFixed(5)}*d); gl_PointSize = px*4.0; gl_Position = projectionMatrix*mv; if (a <= 0.0) gl_Position = vec4(2.0,2.0,2.0,1.0); }`,
+  fragmentShader: `varying vec3 vC; void main(){ vec2 q = (gl_PointCoord-.5)*2.0; float r = length(q); if (r > 1.0) discard;
+      gl_FragColor = vec4(vC*(exp(-r*r*26.0)*3.4+.13*exp(-r*4.6)*(1.0-r)+.35*exp(-abs(q.x*q.y)*260.0)*exp(-r*7.0)),1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+});
 const SD_N = IS_SMALL ? 600 : 1000,
-  sdust = pointPool(SD_N, ADD_MAT, [1, 0.9, 0.6]),
+  sdust = pointPool(SD_N, DUST_MAT, [1, 0.9, 0.6]),
   sdV = new Float32Array(SD_N * 4);
 let sdI = 0;
 export function dust(x, y, z, vx, vy, vz, life, size, c) {
