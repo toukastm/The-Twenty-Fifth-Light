@@ -188,7 +188,13 @@ function loft(rings, seg = 16, steps = 4, up = [0, 1, 0]) {
     for (let k = 0; k < steps; k++)
       R.push(
         rings[i].map((_, q) =>
-          cr(rings[Math.max(0, i - 1)][q], rings[i][q], rings[i + 1][q], rings[Math.min(rings.length - 1, i + 2)][q], k / steps)
+          cr(
+            rings[Math.max(0, i - 1)][q],
+            rings[i][q],
+            rings[i + 1][q],
+            rings[Math.min(rings.length - 1, i + 2)][q],
+            k / steps
+          )
         )
       );
   R.push(rings[rings.length - 1]);
@@ -257,10 +263,15 @@ const BALL = NI(new THREE.SphereGeometry(1, 16, 11)),
 const COAT = { back: 0x6e4028, side: 0x99623d, pale: 0xe6cba6, sock: 0xf0e2cc, dark: 0x3a241a };
 const _a = new THREE.Color(),
   _b = new THREE.Color();
-const blendHex = (a, b, k) => _a.set(a).lerp(_b.set(b), clamp(k, 0, 1)).getHex();
+const blendHex = (a, b, k) =>
+  _a
+    .set(a)
+    .lerp(_b.set(b), clamp(k, 0, 1))
+    .getHex();
 const HALO = canvasTex(64, 64, g => {
   const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  for (let i = 0; i <= 10; i++) r.addColorStop(i / 10, 'rgba(255,255,255,' + (Math.exp(-i * 0.46) * (1 - i / 10)).toFixed(3) + ')');
+  for (let i = 0; i <= 10; i++)
+    r.addColorStop(i / 10, 'rgba(255,255,255,' + (Math.exp(-i * 0.46) * (1 - i / 10)).toFixed(3) + ')');
   g.fillStyle = r;
   g.fillRect(0, 0, 64, 64);
 });
@@ -311,12 +322,37 @@ export function makeDeer({ lead = false, young = false, mat = toyMaterial() } = 
     body.add(BALL, coat, FUR, s * 0.21, 1.0, -0.44, 0.19, 0.3, 0.24);
   }
   /* a white scut, and the thick pale fur at the chest */
-  body.add(loft([[0, 1.24, -0.72, 0.05, 0.05], [0, 1.34, -0.84, 0.1, 0.08], [0, 1.46, -0.86, 0.07, 0.05], [0, 1.52, -0.82, 0.01, 0.01]], 10), COAT.sock, FUR);
+  body.add(
+    loft(
+      [
+        [0, 1.24, -0.72, 0.05, 0.05],
+        [0, 1.34, -0.84, 0.1, 0.08],
+        [0, 1.46, -0.86, 0.07, 0.05],
+        [0, 1.52, -0.82, 0.01, 0.01]
+      ],
+      10
+    ),
+    COAT.sock,
+    FUR
+  );
   body.add(BALL, COAT.pale, FUR, 0, 1.2, 0.5, 0.2, 0.27, 0.23);
   for (let i = 0; i < 13; i++) {
     const u = (i % 7) / 6 - 0.5,
       low = i > 6;
-    body.add(BEAD, i % 2 ? COAT.sock : COAT.pale, FUR, u * (low ? 0.24 : 0.34), low ? 0.98 : 1.09, (low ? 0.6 : 0.64) - Math.abs(u) * 0.22, 0.045, 0.12, 0.045, 0.3, 0, u * 0.9);
+    body.add(
+      BEAD,
+      i % 2 ? COAT.sock : COAT.pale,
+      FUR,
+      u * (low ? 0.24 : 0.34),
+      low ? 0.98 : 1.09,
+      (low ? 0.6 : 0.64) - Math.abs(u) * 0.22,
+      0.045,
+      0.12,
+      0.045,
+      0.3,
+      0,
+      u * 0.9
+    );
   }
   bod.add(body.mesh(mat));
 
@@ -364,7 +400,11 @@ export function makeDeer({ lead = false, young = false, mat = toyMaterial() } = 
       22
     ),
     (x, y, z, n) =>
-      blendHex(blendHex(COAT.side, COAT.back, n.y * 0.9 - 0.2), COAT.pale, (z / short - 0.24) * 6 + clamp(-n.y, 0, 1) * 0.8),
+      blendHex(
+        blendHex(COAT.side, COAT.back, n.y * 0.9 - 0.2),
+        COAT.pale,
+        (z / short - 0.24) * 6 + clamp(-n.y, 0, 1) * 0.8
+      ),
     FUR
   );
   const ez = young ? 0.13 : 0.12,
@@ -375,32 +415,97 @@ export function makeDeer({ lead = false, young = false, mat = toyMaterial() } = 
     hd.add(BEAD, 0xffffff, [0.3, 0, 0.55, 0], s * 0.212, 0.082, ez + 0.03 + er * 0.72, er * 0.27);
     hd.add(BEAD, 0xcfe0ff, [0.3, 0, 0.2, 0], s * 0.236, 0.03, ez + 0.03 + er * 0.56, er * 0.14);
     /* lid and lashes */
-    hd.add(ring(0.1, Math.PI), COAT.dark, CLOTH, s * 0.196, 0.052, ez + 0.03, er * 1.06, er * 1.22, er * 1.02, 0.1, s * 0.98);
+    hd.add(
+      ring(0.1, Math.PI),
+      COAT.dark,
+      CLOTH,
+      s * 0.196,
+      0.052,
+      ez + 0.03,
+      er * 1.06,
+      er * 1.22,
+      er * 1.02,
+      0.1,
+      s * 0.98
+    );
     hd.add(BEAD, 0xe08a72, FUR, s * 0.152, -0.05, 0.22 * short, 0.045, 0.032, 0.03);
     hd.add(
-      loft([[0, 0, 0, 0.03, 0.02], [s * 0.1, 0.05, -0.01, 0.075, 0.03], [s * 0.22, 0.08, -0.02, 0.07, 0.025], [s * 0.33, 0.06, -0.02, 0.012, 0.01]], 12, 4, [0, 0.3, 1]),
+      loft(
+        [
+          [0, 0, 0, 0.03, 0.02],
+          [s * 0.1, 0.05, -0.01, 0.075, 0.03],
+          [s * 0.22, 0.08, -0.02, 0.07, 0.025],
+          [s * 0.33, 0.06, -0.02, 0.012, 0.01]
+        ],
+        12,
+        4,
+        [0, 0.3, 1]
+      ),
       (x, y, z, n) => (n.z > 0.35 ? 0xd9a184 : COAT.side),
       FUR,
-      s * 0.2, 0.12, -0.08, young ? 1.18 : 1
+      s * 0.2,
+      0.12,
+      -0.08,
+      young ? 1.18 : 1
     );
     /* antlers: one beam that sweeps back and up, and the tines that grow forward from it */
     const A_ = young
-      ? [[[0, 0, 0], [s * 0.03, 0.1, -0.03], [s * 0.07, 0.19, -0.03]], [[s * 0.03, 0.09, -0.03], [s * 0.02, 0.15, 0.04]]]
+      ? [
+          [
+            [0, 0, 0],
+            [s * 0.03, 0.1, -0.03],
+            [s * 0.07, 0.19, -0.03]
+          ],
+          [
+            [s * 0.03, 0.09, -0.03],
+            [s * 0.02, 0.15, 0.04]
+          ]
+        ]
       : [
-          [[0, 0, 0], [s * 0.1, 0.17, -0.1], [s * 0.26, 0.38, -0.13], [s * 0.3, 0.6, -0.02], [s * 0.24, 0.78, 0.1]],
-          [[s * 0.03, 0.05, -0.03], [s * 0.05, 0.13, 0.12], [s * 0.03, 0.22, 0.22]],
-          [[s * 0.21, 0.31, -0.13], [s * 0.2, 0.42, 0.02], [s * 0.14, 0.53, 0.1]],
-          [[s * 0.29, 0.47, -0.09], [s * 0.39, 0.56, -0.12], [s * 0.45, 0.68, -0.08]],
-          [[s * 0.3, 0.62, 0], [s * 0.36, 0.72, 0.06], [s * 0.36, 0.82, 0.12]]
+          [
+            [0, 0, 0],
+            [s * 0.1, 0.17, -0.1],
+            [s * 0.26, 0.38, -0.13],
+            [s * 0.3, 0.6, -0.02],
+            [s * 0.24, 0.78, 0.1]
+          ],
+          [
+            [s * 0.03, 0.05, -0.03],
+            [s * 0.05, 0.13, 0.12],
+            [s * 0.03, 0.22, 0.22]
+          ],
+          [
+            [s * 0.21, 0.31, -0.13],
+            [s * 0.2, 0.42, 0.02],
+            [s * 0.14, 0.53, 0.1]
+          ],
+          [
+            [s * 0.29, 0.47, -0.09],
+            [s * 0.39, 0.56, -0.12],
+            [s * 0.45, 0.68, -0.08]
+          ],
+          [
+            [s * 0.3, 0.62, 0],
+            [s * 0.36, 0.72, 0.06],
+            [s * 0.36, 0.82, 0.12]
+          ]
         ];
     A_.forEach((q, i) => {
       const w = young ? 0.034 : i ? 0.024 : 0.042;
-      hd.add(twig(q, w, w * (young ? 0.72 : 0.4)), (x, y) => blendHex(0x8a6a48, 0xefe0c0, y * (young ? 5 : 1.6)), young ? FUR : HORN, s * 0.1, 0.22, -0.07);
+      hd.add(
+        twig(q, w, w * (young ? 0.72 : 0.4)),
+        (x, y) => blendHex(0x8a6a48, 0xefe0c0, y * (young ? 5 : 1.6)),
+        young ? FUR : HORN,
+        s * 0.1,
+        0.22,
+        -0.07
+      );
     });
   }
   /* a small smile */
   hd.add(ring(0.09, 2.2), 0x4a2a20, CLOTH, 0, -0.1, 0.475 * short, 0.06, 0.05, 0.05, 0.25, 0, -2.67);
-  for (let i = 0; i < 5; i++) hd.add(G.coneL, COAT.back, FUR, (i - 2) * 0.05, 0.27, -0.04, 0.045, 0.14, 0.04, -0.5, 0, (2 - i) * 0.3);
+  for (let i = 0; i < 5; i++)
+    hd.add(G.coneL, COAT.back, FUR, (i - 2) * 0.05, 0.27, -0.04, 0.045, 0.14, 0.04, -0.5, 0, (2 - i) * 0.3);
   if (!lead) hd.add(BALL, 0x1a1210, GLOSS, 0, -0.045, 0.5 * short, 0.062, 0.048, 0.045);
   const face = hd.mesh(mat);
   head.add(face);
@@ -439,7 +544,24 @@ export function makeDeer({ lead = false, young = false, mat = toyMaterial() } = 
     const a = (i - 3) * 0.44;
     tk.add(BEAD, 0xf0c050, GILT, Math.sin(a) * 0.27, 1.27 - Math.cos(a) * 0.06, 0.5 + Math.cos(a) * 0.22, 0.05);
   }
-  for (const s of [-1, 1]) tk.add(twig([[s * 0.36, 1.1, 0.1], [s * 0.42, 1.06, -0.4], [s * 0.34, 1.05, -0.9]], 0.018, 0.018, 6, [0, 1, 0]), 0x5a2a1c, PAINT);
+  /* the traces belong to those who pull; the fawn only leads */
+  if (!young)
+    for (const s of [-1, 1])
+      tk.add(
+        twig(
+          [
+            [s * 0.36, 1.1, 0.1],
+            [s * 0.42, 1.06, -0.4],
+            [s * 0.34, 1.05, -0.9]
+          ],
+          0.018,
+          0.018,
+          6,
+          [0, 1, 0]
+        ),
+        0x5a2a1c,
+        PAINT
+      );
   const harness = tk.mesh(mat);
   bod.add(harness);
   const br = new Toy();
@@ -482,12 +604,40 @@ export function aimNeck(d) {
 const LEG = (() => {
   const upper = w => {
       const t = new Toy();
-      t.add(loft([[0, 0.12, 0, 0.05, 0.06], [0, 0.04, 0, 0.12 * w, 0.14 * w], [0, -0.14, 0, 0.1 * w, 0.125 * w], [0, -0.34, 0, 0.07, 0.075], [0, -0.5, 0, 0.062, 0.066], [0, -0.55, 0, 0.02, 0.02]], 14, 3, [0, 0, 1]), COAT.side, FUR);
+      t.add(
+        loft(
+          [
+            [0, 0.12, 0, 0.05, 0.06],
+            [0, 0.04, 0, 0.12 * w, 0.14 * w],
+            [0, -0.14, 0, 0.1 * w, 0.125 * w],
+            [0, -0.34, 0, 0.07, 0.075],
+            [0, -0.5, 0, 0.062, 0.066],
+            [0, -0.55, 0, 0.02, 0.02]
+          ],
+          14,
+          3,
+          [0, 0, 1]
+        ),
+        COAT.side,
+        FUR
+      );
       return t.mesh();
     },
     s = new Toy();
   s.add(
-    loft([[0, 0.04, 0, 0.03, 0.03], [0, 0, 0, 0.062, 0.066], [0, -0.18, 0, 0.045, 0.05], [0, -0.32, 0, 0.052, 0.056], [0, -0.38, 0.01, 0.07, 0.075], [0, -0.4, 0.01, 0.03, 0.03]], 12, 3, [0, 0, 1]),
+    loft(
+      [
+        [0, 0.04, 0, 0.03, 0.03],
+        [0, 0, 0, 0.062, 0.066],
+        [0, -0.18, 0, 0.045, 0.05],
+        [0, -0.32, 0, 0.052, 0.056],
+        [0, -0.38, 0.01, 0.07, 0.075],
+        [0, -0.4, 0.01, 0.03, 0.03]
+      ],
+      12,
+      3,
+      [0, 0, 1]
+    ),
     (x, y) => blendHex(COAT.dark, COAT.sock, -y * 5 - 0.7),
     FUR
   );
@@ -571,30 +721,166 @@ export const SLEIGH = (() => {
     );
   };
   for (const s of [-1, 1]) t.add(wall, RED, PAINT, s * 0.86 + 0.035, 0, 0);
-  t.add(sheet([[0.6, 0.8], [0.68, 1.36], [1.08, 1.72], [1.46, 1.68], [1.58, 1.5], [1.44, 1.38]], 0.86, 0.035), RED, PAINT);
-  t.add(sheet([[0.6, -1.6], [0.95, -1.7], [1.4, -1.7], [1.8, -1.68]], 0.86, 0.04), RED, PAINT);
+  t.add(
+    sheet(
+      [
+        [0.6, 0.8],
+        [0.68, 1.36],
+        [1.08, 1.72],
+        [1.46, 1.68],
+        [1.58, 1.5],
+        [1.44, 1.38]
+      ],
+      0.86,
+      0.035
+    ),
+    RED,
+    PAINT
+  );
+  t.add(
+    sheet(
+      [
+        [0.6, -1.6],
+        [0.95, -1.7],
+        [1.4, -1.7],
+        [1.8, -1.68]
+      ],
+      0.86,
+      0.04
+    ),
+    RED,
+    PAINT
+  );
   t.add(G.box, 0x4a1016, VELVET, 0, 0.6, -0.35, 1.72, 0.08, 2.7);
   for (const s of [-1, 1]) {
     const x = s * 0.92;
-    tube([[x, 1.42, 1.36], [x, 1.62, 1.5], [x, 1.5, 1.72], [x, 1.12, 1.8], [x, 0.72, 1.46], [x, 0.58, 1.0], [x, 0.56, 0], [x, 0.56, -1.66]], 0.04);
-    tube([[x, 1.42, 1.36], [x, 1.13, 0.9], [x, 1.07, 0], [x, 1.15, -0.8], [x, 1.46, -1.3], [x, 1.81, -1.62], [x, 1.86, -1.74], [x, 1.78, -1.79]], 0.045);
+    tube(
+      [
+        [x, 1.42, 1.36],
+        [x, 1.62, 1.5],
+        [x, 1.5, 1.72],
+        [x, 1.12, 1.8],
+        [x, 0.72, 1.46],
+        [x, 0.58, 1.0],
+        [x, 0.56, 0],
+        [x, 0.56, -1.66]
+      ],
+      0.04
+    );
+    tube(
+      [
+        [x, 1.42, 1.36],
+        [x, 1.13, 0.9],
+        [x, 1.07, 0],
+        [x, 1.15, -0.8],
+        [x, 1.46, -1.3],
+        [x, 1.81, -1.62],
+        [x, 1.86, -1.74],
+        [x, 1.78, -1.79]
+      ],
+      0.045
+    );
     /* gilt scrollwork, and a star in the middle of it */
     const w = s * 0.945;
-    tube([[w, 0.8, 1.2], [w, 0.98, 1.44], [w, 1.24, 1.5], [w, 1.34, 1.36], [w, 1.24, 1.24], [w, 1.14, 1.32]], 0.02);
-    tube([[w, 0.74, 1.0], [w, 0.92, 0.62], [w, 0.8, 0.28], [w, 0.7, 0.42], [w, 0.79, 0.52]], 0.018);
-    tube([[w, 0.74, -1.3], [w, 0.98, -0.86], [w, 0.82, -0.42], [w, 0.71, -0.56], [w, 0.8, -0.68]], 0.018);
-    tube([[w, 0.8, -1.52], [w, 1.12, -1.6], [w, 1.4, -1.5], [w, 1.38, -1.34], [w, 1.25, -1.36]], 0.018);
-    for (let i = 0; i < 5; i++) t.add(G.coneL, 0xf0c050, GILT, w, 0.85 + Math.cos((i * TAU) / 5) * 0.07, -0.07 + Math.sin((i * TAU) / 5) * 0.07, 0.034, 0.13, 0.02, (i * TAU) / 5);
+    tube(
+      [
+        [w, 0.8, 1.2],
+        [w, 0.98, 1.44],
+        [w, 1.24, 1.5],
+        [w, 1.34, 1.36],
+        [w, 1.24, 1.24],
+        [w, 1.14, 1.32]
+      ],
+      0.02
+    );
+    tube(
+      [
+        [w, 0.74, 1.0],
+        [w, 0.92, 0.62],
+        [w, 0.8, 0.28],
+        [w, 0.7, 0.42],
+        [w, 0.79, 0.52]
+      ],
+      0.018
+    );
+    tube(
+      [
+        [w, 0.74, -1.3],
+        [w, 0.98, -0.86],
+        [w, 0.82, -0.42],
+        [w, 0.71, -0.56],
+        [w, 0.8, -0.68]
+      ],
+      0.018
+    );
+    tube(
+      [
+        [w, 0.8, -1.52],
+        [w, 1.12, -1.6],
+        [w, 1.4, -1.5],
+        [w, 1.38, -1.34],
+        [w, 1.25, -1.36]
+      ],
+      0.018
+    );
+    for (let i = 0; i < 5; i++)
+      t.add(
+        G.coneL,
+        0xf0c050,
+        GILT,
+        w,
+        0.85 + Math.cos((i * TAU) / 5) * 0.07,
+        -0.07 + Math.sin((i * TAU) / 5) * 0.07,
+        0.034,
+        0.13,
+        0.02,
+        (i * TAU) / 5
+      );
     t.add(BEAD, 0xf0c050, GILT, w, 0.85, -0.07, 0.02, 0.05, 0.05);
     /* runners: ash wood shod with gilt, on turned legs */
     const rx = s * 0.78,
-      run = [[rx, 0.05, -2.05], [rx, 0.05, -0.8], [rx, 0.05, 1.1], [rx, 0.17, 1.85], [rx, 0.58, 2.27], [rx, 1.0, 2.14], [rx, 1.02, 1.88], [rx, 0.86, 1.86], [rx, 0.84, 1.98]];
+      run = [
+        [rx, 0.05, -2.05],
+        [rx, 0.05, -0.8],
+        [rx, 0.05, 1.1],
+        [rx, 0.17, 1.85],
+        [rx, 0.58, 2.27],
+        [rx, 1.0, 2.14],
+        [rx, 1.02, 1.88],
+        [rx, 0.86, 1.86],
+        [rx, 0.84, 1.98]
+      ];
     tube(run, 0.05, 0xe6b455, GILT, 70);
-    tube(run.slice(0, 5).map(([a, b, c]) => [a, b + 0.075, c - (b > 0.3 ? 0.07 : 0)]), 0.04, 0x6a3a22, [0.5, 0, 0, 0], 40);
+    tube(
+      run.slice(0, 5).map(([a, b, c]) => [a, b + 0.075, c - (b > 0.3 ? 0.07 : 0)]),
+      0.04,
+      0x6a3a22,
+      [0.5, 0, 0, 0],
+      40
+    );
     for (const z of [-1.25, -0.1, 0.95])
-      t.add(loft([[0, 0.1, 0, 0.05, 0.05], [0, 0.2, 0, 0.03, 0.03], [0, 0.3, 0, 0.055, 0.055], [0, 0.42, 0, 0.03, 0.03], [0, 0.57, 0, 0.06, 0.06]], 9, 3, [0, 0, 1]), 0xe6b455, GILT, rx, 0, z);
+      t.add(
+        loft(
+          [
+            [0, 0.1, 0, 0.05, 0.05],
+            [0, 0.2, 0, 0.03, 0.03],
+            [0, 0.3, 0, 0.055, 0.055],
+            [0, 0.42, 0, 0.03, 0.03],
+            [0, 0.57, 0, 0.06, 0.06]
+          ],
+          9,
+          3,
+          [0, 0, 1]
+        ),
+        0xe6b455,
+        GILT,
+        rx,
+        0,
+        z
+      );
   }
-  for (const z of [-1.25, 0.95]) t.add(G.cylL, 0x6a3a22, [0.5, 0, 0, 0], 0, 0.24, z, 0.035, 1.56, 0.035, 0, 0, Math.PI / 2);
+  for (const z of [-1.25, 0.95])
+    t.add(G.cylL, 0x6a3a22, [0.5, 0, 0, 0], 0, 0.24, z, 0.035, 1.56, 0.035, 0, 0, Math.PI / 2);
   /* two benches, buttoned */
   const DEEP = 0x5e0f1e;
   t.add(cushion(1.52, 0.2, 0.52), DEEP, VELVET, 0, 0.98, 0.36);
@@ -608,21 +894,53 @@ export const SLEIGH = (() => {
     for (const y of [1.44, 1.66]) t.add(BEAD, 0xf0c050, GILT, (i - 2) * 0.3, y, -1.27 - (y - 1.44) * 0.16, 0.026);
   }
   /* a thick rug of white fur over the edge of the dash */
-  for (let i = 0; i < 15; i++) t.add(BEAD, 0xf0ece4, FUR, (i / 14 - 0.5) * 1.72, 1.6 + 0.015 * (i % 2), 1.5, 0.085, 0.075, 0.095);
+  for (let i = 0; i < 15; i++)
+    t.add(BEAD, 0xf0ece4, FUR, (i / 14 - 0.5) * 1.72, 1.6 + 0.015 * (i % 2), 1.5, 0.085, 0.075, 0.095);
   t.add(BALL, 0xf0c050, GILT, 0, 1.72, 1.56, 0.08);
   /* a spruce garland along the back, with berries */
   for (let i = 0; i < 13; i++) {
     const u = i / 12 - 0.5,
       y = 1.84 - 0.12 * (1 - Math.abs(Math.cos(u * TAU)));
-    t.add(G.coneL, i % 2 ? 0x2c6044 : 0x214c38, CLOTH, u * 1.72, y, -1.76, 0.1, 0.22, 0.1, 0.4 * (i % 3) - 0.4, 0, 1.3 + (i % 2) * 0.5);
+    t.add(
+      G.coneL,
+      i % 2 ? 0x2c6044 : 0x214c38,
+      CLOTH,
+      u * 1.72,
+      y,
+      -1.76,
+      0.1,
+      0.22,
+      0.1,
+      0.4 * (i % 3) - 0.4,
+      0,
+      1.3 + (i % 2) * 0.5
+    );
     if (i % 3 === 0) t.add(BEAD, 0xd02a26, GLOSS, u * 1.72, y + 0.03, -1.86, 0.045);
   }
   /* two carriage lamps on brackets */
   for (const s of [-1, 1]) {
     const x = s * 0.98;
-    tube([[s * 0.92, 1.3, 1.6], [x + s * 0.06, 1.42, 1.72], [x, 1.62, 1.7]], 0.02);
+    tube(
+      [
+        [s * 0.92, 1.3, 1.6],
+        [x + s * 0.06, 1.42, 1.72],
+        [x, 1.62, 1.7]
+      ],
+      0.02
+    );
     t.add(G.cylL, 0xe6b455, GILT, x, 1.66, 1.7, 0.09, 0.04, 0.09);
-    for (let i = 0; i < 4; i++) t.add(G.cylL, 0xe6b455, GILT, x + Math.cos((i * TAU) / 4) * 0.075, 1.79, 1.7 + Math.sin((i * TAU) / 4) * 0.075, 0.01, 0.22, 0.01);
+    for (let i = 0; i < 4; i++)
+      t.add(
+        G.cylL,
+        0xe6b455,
+        GILT,
+        x + Math.cos((i * TAU) / 4) * 0.075,
+        1.79,
+        1.7 + Math.sin((i * TAU) / 4) * 0.075,
+        0.01,
+        0.22,
+        0.01
+      );
     t.add(G.coneL, 0xe6b455, GILT, x, 1.95, 1.7, 0.12, 0.12, 0.12);
     t.add(BEAD, 0xe6b455, GILT, x, 2.03, 1.7, 0.028);
   }
@@ -630,10 +948,24 @@ export const SLEIGH = (() => {
 
   /* the sack, on a shelf of its own behind, and what would not go in. Empty until it is packed */
   const l = new Toy();
-  for (const y of [0.62, 0.7]) for (const x of [-0.6, -0.2, 0.2, 0.6]) l.add(G.cylL, 0xe6b455, GILT, x, y, -2.04, 0.022, 0.72, 0.022, Math.PI / 2);
+  for (const y of [0.62, 0.7])
+    for (const x of [-0.6, -0.2, 0.2, 0.6]) l.add(G.cylL, 0xe6b455, GILT, x, y, -2.04, 0.022, 0.72, 0.022, Math.PI / 2);
   l.add(ring(0.05), 0xe6b455, GILT, 0, 0.72, -2.04, 0.72, 0.38, 0.6, Math.PI / 2);
   l.add(
-    loft([[0, 0.7, -2.02, 0.4, 0.26], [0, 0.82, -2.04, 0.62, 0.4], [0, 1.15, -2.06, 0.68, 0.44], [0, 1.52, -2.02, 0.54, 0.36], [0, 1.74, -1.98, 0.36, 0.26], [0, 1.86, -1.96, 0.44, 0.32], [0, 1.9, -1.96, 0.3, 0.2]], 24, 5, [0, 0, 1]),
+    loft(
+      [
+        [0, 0.7, -2.02, 0.4, 0.26],
+        [0, 0.82, -2.04, 0.62, 0.4],
+        [0, 1.15, -2.06, 0.68, 0.44],
+        [0, 1.52, -2.02, 0.54, 0.36],
+        [0, 1.74, -1.98, 0.36, 0.26],
+        [0, 1.86, -1.96, 0.44, 0.32],
+        [0, 1.9, -1.96, 0.3, 0.2]
+      ],
+      24,
+      5,
+      [0, 0, 1]
+    ),
     (x, y, z) => blendHex(0x7a2420, 0xa8483a, 0.5 + 0.5 * Math.sin(Math.atan2(z + 2.03, x) * 7 + y * 3)),
     [0.95, 0, 0, 0.7]
   );
@@ -648,7 +980,21 @@ export const SLEIGH = (() => {
     l.add(G.box, c, [0.5, 0, 0, 0], x, y, z, w, w * 0.86, w, 0, a);
     l.add(G.box, rib, GILT, x, y, z, w * 1.03, w * 0.88, w * 0.2, 0, a);
     l.add(G.box, rib, GILT, x, y, z, w * 0.2, w * 0.88, w * 1.03, 0, a);
-    for (const s of [-1, 1]) l.add(BEAD, rib, GILT, x + Math.cos(a) * s * w * 0.16, y + w * 0.5, z - Math.sin(a) * s * w * 0.16, w * 0.17, w * 0.1, w * 0.09, 0, a, s * 0.5);
+    for (const s of [-1, 1])
+      l.add(
+        BEAD,
+        rib,
+        GILT,
+        x + Math.cos(a) * s * w * 0.16,
+        y + w * 0.5,
+        z - Math.sin(a) * s * w * 0.16,
+        w * 0.17,
+        w * 0.1,
+        w * 0.09,
+        0,
+        a,
+        s * 0.5
+      );
   }
   const load = l.mesh(toy);
   root.add(load);

@@ -16,7 +16,7 @@ export const W = {
   uMoonC: { value: new THREE.Color() },
   uSkyC: { value: new THREE.Color() },
   uGndC: { value: new THREE.Color() },
-  uLampC: { value: new THREE.Color(1, 0.47, 0.14) },
+  uLampC: { value: new THREE.Color(1, 0.5, 0.13) },
   /* the lamp in the open door of the first house: x, y, z and how strong */
   uDoor: { value: new THREE.Vector4(0, -99, 0, 0) },
   uFogD: { value: 0 },
@@ -57,7 +57,11 @@ const NIGHT = {
   sunC: '#bccff8'
 };
 /* low over the sea and a little to the left of the way the sleigh is going */
-const MOON_AT = new THREE.Vector3(Math.cos(-0.46) * Math.cos(0.115), Math.sin(0.115), Math.sin(-0.46) * Math.cos(0.115));
+const MOON_AT = new THREE.Vector3(
+  Math.cos(-0.46) * Math.cos(0.115),
+  Math.sin(0.115),
+  Math.sin(-0.46) * Math.cos(0.115)
+);
 const NUMBERS = { stars: 1, moon: 1, phase: 0.8, cloud: 0.26, day: 0 };
 const kept = {};
 export const HAZE = 0.00086;

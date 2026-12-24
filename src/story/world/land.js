@@ -62,7 +62,9 @@ export function makeGround({ lands, landOf, near, W: width, DZ }) {
         smooth(180, 300, az) * (12 + 26 * Math.pow(Math.abs(Math.sin(x * 0.012 - z * 0.017 + n * 5)), 1.4))
       );
     if (t === 3)
-      return m * -7.5 + (1 - m) * 0.8 + f * 2 * (1 - m) + (m > 0.95 ? Math.max(0, n - 0.16) * 70 : 0) + hills(196, 330, 120);
+      return (
+        m * -7.5 + (1 - m) * 0.8 + f * 2 * (1 - m) + (m > 0.95 ? Math.max(0, n - 0.16) * 70 : 0) + hills(196, 330, 120)
+      );
     if (t === 4) return (1 - m) * 0.2 + m * (f * 1.5) + hills(230, 330, 34);
     /* flat-topped hills */
     return m * (n * 7 + f * 2) + smooth(0.02, 0.12, n) * smooth(185, 250, az) * 34;
@@ -115,7 +117,8 @@ const LAND = () =>
         vec2 l = lampAt(vP.xz)*step(0.0,uv.x)*step(uv.x,1.0)*step(0.0,uv.y)*step(uv.y,1.0);
         /* lamplight comes in low from the walls, so every hollow in the snow shows in it */
         float low = clamp(.8+1.6*(g.x+g.y)+.5*(b.x-.5),.3,1.5); vec3 la = mix(alb, vec3(.62,.60,.62), uHigh*.72); /* from high up every street shines alike, whatever it is made of */
-        c *= 1.0-.8*uHigh*min(1.0,l.r+l.g*1.5);
+        /* the eye gives up the blue of the night wherever a lamp is */
+        c *= 1.0-mix(.42,.8,uHigh)*min(1.0,l.r+l.g*1.5);
         c += la*uLampC*(l.r*l.r*1.5+l.r*.42)*low+la*uLampC*vec3(1.0,.86,.9)*l.g*l.g*mix(.24,.5,uHigh);
         vec3 D = uDoor.xyz-vP; float r2 = dot(D,D); c += alb*vec3(1.0,.52,.19)*uDoor.w*max(dot(N,normalize(D))*.8+.2,0.0)/(1.0+r2*.24)*smoothstep(400.0,60.0,r2);
         gl_FragColor = vec4(haze(c,vP),1.0); ${OUT_GLSL} }`
@@ -190,7 +193,11 @@ function buildSea(scene, tShore, tw, td) {
   const sea = new THREE.Mesh(
     new THREE.PlaneGeometry(tw + 16000, 18000).rotateX(-Math.PI / 2),
     new THREE.ShaderMaterial({
-      uniforms: { ...W, tShore: { value: tShore }, uShore: { value: new THREE.Vector4(-tw / 2, -td / 2, 1 / tw, 1 / td) } },
+      uniforms: {
+        ...W,
+        tShore: { value: tShore },
+        uShore: { value: new THREE.Vector4(-tw / 2, -td / 2, 1 / tw, 1 / td) }
+      },
       vertexShader: `varying vec3 vP; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vP = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
       fragmentShader: `varying vec3 vP; uniform sampler2D uNoise,tShore; uniform vec4 uShore; uniform float uTime,uHigh; uniform vec3 uMoonC,uSkyC; ${AIR_GLSL} ${LAMP_GLSL}
         vec2 slope(vec2 p){ vec2 a = texture2D(uNoise,p).rg; return vec2(texture2D(uNoise,p+vec2(.02,0.0)).r-a.r, texture2D(uNoise,p+vec2(0.0,.02)).r-a.r); }
@@ -237,9 +244,22 @@ function buildRidges(scene, width, DZ) {
         ca = Math.cos(a) * 9,
         sa = Math.sin(a) * 9,
         w = smooth(0.42, 0.62, fbm3(ca * 0.33 + seed, sa * 0.33, seed, 2)),
-        h = SEA - 6 + w * tall * (0.35 + 0.9 * fbm3(ca * 1.9, sa * 1.9, seed + 5, 3) + 0.35 * fbm3(ca * 8, sa * 8, seed, 2)),
+        h =
+          SEA -
+          6 +
+          w * tall * (0.35 + 0.9 * fbm3(ca * 1.9, sa * 1.9, seed + 5, 3) + 0.35 * fbm3(ca * 8, sa * 8, seed, 2)),
         f = 40 + h * 1.1;
-      p.push(x - Math.cos(a) * f, SEA - 6, z - Math.sin(a) * f, x, h, z, x + Math.cos(a) * f, SEA - 6, z + Math.sin(a) * f);
+      p.push(
+        x - Math.cos(a) * f,
+        SEA - 6,
+        z - Math.sin(a) * f,
+        x,
+        h,
+        z,
+        x + Math.cos(a) * f,
+        SEA - 6,
+        z + Math.sin(a) * f
+      );
       if (i < N) {
         const q = o + i * 3;
         ix.push(q, q + 1, q + 3, q + 3, q + 1, q + 4, q + 1, q + 2, q + 4, q + 4, q + 2, q + 5);

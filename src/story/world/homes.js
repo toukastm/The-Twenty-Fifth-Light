@@ -47,7 +47,10 @@ HOME.onBeforeCompile = s => {
         vec2 l = lampAt(vWp.xz); totalEmissiveRadiance += (1.0-pane)*diffuseColor.rgb*uLampC*(l.r*.52+l.g*.12)*exp(-max(vUp,0.0)*.34)*(.75-.45*normalize(vNormal).y);
       }`
     )
-    .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = haze(gl_FragColor.rgb, vWp);');
+    .replace(
+      '#include <opaque_fragment>',
+      '#include <opaque_fragment>\ngl_FragColor.rgb = haze(gl_FragColor.rgb, vWp);'
+    );
 };
 
 /* a window with a frame, a cross and snow on the sill; `turn` is how many quarter turns from +z */
@@ -68,9 +71,19 @@ const BULBS = [0xff5a3c, 0xffc04a, 0x58c878, 0x5a9cff];
 function bulbs(b, x0, x1, y, z, n, sag = 0.18) {
   for (let i = 0; i < n; i++) {
     const u = i / (n - 1);
-    b.add(G.sphXL, x0 + (x1 - x0) * u, y - sag * Math.abs(Math.sin(u * Math.PI * 3)), z, 0.12, 0.14, 0.12, BULBS[i % 4], {
-      glow: 1.7
-    });
+    b.add(
+      G.sphXL,
+      x0 + (x1 - x0) * u,
+      y - sag * Math.abs(Math.sin(u * Math.PI * 3)),
+      z,
+      0.12,
+      0.14,
+      0.12,
+      BULBS[i % 4],
+      {
+        glow: 1.7
+      }
+    );
   }
 }
 /* a gable roof one metre each way: the ridge runs along x */
@@ -123,7 +136,10 @@ const HOUSE = [
     b.add(G.box, 2, 7, -1, 0.9, 2.6, 0.9, 0x6b6470);
     b.add(G.box, 2, 8.4, -1, 1.15, 0.3, 1.15, 0xf4f7ff);
     /* firewood under the eave, and a small tree somebody has hung with lights */
-    for (let i = 0; i < 5; i++) b.add(G.cylL, -4 + (i % 3) * 0.02, 1 + (i % 3) * 0.42, -1.4 + (i >> 1) * 0.5, 0.2, 1.1, 0.2, 0xa9784c, { rx: 1.57 });
+    for (let i = 0; i < 5; i++)
+      b.add(G.cylL, -4 + (i % 3) * 0.02, 1 + (i % 3) * 0.42, -1.4 + (i >> 1) * 0.5, 0.2, 1.1, 0.2, 0xa9784c, {
+        rx: 1.57
+      });
     if (v) lightTree(b, 4.6, 2.6);
     bulbs(b, -3.9, 3.9, 4.02, 3.56, 11);
     return b;
@@ -178,7 +194,8 @@ const HOUSE = [
       }
     b.add(G.box, 0, 1.6, 3.14, 1.2, 2.4, 0.1, 0x2f6a70);
     b.add(G.sphL, 0, 2.8, 3.14, 0.6, 0.6, 0.08, 0x2f6a70);
-    for (const z of [-1.3, 1.3]) for (const x of [-3.35, 3.35]) win(b, x, 2, z, 0.8, 1.4, x > 0 ? 1 : 3, 0xffb050, 0x7a4a2c);
+    for (const z of [-1.3, 1.3])
+      for (const x of [-3.35, 3.35]) win(b, x, 2, z, 0.8, 1.4, x > 0 ? 1 : 3, 0xffb050, 0x7a4a2c);
     for (const x of [-1, 1]) {
       b.add(G.cylL, x, 1.7, 3.6, 0.05, 0.5, 0.05, 0x5a4030);
       b.add(G.sphL, x, 1.36, 3.6, 0.17, 0.22, 0.17, 0xffa030, { glow: 1.9 });
@@ -205,7 +222,8 @@ const HOUSE = [
       b.add(ROOF, 0, 4.12, 0, 7.9, 2.86, 6.4, 0xeef3fc);
       b.add(G.box, 1.7, 6.4, -0.9, 0.8, 2, 0.8, 0x7a4a42);
       b.add(G.box, 1.7, 7.5, -0.9, 1, 0.26, 1, 0xf4f7ff);
-      for (const x of [-1.9, 1.9]) for (const z of [-2.55, 2.55]) win(b, x, 2.4, z, 1.1, 1.2, z > 0 ? 0 : 2, 0xffbe62, 0xf1eee6);
+      for (const x of [-1.9, 1.9])
+        for (const z of [-2.55, 2.55]) win(b, x, 2.4, z, 1.1, 1.2, z > 0 ? 0 : 2, 0xffbe62, 0xf1eee6);
       win(b, 0, 2.4, -2.55, 1.1, 1.2, 2, 0xffbe62, 0xf1eee6);
       b.add(G.box, 0, 1.8, 2.54, 1.15, 2.2, 0.1, 0x2c4a66);
       for (const x of [-3.15, 3.15]) win(b, x, 2.4, 0, 1.4, 1.1, x > 0 ? 1 : 3, 0xffbe62, 0xf1eee6);
@@ -228,7 +246,8 @@ const HOUSE = [
       b.add(G.sphL, 0, h + 7.6, 0, 0.3, 0.3, 0.3, 0xff4a3a, { glow: 2.2 });
     } else {
       /* the water tower on the roof */
-      for (const x of [-0.8, 0.8]) for (const z of [-0.8, 0.8]) b.add(G.cylL, x + 1.2, h + 1.5, z - 1, 0.1, 1.8, 0.1, 0x4c3a34);
+      for (const x of [-0.8, 0.8])
+        for (const z of [-0.8, 0.8]) b.add(G.cylL, x + 1.2, h + 1.5, z - 1, 0.1, 1.8, 0.1, 0x4c3a34);
       b.add(G.cyl, 1.2, h + 3.1, -1, 1.3, 1.8, 1.3, 0x7a5a44);
       b.add(G.coneL, 1.2, h + 4.5, -1, 1.6, 1.1, 1.6, 0xe8eefa);
     }
@@ -254,7 +273,17 @@ const HOUSE = [
     b.add(G.cyl, 0, 1.5, 0, r, 3, r, 0x9c613c);
     b.add(G.cyl, 0, 0.9, 0, r + 0.06, 0.34, r + 0.06, 0xdcb87e);
     b.add(G.cyl, 0, 1.5, 0, r + 0.05, 0.12, r + 0.05, 0x3a2a26);
-    for (let k = 0; k < 3; k++) b.add(G.cone, 0, 3.75 + k * 0.85, 0, r * (1.5 - k * 0.36), 1.9, r * (1.5 - k * 0.36), k % 2 ? 0xa3843f : 0xb99a55);
+    for (let k = 0; k < 3; k++)
+      b.add(
+        G.cone,
+        0,
+        3.75 + k * 0.85,
+        0,
+        r * (1.5 - k * 0.36),
+        1.9,
+        r * (1.5 - k * 0.36),
+        k % 2 ? 0xa3843f : 0xb99a55
+      );
     b.add(G.sphL, 0, 6.3, 0, 0.3, 0.4, 0.3, 0x6a4a2a);
     b.add(G.box, 0, 1.3, r, 1.2, 2.2, 0.2, 0xffa048, { glow: 1.3 });
     b.add(G.box, r, 1.8, 0, 0.2, 0.8, 0.8, 0xffa048, { glow: 1.3 });
@@ -266,7 +295,9 @@ const HOUSE = [
     b.add(G.coneL, r + 1.8, 0.85, 2, 0.4, 1.1, 0.4, 0xff7a26, { glow: 2.4 });
     for (let i = 0; i < 9; i++) {
       const a = 2.2 + i * 0.36;
-      b.add(G.cylL, Math.cos(a) * (r + 2.6), 0.7, Math.sin(a) * (r + 2.6), 0.1, 1.5, 0.1, 0x6a4a30, { rz: (i % 3) * 0.08 - 0.08 });
+      b.add(G.cylL, Math.cos(a) * (r + 2.6), 0.7, Math.sin(a) * (r + 2.6), 0.1, 1.5, 0.1, 0x6a4a30, {
+        rz: (i % 3) * 0.08 - 0.08
+      });
     }
     return b;
   })
@@ -279,7 +310,9 @@ function lightTree(b, x, z) {
     const u = i / 12,
       r = 1.3 * (1 - u * 0.86),
       a = i * 2.2;
-    b.add(G.sphXL, x + Math.cos(a) * r, 1.35 + u * 3.2, z + Math.sin(a) * r, 0.13, 0.13, 0.13, BULBS[i % 4], { glow: 1.8 });
+    b.add(G.sphXL, x + Math.cos(a) * r, 1.35 + u * 3.2, z + Math.sin(a) * r, 0.13, 0.13, 0.13, BULBS[i % 4], {
+      glow: 1.8
+    });
   }
   b.add(G.sphL, x, 5.1, z, 0.22, 0.22, 0.22, 0xffd070, { glow: 2.4 });
 }
@@ -295,7 +328,17 @@ const TREE = [
       /* snow lies in armfuls on the boughs, not in rings */
       for (let i = 0; i < 3; i++) {
         const q = k * 1.3 + i * 2.09;
-        b.add(G.sphXL, Math.cos(q) * w * 0.46, y - 0.5 + (i % 2) * 0.35, Math.sin(q) * w * 0.46, w * 0.42, 0.34 + w * 0.09, w * 0.42, 0xcbd7f1, { rz: -Math.cos(q) * 0.6, rx: Math.sin(q) * 0.6 });
+        b.add(
+          G.sphXL,
+          Math.cos(q) * w * 0.46,
+          y - 0.5 + (i % 2) * 0.35,
+          Math.sin(q) * w * 0.46,
+          w * 0.42,
+          0.34 + w * 0.09,
+          w * 0.42,
+          0xcbd7f1,
+          { rz: -Math.cos(q) * 0.6, rx: Math.sin(q) * 0.6 }
+        );
       }
     }
     b.add(G.coneL, 0, 9, 0, 0.42, 1.2, 0.42, 0xd6e0f6);
@@ -314,9 +357,13 @@ const TREE = [
     b.add(G.cylL, 0.3, 2.8, 0, 0.26, 5.8, 0.26, 0x8a6a45, { rz: -0.1 });
     for (let i = 0; i < 8; i++) {
       const a = i * 0.79;
-      b.add(G.sphL, 0.6 + Math.cos(a) * 1.4, 5.5 - 0.3 * (i % 2), Math.sin(a) * 1.4, 1.7, 0.16, 0.4, 0x4a7446, { ry: -a, rz: -0.38 });
+      b.add(G.sphL, 0.6 + Math.cos(a) * 1.4, 5.5 - 0.3 * (i % 2), Math.sin(a) * 1.4, 1.7, 0.16, 0.4, 0x4a7446, {
+        ry: -a,
+        rz: -0.38
+      });
     }
-    for (let i = 0; i < 3; i++) b.add(G.sphXL, 0.6 + Math.cos(i * 2) * 0.3, 5.1, Math.sin(i * 2) * 0.3, 0.2, 0.24, 0.2, 0x9a5a34);
+    for (let i = 0; i < 3; i++)
+      b.add(G.sphXL, 0.6 + Math.cos(i * 2) * 0.3, 5.1, Math.sin(i * 2) * 0.3, 0.2, 0.24, 0.2, 0x9a5a34);
   },
   b => {
     b.add(G.sphL, 0, 0.6, 0, 2, 1.4, 1.7, 0x5c6672);
@@ -403,6 +450,7 @@ const BUSH = [
     b.add(G.coneL, 0, 6.6, 0, 1.6, 5, 1.6, 0x5a7a80);
   },
   b => {
+    b.add(G.cylL, 0, 2, 0, 0.3, 4, 0.3, 0x4a3c30);
     b.add(G.sphXL, 0, 4.4, 0, 2.5, 1.4, 2.5, 0x2f5a4a);
     b.add(G.sphXL, 0, 5.4, 0, 1.8, 0.8, 1.8, 0xe2eafa);
   },
@@ -415,6 +463,7 @@ const BUSH = [
     b.add(G.sphXL, 0, 1.5, 0, 1.7, 0.6, 1.4, 0xeaf0fa);
   },
   b => {
+    b.add(G.cylL, 0, 1.4, 0, 0.16, 2.8, 0.16, 0x3b3138);
     b.add(G.sphXL, 0, 3.8, 0, 1.5, 2, 1.5, 0x2f5a4a);
     b.add(G.sphXL, 0, 5.2, 0, 1.2, 0.6, 1.2, 0xe4ecfa);
   },

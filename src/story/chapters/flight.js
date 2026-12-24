@@ -1288,7 +1288,15 @@ export const WORLD = (() => {
     }
     if (V.g && V.g.visible) for (const c of V.who) if (c.root.visible) c.update(dt, 6);
     cam.updateMatrixWorld();
-    SKY.step(dt, cam, S, lit / houses.length, STORY.phase === 'last' || !running ? 0.79 : -Math.PI / 2, ease(top), innerWidth < innerHeight);
+    SKY.step(
+      dt,
+      cam,
+      S,
+      lit / houses.length,
+      STORY.phase === 'last' || !running ? 0.79 : -Math.PI / 2,
+      ease(top),
+      innerWidth < innerHeight
+    );
     weatherStep(SLEIGH.root.position, feel.rush, calm());
     LIGHTMAP.draw();
     homes.step(cam.position);
@@ -1306,7 +1314,12 @@ export const WORLD = (() => {
     feel.bank = damp(feel.bank, clamp(vz * 0.0125 + turn * 0.0042, -0.62, 0.62), 5, dt);
     feel.bend = damp(feel.bend, clamp(vz * 0.02 + turn * 0.004, -0.8, 0.8), 3.4, dt);
     feel.back = damp(feel.back, fast * 5 + Math.abs(feel.bank) * 2.4, 1.8, dt);
-    feel.rush = damp(feel.rush, running && !V.busy ? 0.16 + 0.55 * fast + 0.4 * gust + Math.max(0, -vy) * 0.02 : 0, 1.6, dt);
+    feel.rush = damp(
+      feel.rush,
+      running && !V.busy ? 0.16 + 0.55 * fast + 0.4 * gust + Math.max(0, -vy) * 0.02 : 0,
+      1.6,
+      dt
+    );
     feel.fov = damp(
       feel.fov,
       camMode ? FOV.scene : FOV.fly + fast * 7 + Math.abs(feel.bank) * 5 + clamp(-vy * 0.2, -1.5, 3),
