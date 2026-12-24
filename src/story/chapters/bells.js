@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { late, provide } from '../../core/late.js';
+import { provide } from '../../core/late.js';
 import '../../engine/lod.js'; // evaluation order: the loader awaits that module first
-import { $, Batch, G, IS_TOUCH, MAT, NI, damp } from '../../core/kit.js';
+import { $, Batch, G, MAT, NI, damp } from '../../core/kit.js';
 import { colBox } from '../../core/collision.js';
 import { Vec } from '../../engine/lighting.js';
 import { dom } from '../../world/landmark.js';
@@ -10,15 +10,17 @@ import { player } from '../../player/input.js';
 import { sparkle } from '../../fx/particles.js';
 import { AC, bell, cardBus, ok } from '../../audio/sound.js';
 import { NOTE } from '../../audio/music.js';
+import { byDevice, glyph } from '../../ui/device.js';
 import { ORGW, choirVoice, orgInit, orgNote } from '../../world/choir.js';
-import { STORY, until, wait } from '../clock.js';
+import { STORY, tween, until, wait } from '../clock.js';
 import { MOODT, moodTo } from '../mood.js';
-import { shot, twoShot } from '../camera.js';
+import { shot } from '../camera.js';
 import { hold, release, say } from '../dialogue.js';
 import { spot, unspot } from '../goals.js';
-import { faceChar, faceTo, stand } from '../blocking.js';
+import { closer, converse, stand } from '../blocking.js';
 import { save } from '../save.js';
-import { at } from '../score.js';
+import { at, hohoho } from '../score.js';
+import { WAKE } from '../lamplight.js';
 import { gain } from '../keepsakes.js';
 import { CAST, PROPS } from '../cast.js';
 import { memory } from './memories.js';
@@ -152,10 +154,7 @@ async function ellaTalk() {
   const e = CAST.ella;
   unspot(e.sp);
   hold();
-  faceChar(e.c);
-  e.baseYaw = faceTo(e.c, player.x, player.z);
-  const s = twoShot(player, e.c);
-  shot(s.p, s.l, 1.2);
+  converse(e);
   await wait(0.7);
   if (!STORY.done.ellaMet) {
     await say(
@@ -168,6 +167,7 @@ async function ellaTalk() {
       '听不见，对吧。灯一灭，调子就丢了。他们只剩下张嘴。',
       'No. Nobody can. When the lights went, the tune went with them. They’re only moving their mouths.'
     );
+    closer(e);
     await say(
       'ella',
       '这一排钟记得。可是我教了一辈子的歌，今晚连第一个音都想不起来。',
@@ -186,9 +186,13 @@ async function ellaTalk() {
   await wait(1.5);
   await bellGame();
   await wait(0.4);
+  closer(e, player, 1.6);
   await say('ella', '……想起来了。是这首。每年都是这首。', '…I remember. It’s this one. It’s always been this one.');
-  await memory('voice');
+  await memory('voice', () => converse(e, 0));
   await gain('voice');
+  if (ok()) hohoho();
+  player.happyT = 3;
+  lampBlink();
   await say('you', '呵。……呵呵呵？', 'Ho. …Ho ho ho?');
   await say(
     'glim',
@@ -199,6 +203,22 @@ async function ellaTalk() {
   release();
   save();
   openGoal();
+}
+/* the street lamp closest to you answers, once */
+function lampBlink() {
+  let s = null,
+    bd = 1e9;
+  for (const q of WAKE.src) {
+    const d = Math.hypot(q.p.x - player.x, q.p.z - player.z);
+    if (d < bd) {
+      bd = d;
+      s = q;
+    }
+  }
+  sparkle(s.p.x, s.p.y + 0.4, s.p.z, 14, [1, 0.8, 0.4]);
+  tween(2.2, u => {
+    s.on = Math.sin(Math.PI * Math.min(1, u * 1.6)) * (1 - u);
+  });
 }
 function bellsHome() {
   CAST.ella.quiet = false;
@@ -244,7 +264,11 @@ async function bellGame() {
         '轮到你了 · <em>Your turn</em> <span>' +
         (r + 1) +
         ' / 3</span>' +
-        (IS_TOUCH ? '' : '<small>从左到右，按数字键 1–6 · Keys 1–6, left to right</small>');
+        byDevice({
+          keys: '<small>从左到右，按数字键 1–6 · Keys 1–6, left to right</small>',
+          touch: '',
+          pad: '<small>左右选钟，' + glyph('act') + ' 敲响 · Choose left or right, then ring</small>'
+        });
       queue = [];
       let k = 0,
         bad = false;

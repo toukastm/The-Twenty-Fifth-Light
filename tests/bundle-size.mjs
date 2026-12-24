@@ -6,10 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/* The original card had 2178 kB, 663 compressed. A twentieth of what this one has goes to a second copy of the painting code
+   for the helpers (assets/workshop): a file opened from disk may not load another, and they halve the time she waits. */
 const LIMITS = [
   // [folder, files, kilobytes, kilobytes when compressed]
-  ['dist-card', /\.html$/, 2100, 720],
-  ['dist', /\.(html|js|css)$/, 2100, 740]
+  ['dist-card', /\.html$/, 2300, 815],
+  ['dist', /\.(html|js|css)$/, 2275, 805]
 ];
 
 let failed = false;

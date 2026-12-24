@@ -1,23 +1,7 @@
 import * as THREE from 'three';
 import { late, provide } from '../../core/late.js';
-import {
-  NOISE_SIZE,
-  makeCanvas,
-  makeNoiseFields,
-  noiseFields,
-  texBrick,
-  texClay,
-  texInterior,
-  texLead,
-  texOf,
-  texPaint,
-  texPlaster,
-  texRubble,
-  texSandstone,
-  texSnow,
-  texTimber,
-  textures
-} from '../textures/masonry.js';
+import { NOISE_SIZE, makeCanvas, noiseFields, textures } from '../textures/masonry.js';
+import { toTexture } from '../textures/hang.js';
 const { min } = Math;
 
 /* ---------- Materials: masonry, wood, glass, indoor twins ---------- */
@@ -30,17 +14,14 @@ export const uniforms = {
 };
 export const materialLibrary = {};
 
+/* Soot, rain streaks and settled snow. How much of each is a set of numbers per material, handed over as uniforms, so that
+   every wall in town shares one shader program; only a shuffled tile or the ground needs different code. */
 export function weathered(mat, o = {}) {
-  const shuf = o.shuffle;
-  const grime = o.grime ?? 0.35,
-    streak = o.streak ?? 0.3,
-    snow = o.snow ?? 1,
-    lo = (o.lo ?? 0.5).toFixed(3),
-    hi = (o.hi ?? 0.82).toFixed(3),
-    sc = (o.macro ?? 0.07).toFixed(4);
+  const shuf = o.shuffle,
+    age = { value: new THREE.Vector4(o.grime ?? 0.35, o.streak ?? 0.3, o.snow ?? 1, o.macro ?? 0.07) },
+    cling = { value: new THREE.Vector3(o.lo ?? 0.5, o.hi ?? 0.82, o.vary ?? 1) };
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uSnow = uniforms.uSnow;
-    sh.uniforms.uNoise = uniforms.uNoise;
+    Object.assign(sh.uniforms, { uSnow: uniforms.uSnow, uNoise: uniforms.uNoise, uAge: age, uCling: cling });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;')
       .replace(
@@ -73,19 +54,19 @@ export function weathered(mat, o = {}) {
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 vWP; varying vec3 vWN; uniform float uSnow; uniform sampler2D uNoise; float gSnow;'
+        '#include <common>\nvarying vec3 vWP; varying vec3 vWN; uniform float uSnow; uniform vec4 uAge; uniform vec3 uCling; uniform sampler2D uNoise; float gSnow;'
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         { vec3 an = abs(normalize(vWN)); vec2 q = an.x > an.z ? vWP.zy : vWP.xy; if (an.y > .75) q = vWP.xz;
-          vec4 m1 = texture2D(uNoise, q*${sc}), m2 = texture2D(uNoise, q*vec2(.31,.028)+.37), m3 = texture2D(uNoise, vWP.xz*.43 + vWP.y*.11);
+          vec4 m1 = texture2D(uNoise, q*uAge.w), m2 = texture2D(uNoise, q*vec2(.31,.028)+.37), m3 = texture2D(uNoise, vWP.xz*.43 + vWP.y*.11);
           float g = smoothstep(.35,.75, m1.r), s = smoothstep(.48,.8, m2.g)*(1.0-an.y);
-          diffuseColor.rgb *= mix(1.0, .48, g*${grime.toFixed(3)}) * mix(1.0, .5, s*${streak.toFixed(3)});
-          diffuseColor.rgb *= mix(.8, 1.12, m1.b*${(o.vary ?? 1).toFixed(2)} + ${(0.5 * (1 - (o.vary ?? 1))).toFixed(2)});
+          diffuseColor.rgb *= mix(1.0, .48, g*uAge.x) * mix(1.0, .5, s*uAge.y);
+          diffuseColor.rgb *= mix(.8, 1.12, mix(.5, m1.b, uCling.z));
           float up = normalize(vWN).y + (m3.b-.5)*.42 + (m3.r-.5)*.2;
           ${o.ground ? 'up = .62 + (texture2D(uNoise, vWP.xz*.021).r-.5)*1.1 + (texture2D(uNoise, vWP.xz*.083+.3).b-.5)*.7 + (m3.g-.5)*.3 + (1.0-texture2D(aoMap, vMapUv).r)*.75;' : ''}
-          gSnow = smoothstep(${lo}, ${hi}, up) * smoothstep(0.02,.45,uSnow) * ${snow.toFixed(2)} * (gl_FrontFacing ? 1.0 : 0.0);
+          gSnow = smoothstep(uCling.x, uCling.y, up) * smoothstep(0.02,.45,uSnow) * uAge.z * (gl_FrontFacing ? 1.0 : 0.0);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86,.9,.97), gSnow); }`
       )
       .replace(
@@ -107,17 +88,24 @@ export function weathered(mat, o = {}) {
           : '#include <normal_fragment_maps>') + '\n normal = normalize(mix(normal, nonPerturbedNormal, gSnow*.8));'
       );
   };
-  mat.customProgramCacheKey = () => 'weather' + [grime, streak, snow, lo, hi, sc, o.vary, shuf, o.ground].join();
+  mat.customProgramCacheKey = () => 'weather' + [shuf, !!o.ground].join();
   return mat;
 }
 
-/** snow-crystal glitter: each ~1 cm cell is a tiny mirror that flashes when it faces the viewer */
-export const GLINT_GLSL = `vec3 glint(vec3 P, float k){ float d = distance(cameraPosition, P); if (d > 34.0) return vec3(0.0); vec3 c = floor(P*95.0), r = fract(sin(vec3(dot(c,vec3(127.1,311.7,74.7)),dot(c,vec3(269.5,183.3,246.1)),dot(c,vec3(113.5,271.9,124.6))))*43758.5453)*2.0-1.0;
-  float g = smoothstep(.9965,1.0,dot(normalize(r), normalize(cameraPosition-P)))*(1.0-smoothstep(12.0,34.0,d)); vec3 L = vec3(.25);
+/** snow-crystal glitter. Each cell of a fine lattice holds one crystal, a tiny mirror that flashes when it stands right
+    between the eye and the moon. The lattice coarsens with distance, two sizes at a time and always blended, so a flash
+    is never smaller than a pixel: it lights and dies as you walk, and does not boil */
+export const SPARKLE_GLSL = `
+  float crystals(vec2 p, float s, vec3 V){ vec2 c = floor(p/s), f = p/s-c-.5; vec3 r = fract(sin(vec3(dot(c,vec2(127.1,311.7)),dot(c,vec2(269.5,183.3)),dot(c,vec2(113.5,271.9))))*43758.5453);
+    f += (r.xy-.5)*.5; vec3 m = normalize(vec3(r.x*2.0-1.0,.35+r.z*.9,r.y*2.0-1.0)); return smoothstep(.984,.998,dot(m,V))*exp(-dot(f,f)*22.0); }
+  float sparkle(vec3 P){ vec3 V = cameraPosition-P; float d = length(V); if (d > 55.0) return 0.0; V /= d; float l = log2(max(d*.0036,.007)/.007), k = floor(l); l -= k; k = .007*exp2(k);
+    vec3 H = normalize(V+vec3(-.44,.62,.65)); return (mix(crystals(P.xz+P.y*.7,k,H),crystals(P.xz+P.y*.7,k*2.0,H),l))*(1.0-smoothstep(22.0,55.0,d))*smoothstep(.03,.22,V.y+.05); }`;
+export const GLINT_GLSL = `${SPARKLE_GLSL}
+  vec3 glint(vec3 P, float k){ vec3 L = vec3(.25);
   #if NUM_DIR_LIGHTS > 0
     L += directionalLights[0].color;
   #endif
-  return g*k*L; }`;
+  return sparkle(P)*k*L; }`;
 export const standardMaterial = p => new THREE.MeshStandardMaterial(p);
 export const pbrMaterial = (t, p = {}) =>
   standardMaterial({
@@ -165,7 +153,7 @@ export function indoorPatch(m, base, key) {
         `#include <emissivemap_fragment>\n { vec3 wn = inverseTransformDirection(normal, viewMatrix); totalEmissiveRadiance += diffuseColor.rgb*vec3(1.0,.74,.5)*uIndoor*(.17+.05*wn.y+.04*wn.x+.025*wn.z); }`
       );
   };
-  m.customProgramCacheKey = () => 'indoor' + key;
+  m.customProgramCacheKey = () => 'indoor' + (base ? key : ''); // without a base the code is always the same
   return m;
 }
 const EMITTERS = new Set([
@@ -192,27 +180,36 @@ export function indoorMat(k) {
   const m = d.mat.clone();
   m.alphaToCoverage = d.mat.alphaToCoverage;
   m.allowOverride = d.mat.allowOverride;
-  return (d.indoor = indoorPatch(m, d.mat.onBeforeCompile, k + d.mat.customProgramCacheKey()));
+  return (d.indoor = indoorPatch(m, d.mat.onBeforeCompile, d.mat.customProgramCacheKey()));
 }
 
 /** light-emitting glass: uGlow (night factor) × a slow candle flicker that differs per window */
 export const windowGlow = (mat, amt, flick) => {
+  const pane = { value: new THREE.Vector2(amt, flick) };
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { uGlow: uniforms.uGlow, uTime: uniforms.uTime, uFlicker: uniforms.uFlicker });
+    Object.assign(sh.uniforms, {
+      uGlow: uniforms.uGlow,
+      uTime: uniforms.uTime,
+      uFlicker: uniforms.uFlicker,
+      uPane: pane
+    });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
         vP = floor((modelMatrix * vec4(position,1.0)).xyz*.5);`
     );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vP; uniform float uGlow,uTime,uFlicker;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vP; uniform float uGlow,uTime,uFlicker; uniform vec2 uPane;'
+      )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        { float ph = dot(vP, vec3(1.7,2.9,4.3)); float f = 1.0 + uFlicker*${flick.toFixed(3)}*(sin(uTime*2.1+ph)+.6*sin(uTime*5.3+ph*1.7)+.4*sin(uTime*11.0+ph*.6)); totalEmissiveRadiance *= uGlow*f*${amt.toFixed(2)}; }`
+        { float ph = dot(vP, vec3(1.7,2.9,4.3)); float f = 1.0 + uFlicker*uPane.y*(sin(uTime*2.1+ph)+.6*sin(uTime*5.3+ph*1.7)+.4*sin(uTime*11.0+ph*.6)); totalEmissiveRadiance *= uGlow*f*uPane.x; }`
       );
   };
-  mat.customProgramCacheKey = () => 'glow' + amt + flick;
+  mat.customProgramCacheKey = () => 'glow';
   return mat;
 };
 
@@ -227,7 +224,10 @@ export function makeMaterials(maxAniso) {
     id.data[i * 4 + 3] = 255;
   }
   ng.putImageData(id, 0, 0);
-  uniforms.uNoise.value = texOf(nc, false, 4);
+  const noise = (uniforms.uNoise.value = toTexture(''));
+  noise.image = nc;
+  noise.anisotropy = 4;
+  noise.needsUpdate = true;
   for (const t of Object.values(textures)) for (const x of Object.values(t)) x.anisotropy = min(maxAniso, 12);
   const D = (k, mat, o = {}) => {
     mat.name = k;
@@ -421,68 +421,6 @@ export function makeMaterials(maxAniso) {
     { cast: false }
   );
 }
-export const TEXTURE_JOBS = [
-  ['Weaving noise fields', makeNoiseFields],
-  [
-    'Firing red brick',
-    () =>
-      texBrick(
-        'brickRed',
-        [
-          [158, 74, 52],
-          [146, 66, 46],
-          [172, 88, 62],
-          [134, 58, 44],
-          [164, 80, 50],
-          [150, 62, 48]
-        ],
-        [158, 149, 136],
-        1
-      )
-  ],
-  [
-    'Firing brown brick',
-    () =>
-      texBrick(
-        'brickBrown',
-        [
-          [104, 66, 56],
-          [92, 58, 52],
-          [118, 74, 60],
-          [84, 54, 50],
-          [110, 62, 52],
-          [98, 70, 62]
-        ],
-        [146, 138, 128],
-        2
-      )
-  ],
-  ['Cutting sandstone', texSandstone],
-  [
-    'Laying rubble',
-    () =>
-      texRubble(
-        'rubble',
-        8,
-        [
-          [150, 138, 120],
-          [134, 124, 110],
-          [164, 148, 124],
-          [120, 112, 104],
-          [156, 132, 108]
-        ],
-        7,
-        21
-      )
-  ],
-  ['Trowelling plaster', texPlaster],
-  ['Hewing oak', texTimber],
-  ['Brushing paint', texPaint],
-  ['Firing roof tiles', texClay],
-  ['Packing snow', texSnow],
-  ['Beating lead', texLead],
-  ['Lighting rooms', texInterior]
-];
 
 /* reached from modules that load before this one */
 provide({

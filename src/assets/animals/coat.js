@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import {
   CM,
   S,
@@ -103,6 +102,11 @@ function probe(A, c, u, s, q) {
 }
 
 export function makeCanvas(w, h) {
+  if (typeof document === 'undefined') {
+    const c = new OffscreenCanvas(w, h);
+    c.getContext('2d', { willReadFrequently: true }); // the first asking decides: these pixels are wanted back
+    return c;
+  }
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -513,16 +517,17 @@ export class Builder {
         else this.i.push(a, c, b, a, d, c);
       }
   }
-  geometry() {
-    const G = new THREE.BufferGeometry();
-    G.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    G.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-    G.setAttribute('uv', new THREE.Float32BufferAttribute(this.t, 2));
-    G.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
-    G.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4));
-    G.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
-    G.setIndex(this.i);
-    return G;
+  arrays() {
+    const F = (list, size, T = Float32Array) => ({ array: new T(list), size });
+    return {
+      position: F(this.p, 3),
+      normal: F(this.n, 3),
+      uv: F(this.t, 2),
+      color: F(this.c, 3),
+      skinIndex: F(this.si, 4, Uint16Array),
+      skinWeight: F(this.sw, 4),
+      index: F(this.i, 1, this.p.length / 3 > 65535 ? Uint32Array : Uint16Array)
+    };
   }
 }
 
@@ -1064,9 +1069,7 @@ export function buildCollar(A) {
       );
     }
   B.grid(first, nu, prof.length - 1);
-  const strap = B.geometry();
-  strap.deleteAttribute('skinIndex');
-  strap.deleteAttribute('skinWeight');
+  const { skinIndex: _i, skinWeight: _w, ...strap } = B.arrays(); // it hangs on one bone
   const [top, topD] = at(nu / 2, 0, th),
     [bot] = at(0, 0, th),
     [side, sideD] = at(Math.round(nu * 0.28), 0, th);

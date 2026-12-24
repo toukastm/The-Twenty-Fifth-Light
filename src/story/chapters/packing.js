@@ -23,21 +23,24 @@ import { OWN_MAX, STORY, clip, tween, wait } from '../clock.js';
 import { LIT, WAVE, moodSet } from '../mood.js';
 import { SC, shot } from '../camera.js';
 import { fade, fadeEl, hold, say } from '../dialogue.js';
-import { putPlayer, walkTo } from '../blocking.js';
+import { closer, converse, putPlayer, walkTo } from '../blocking.js';
+import { CAST } from '../cast.js';
 import { save } from '../save.js';
 import { WISHES } from '../script-lines.js';
+import { layer } from '../../ui/layers.js';
 import { music, rnd } from '../score.js';
 import { dress } from '../wardrobe.js';
 import { GL } from '../glim.js';
-import { placeSleigh } from './prologue.js';
+import { bookMake, giftTag, placeSleigh } from './prologue.js';
 import { FAWN } from './fawn.js';
 import { RIG, rigMake } from './bells.js';
 import { RINGL, ringMake } from './gazebo.js';
-import { crowd, gather, scatter } from './star.js';
+import { comeForward, crowd, gather, scatter } from './star.js';
 
 /* ---------- what goes in the sack ----------
    The form opens with whatever was chosen before, in the same order, and every change is kept as a draft. */
 const pickEl = $('#wishpick');
+layer(pickEl, { z: 24 }); // three things have to go in before it can be put away
 function wishPick() {
   return new Promise(r => {
     const sel = STORY.bless
@@ -45,12 +48,12 @@ function wishPick() {
       .filter(i => i >= 0)
       .slice(0, 3);
     pickEl.innerHTML =
-      '<div class="sheet"><h3>往袋子里装什么？<small>What goes into the sack?</small></h3><p class="tip">选三样，带给全世界<br><small>Choose three things to bring to the whole world</small></p><div class="chips">' +
+      '<div class="sheet night"><h3>往袋子里装什么？<small>What goes into the sack?</small></h3><p class="tip">选三样，带给全世界<small>Choose three things to bring to the whole world</small></p><div class="chips">' +
       WISHES.map(
         (w, i) => '<button type="button" data-i="' + i + '"><b>' + w.zh + '</b><small>' + w.en + '</small></button>'
       ).join('') +
       '</div>' +
-      '<p class="line">&nbsp;</p><label>也可以自己写一句（不写也没关系）<small>Or add a line of your own (optional)</small><input type="text" autocomplete="off" enterkeyhint="done"></label><button type="button" class="ok" disabled>装好了 · Pack the sack</button></div>';
+      '<p class="line">&nbsp;</p><label>也可以自己写一句（不写也没关系）<small>Or add a line of your own (optional)</small><input type="text" autocomplete="off" enterkeyhint="done"></label><button type="button" class="ok plate" disabled>装好了 · Pack the sack</button></div>';
     pickEl.hidden = false;
     const okb = pickEl.querySelector('.ok'),
       inp = pickEl.querySelector('input'),
@@ -147,7 +150,9 @@ export function litTown() {
   ringMake();
   RINGL.s = [1, 1, 1, 1, 1];
   placeSleigh();
+  bookMake();
   gather();
+  comeForward();
   for (const n of crowd) n.c.gaze = 0;
   putPlayer(0, 7.7, 0);
   dress('santa');
@@ -157,7 +162,7 @@ function readySleigh() {
   SLEIGH.root.visible = true;
   SLEIGH.snow.visible = false;
   SLEIGH.seat.position.set(0, 0.6, 0.42);
-  SLEIGH.reins.visible = true;
+  SLEIGH.reins.visible = SLEIGH.load.visible = true;
   for (const l of SLEIGH.lamps) l.visible = true;
   SLEIGH.team.forEach((d, i) => {
     d.g.visible = true;
@@ -171,6 +176,8 @@ async function packing(from = 'packing') {
   STORY.phase = 'lit';
   if (from === 'packing') {
     save('packing');
+    converse(CAST.bei, 1.4);
+    await wait(0.5);
     await say(
       'bei',
       '信都在这儿了。不过我看了一路，全世界的人想要的，其实差不多就是那么几样。',
@@ -185,18 +192,37 @@ async function packing(from = 'packing') {
       STORY.bless.map(i => WISHES.find(q => q.id === i).en).join(', ') + '. …Right. Addressed to: the whole world.'
     );
     await say('bei', '寄件人那一栏呢？', 'And the sender?');
-    sparkle(player.x + 0.35, player.y + 1.1, player.z + 0.3, 14, [1, 0.86, 0.5]);
-    await wait(0.7);
+    /* the tag comes out of the pocket by itself, and it can be read */
+    const tag = giftTag(false),
+      f = player.yaw,
+      sx = Math.sin(f),
+      sz = Math.cos(f),
+      p0 = new Vec(player.x + sx * 0.36, P.baseShow + 0.7, player.z + sz * 0.36),
+      p1 = new Vec(player.x + sx * 0.62, P.baseShow + 1.12, player.z + sz * 0.62);
+    tag.rotation.y = f;
+    tag.scale.setScalar(0.01);
+    sparkle(p0.x, p0.y + 0.2, p0.z, 14, [1, 0.86, 0.5]);
+    shot(new Vec(player.x + sx * 2.3 + sz * 0.5, P.baseShow + 1.4, player.z + sz * 2.3 - sx * 0.5), p1, 1.2, {
+      sway: 0.012
+    });
+    tween(1.3, k => {
+      tag.position.lerpVectors(p0, p1, k);
+      tag.scale.setScalar(Math.max(0.01, k));
+    });
+    await wait(2.2);
     await say(
       'zhou',
       '你口袋里那张小卡片。字回来了：“来自：圣诞老人。”',
       'That little tag in your pocket. The writing has come back. “From: Santa Claus.”'
     );
+    tag.away();
+    converse(CAST.zhou, 1.4);
     await say('zhou', '全世界？只有一个晚上，来得及吗？', 'The whole world, though? In a single night? Is there time?');
+    closer(CAST.chen, player, 1.6);
+    await wait(0.6);
     await say('chen', '来得及。这一夜，已经还回来了。', 'There’s time. The night has been given back.');
   }
-  const r = SLEIGH.root,
-    x = -9.2,
+  const x = -9.2,
     z = 13.6;
   shot(new Vec(-4.4, 2.4, 20.6), new Vec(x + 1, 1.3, z), from === 'packing' ? 1.8 : 0);
   await wait(1);
@@ -205,7 +231,7 @@ async function packing(from = 'packing') {
   for (let k = 0; k < 5; k++) sparkle(x + rnd(-1, 1), 1 + rnd(0, 1), z + rnd(-1.6, 1.6), 16, [0.95, 0.97, 1]);
   SLEIGH.snow.visible = false;
   SLEIGH.seat.position.set(0, 0.6, 0.42);
-  SLEIGH.reins.visible = true;
+  SLEIGH.reins.visible = SLEIGH.load.visible = true;
   for (const l of SLEIGH.lamps) l.visible = true;
   for (const [i, d] of SLEIGH.team.entries()) {
     d.g.visible = true;

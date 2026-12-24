@@ -2,19 +2,23 @@ import * as THREE from 'three';
 import { late, provide } from '../../core/late.js';
 import { RECIPIENT } from '../../config/card.js';
 import '../../engine/lod.js'; // evaluation order: the loader awaits that module first
-import { $, Batch, G, IS_SMALL, IS_TOUCH, MAT, TAU, angWrap, clamp, damp, lerp, mulberry32 } from '../../core/kit.js';
+import { $, Batch, G, IS_SMALL, MAT, TAU, angWrap, clamp, damp, lerp, mulberry32 } from '../../core/kit.js';
 import { scene } from '../../world/map.js';
-import { canvas, graphicsMode, perf, renderer } from '../../engine/renderer.js';
+import { canvas, perf, renderer } from '../../engine/renderer.js';
 import { A, Vec } from '../../engine/lighting.js';
 import { canvasTex } from '../../world/christmas-tree.js';
 import { CHARS, Char } from '../../characters/character.js';
 import { joy, keys, player } from '../../player/input.js';
-import { ADD_MAT, SOFT_MAT, _fy, pointPool } from '../../fx/particles.js';
+import { ADD_MAT, _fy } from '../../fx/particles.js';
+import { calm } from '../../ui/prefs.js';
 import { cardBus, cel, jingle, noise, ok, sfxBus, tone } from '../../audio/sound.js';
 import { NOTE, musicUI, toggleMute } from '../../audio/music.js';
 import { RUNNER_TIPS, SLEIGH } from '../../spectacle/sleigh.js';
+import { DUST_MAT, mkRibbon, ribbonStep } from '../../spectacle/trails.js';
 import { _sq, _sv, gallop, reinsUpdate, seatWorld, sleighPose } from '../../spectacle/spectacle.js';
-import { STORY, ease, esc, marks, tween, until, wait } from '../clock.js';
+import { byDevice, glyph, onDevice } from '../../ui/device.js';
+import { STORY, ease, esc, tween, until, wait } from '../clock.js';
+import { compileFor } from '../../engine/post/pipeline.js';
 import { altCam, setAlt } from '../stage.js';
 import { bars, cap, capEl, fade, ffEl } from '../dialogue.js';
 import { save } from '../save.js';
@@ -22,6 +26,13 @@ import { LANDS, WISHES } from '../script-lines.js';
 import { at, chord, glimSound, hohoho, rnd } from '../score.js';
 import { _gv } from '../glim.js';
 import { CAST } from '../cast.js';
+import { letters } from '../world/name.js';
+import { SKY, W as LIGHT } from '../world/air.js';
+import { LIGHTMAP } from '../world/light.js';
+import { buildLand, farCountries, makeGround } from '../world/land.js';
+import { EXT, buildHomes, buildPanes, buildSmoke } from '../world/homes.js';
+import { buildWeather, weatherStep } from '../world/weather.js';
+import { Motes } from '../world/motes.js';
 
 /* =====================================================================================
    chapter five: the whole world. Its houses stand where the strokes of one name would fall.
@@ -35,17 +46,14 @@ export const WORLD = (() => {
     DZ = 0,
     W = 0,
     X0 = 0,
-    chars = [],
     lands = [],
-    litA = [],
     lit = 0,
-    pts,
+    homes,
+    panes,
+    smoke,
     sparks,
     gifts = [],
-    moonW,
-    hemiW,
     glowW,
-    skyW,
     running = false,
     sx = 0,
     sy = 0,
@@ -54,334 +62,22 @@ export const WORLD = (() => {
     vy = 0,
     speed = 14,
     tunei = 0,
-    thrown = 0,
     cool = 0,
-    spV,
-    spI = 0,
-    top = 0,
-    end = 0;
-  const H = 300,
-    SP = 13.6;
-  const MATW = new THREE.MeshLambertMaterial({ vertexColors: true });
-  MATW.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float glow;attribute float aLit;varying float vGlow;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow=glow*aLit;');
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vGlow;')
-      .replace(
-        '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vGlow*1.35;'
-      );
-  };
-  /* read the name off a canvas: which metres of the ground belong to a letter.
-    A name of several words stands in rows, one word under the other, so it stays large on a narrow screen;
-    a short one keeps a real word space. Spaces never become a land of their own. */
-  function rowsOf(text) {
-    const w = text.normalize('NFC').trim().split(/\s+/),
-      len = a => marks(a.join('')).length,
-      n = len(w);
-    if (w.length < 2 || n < 8) return [w.join(' ')];
-    const R = Math.min(w.length, n > 21 ? 3 : 2);
-    let best = null,
-      bl = 1e9;
-    const go = (i, left, out) => {
-      if (left === 1) {
-        const o = [...out, w.slice(i).join(' ')],
-          m = Math.max(...o.map(s => marks(s).length));
-        if (m < bl) {
-          bl = m;
-          best = o;
-        }
-        return;
-      }
-      for (let j = i + 1; j <= w.length - left + 1; j++) go(j, left - 1, [...out, w.slice(i, j).join(' ')]);
-    };
-    go(0, R, []);
-    return best;
-  }
-  function letters(text) {
-    const rows = rowsOf(text),
-      c = document.createElement('canvas');
-    let px = 320,
-      g = c.getContext('2d', { willReadFrequently: true });
-    const FONT = p => 'bold ' + p + 'px Georgia,"Songti SC","Noto Serif CJK SC","STSong",serif';
-    const lay = p => {
-      g.font = FONT(p);
-      return rows.map(r => {
-        let x = 0;
-        const ch = [];
-        for (const q of marks(r)) {
-          if (!q.trim()) {
-            x += p * 0.34;
-            continue;
-          }
-          const w = g.measureText(q).width;
-          ch.push({ q, x, w });
-          x += w + p * 0.16;
-        }
-        return { ch, w: Math.max(1, x - p * 0.16) };
-      });
-    };
-    let L = lay(px),
-      total = Math.max(...L.map(r => r.w));
-    if (total > 7000) {
-      px = Math.max(90, Math.floor((px * 7000) / total));
-      L = lay(px);
-      total = Math.max(...L.map(r => r.w));
-    }
-    const pitch = px * 1.1;
-    c.width = Math.ceil(total + 40);
-    c.height = Math.ceil(px * 1.5 + pitch * (rows.length - 1));
-    g = c.getContext('2d', { willReadFrequently: true });
-    g.font = FONT(px);
-    g.textBaseline = 'alphabetic';
-    g.fillStyle = '#fff';
-    L.forEach((r, i) => {
-      r.o = 20 + (total - r.w) / 2;
-      for (const h of r.ch) g.fillText(h.q, r.o + h.x, px * 1.08 + i * pitch);
-    });
-    const d = g.getImageData(0, 0, c.width, c.height).data;
-    let y0 = c.height,
-      y1 = 0;
-    for (let y = 0; y < c.height; y++)
-      for (let q = 0; q < c.width; q += 3)
-        if (d[(y * c.width + q) * 4 + 3] > 128) {
-          if (y < y0) y0 = y;
-          if (y > y1) y1 = y;
-        }
-    const half = [150, 262, 372][rows.length - 1],
-      k = (half * 2) / Math.max((60 * px) / 320, y1 - y0),
-      Wm = c.width * k,
-      main = L.reduce((a, r) => (r.w > a.w ? r : a));
-    return {
-      rows,
-      half,
-      list: main.ch.map(h => h.q),
-      spans: main.ch.map(h => [(main.o + h.x) * k - Wm / 2, (main.o + h.x + h.w) * k - Wm / 2]),
-      W: Wm,
-      k,
-      at: (wx, wz) => {
-        const q = Math.round((wx + Wm / 2) / k),
-          y = Math.round(wz / k + (y0 + y1) / 2);
-        return q >= 0 && y >= 0 && q < c.width && y < c.height && d[(y * c.width + q) * 4 + 3] > 128;
-      }
-    };
-  }
+    breath,
+    trails,
+    top = 0;
+  const SP = 13.6;
+  /* the lens: wide while the sleigh is under way, a little longer when people are being looked at */
+  const FOV = { fly: 59, scene: 52 },
+    GOLD = [1, 0.84, 0.46],
+    EMBER = [1, 0.6, 0.34],
+    PALE = [0.92, 0.94, 1];
   const landOf = x => {
     for (let i = 0; i < lands.length; i++)
       if (x < lands[i].x1 + (i + 1 < lands.length ? (lands[i + 1].x0 - lands[i].x1) / 2 : 1e9)) return i;
     return lands.length - 1;
   };
-  const PAL = [
-    [0xdfe8fb, 0xb9c8ea],
-    [0x49655f, 0x2d4a55],
-    [0xc99f6b, 0xa97a52],
-    [0xd5e0ee, 0x8fa6b4],
-    [0x59607c, 0x41465f],
-    [0x8d8a4e, 0x6b6238]
-  ];
-  /* one set of houses per land: [near variant, other variant] */
-  const HOUSE = [
-    () =>
-      [0, 1].map(v => {
-        const b = new Batch();
-        b.add(G.box, 0, 2.1, 0, 6.4, 4.2, 5.4, v ? 0x7d5238 : 0x93643f);
-        b.add(G.box, 0, 0.5, 0, 6.7, 1, 5.7, 0x8f939e);
-        b.add(G.prism, 0, 4.1, 0, 8.4, 3.6, 7, 0x5c3b2c);
-        b.add(G.prism, 0, 4.55, 0, 8.8, 3.7, 7.2, 0xf1f5ff);
-        for (const x of [-1.7, 0, 1.7])
-          for (const z of [-2.75, 2.75]) b.add(G.box, x, 2.3, z, 1, 1.2, 0.1, 0xffc46a, { glow: 1.5 });
-        for (const x of [-3.25, 3.25]) b.add(G.box, x, 2.3, 0, 0.1, 1.2, 1.6, 0xffc46a, { glow: 1.5 });
-        b.add(G.box, 0, 5.2, 3.4, 1.1, 1, 0.5, 0xffc46a, { glow: 1.3 });
-        b.add(G.box, 2, 7, -1, 0.9, 2.6, 0.9, 0x77727c);
-        b.add(G.box, 2, 8.4, -1, 1.1, 0.3, 1.1, 0xf4f7ff);
-        return b.geo();
-      }),
-    () =>
-      [0, 1].map(v => {
-        const b = new Batch(),
-          L = v ? 8.4 : 6.6;
-        b.add(G.box, 0, 2, 0, L, 4, 5, 0xe9ebe6);
-        b.add(G.box, 0, 0.35, 0, L + 0.8, 0.7, 5.8, 0x6d747a);
-        b.add(G.prism, 0, 3.9, 0, L + 1.6, 2.1, 7, 0x2e343e);
-        for (const s of [-1, 1]) {
-          b.add(G.box, s * (L / 2 + 0.65), 4.5, 3.2, 0.5, 0.5, 1, 0x2e343e, { rx: -0.5 });
-          b.add(G.box, s * (L / 2 + 0.65), 4.5, -3.2, 0.5, 0.5, 1, 0x2e343e, { rx: 0.5 });
-          b.add(G.box, s * L * 0.5, 3.2, 0, 0.3, 3.6, 5.2, 0xe9ebe6);
-        }
-        b.add(G.prism, 0, 4.35, 0, L + 0.6, 1.75, 5, 0xdce4f2);
-        for (const x of [-2, 0, 2]) b.add(G.box, x, 1.9, 2.55, 1.1, 1.8, 0.1, 0xffb860, { glow: 1.4 });
-        b.add(G.box, 0, 2, -2.55, 3.4, 1.4, 0.1, 0xffb860, { glow: 1.2 });
-        for (const x of [-L / 2 + 0.5, L / 2 - 0.5]) {
-          b.add(G.sphL, x, 3, 3.2, 0.5, 0.6, 0.5, 0xff3b2a, { glow: 1.8 });
-          b.add(G.box, x, 2.2, 3.2, 0.16, 0.5, 0.16, 0xffcf5a, { glow: 1 });
-        }
-        return b.geo();
-      }),
-    () =>
-      [0, 1].map(v => {
-        const b = new Batch();
-        b.add(G.box, 0, 2, 0, 6.6, 4, 6.2, 0xd9b27c);
-        b.add(G.box, 0, 4.1, 0, 7, 0.4, 6.6, 0xc79a64);
-        if (!v) {
-          b.add(G.cyl, 0, 4.6, 0, 2.4, 0.9, 2.4, 0xe4c694);
-          b.add(G.hemi, 0, 5, 0, 2.5, 2.6, 2.5, 0x4f9c9a);
-          b.add(G.sphL, 0, 7.8, 0, 0.3, 0.5, 0.3, 0xf2c14e, { glow: 0.8 });
-        } else {
-          b.add(G.box, 1.4, 5.5, 1, 3, 2.6, 3.2, 0xe0bd88);
-          for (const x of [-3, 3]) for (const z of [-2.8, 2.8]) b.add(G.box, x, 4.6, z, 0.6, 0.8, 0.6, 0xc79a64);
-        }
-        for (const x of [-1.9, 0, 1.9])
-          for (const z of [-3.15, 3.15]) {
-            b.add(G.box, x, 1.9, z, 0.9, 1.5, 0.1, 0xffb45a, { glow: 1.5 });
-            b.add(G.sphL, x, 2.65, z, 0.45, 0.45, 0.06, 0xffb45a, { glow: 1.5 });
-          }
-        for (const z of [-1.3, 1.3])
-          for (const x of [-3.35, 3.35]) b.add(G.box, x, 2, z, 0.1, 1.4, 0.8, 0xffb45a, { glow: 1.5 });
-        return b.geo();
-      }),
-    () =>
-      [0, 1].map(v => {
-        const b = new Batch();
-        if (v) {
-          b.add(G.cylT, 0, 5, 0, 2, 10, 2, 0xf4f2ee);
-          for (const y of [2, 5, 8]) b.add(G.cyl, 0, y, 0, 1.95 - y * 0.03, 1, 1.95 - y * 0.03, 0xc23b34);
-          b.add(G.cyl, 0, 10.4, 0, 1.5, 1.4, 1.5, 0xffe29a, { glow: 2 });
-          b.add(G.cone, 0, 11.8, 0, 1.9, 1.5, 1.9, 0x8e2a28);
-          b.add(G.box, 2.6, 1.3, 0, 3, 2.6, 3.4, 0xb33a32);
-          b.add(G.prism, 2.6, 2.6, 0, 3.8, 1.6, 4, 0xf0f4fb);
-          b.add(G.box, 2.6, 1.4, 1.75, 1, 1, 0.1, 0xffc46a, { glow: 1.5 });
-        } else {
-          b.add(G.box, 0, 2.2, 0, 6.2, 3.2, 5, 0xb33a32);
-          for (const x of [-2.6, 2.6]) for (const z of [-2, 2]) b.add(G.cylL, x, 0.2, z, 0.18, 1.8, 0.18, 0x5a4636);
-          b.add(G.prism, 0, 3.75, 0, 7.6, 2.9, 6.2, 0x343b46);
-          b.add(G.prism, 0, 4.2, 0, 7.8, 2.8, 6.3, 0xeef3fc);
-          for (const x of [-1.9, 0, 1.9])
-            for (const z of [-2.55, 2.55]) {
-              b.add(G.box, x, 2.3, z, 1.25, 1.35, 0.06, 0xf6f4ee);
-              b.add(G.box, x, 2.3, z * 1.01, 0.95, 1.05, 0.1, 0xffc46a, { glow: 1.5 });
-            }
-          b.add(G.box, -3.15, 2.2, 0, 0.1, 1.1, 1.4, 0xffc46a, { glow: 1.5 });
-          b.add(G.box, 3.15, 2.2, 0, 0.1, 1.1, 1.4, 0xffc46a, { glow: 1.5 });
-        }
-        return b.geo();
-      }),
-    () =>
-      [0, 1].map(v => {
-        const b = new Batch(),
-          h = v ? 13 : 21,
-          w = v ? 7.4 : 6;
-        b.add(G.box, 0, h / 2, 0, w, h, w, v ? 0x55607e : 0x454d6b);
-        b.add(G.box, 0, h + 0.3, 0, w + 0.4, 0.6, w + 0.4, 0x39405a);
-        if (!v) {
-          b.add(G.box, 0, h + 2, 0, w * 0.6, 3, w * 0.6, 0x4b5474);
-          b.add(G.cylL, 0, h + 5, 0, 0.1, 4, 0.1, 0x8a90a8);
-          b.add(G.sphL, 0, h + 7, 0, 0.3, 0.3, 0.3, 0xff5a4a, { glow: 2 });
-        } else b.add(G.box, 0, h + 0.7, 0, w, 0.3, w, 0xe8eefa);
-        for (let y = 2; y < h - 1; y += 2.3)
-          for (const q of [-1, 0, 1]) {
-            const s = (w / 3.2) * q;
-            for (const [x, z, a, c] of [
-              [s, w / 2 + 0.05, 1.1, 0.1],
-              [s, -w / 2 - 0.05, 1.1, 0.1],
-              [w / 2 + 0.05, s, 0.1, 1.1],
-              [-w / 2 - 0.05, s, 0.1, 1.1]
-            ])
-              if ((Math.round(y * 7 + q * 5 + x * 3 + z) & 3) !== 1)
-                b.add(G.box, x, y, z, a, 1.25, c, (y + q) % 2 < 1 ? 0xffd48a : 0xffc06a, { glow: 1.4 });
-          }
-        return b.geo();
-      }),
-    () =>
-      [0, 1].map(v => {
-        const b = new Batch(),
-          r = v ? 2.5 : 3.2;
-        b.add(G.cyl, 0, 1.5, 0, r, 3, r, 0xa56a42);
-        b.add(G.cyl, 0, 1.2, 0, r + 0.06, 0.5, r + 0.06, 0xe2c28a);
-        b.add(G.cone, 0, 4.3, 0, r * 1.45, 3, r * 1.45, 0xb99a55);
-        b.add(G.box, 0, 1.3, r, 1.2, 2.2, 0.2, 0xffae55, { glow: 1.5 });
-        b.add(G.box, r, 1.7, 0, 0.2, 0.8, 0.8, 0xffae55, { glow: 1.4 });
-        b.add(G.box, -r, 1.7, 0, 0.2, 0.8, 0.8, 0xffae55, { glow: 1.4 });
-        b.add(G.sphL, r + 1.6, 0.4, 2, 0.5, 0.6, 0.5, 0xff8a3a, { glow: 1.8 });
-        return b.geo();
-      })
-  ];
-  const TREE = [
-    () => {
-      const b = new Batch();
-      b.add(G.cylL, 0, 1, 0, 0.35, 2, 0.35, 0x4b3326);
-      for (let k = 0; k < 3; k++) {
-        b.add(G.coneL, 0, 3 + k * 2.1, 0, 2.5 - k * 0.6, 3.2, 2.5 - k * 0.6, 0x244d3f);
-        b.add(G.coneL, 0, 3.5 + k * 2.1, 0, 2.1 - k * 0.55, 2.4, 2.1 - k * 0.55, 0xe7eefc);
-      }
-      return b.geo();
-    },
-    () => {
-      const b = new Batch();
-      b.add(G.cylL, 0, 2, 0, 0.3, 4, 0.3, 0x4a3c30);
-      for (let i = 0; i < 6; i++) {
-        const a = i * 1.05;
-        b.add(G.sphL, Math.cos(a) * 1.5, 4 - 0.5 * (i % 2), Math.sin(a) * 1.5, 1.1, 2, 1.1, 0x3d6a58);
-      }
-      b.add(G.sphL, 0, 5, 0, 1.9, 1.4, 1.9, 0x4a7a64);
-      return b.geo();
-    },
-    () => {
-      const b = new Batch();
-      b.add(G.cylL, 0.3, 2.8, 0, 0.26, 5.8, 0.26, 0x8a6a45, { rz: -0.1 });
-      for (let i = 0; i < 7; i++) {
-        const a = i * 0.9;
-        b.add(G.sphL, 0.6 + Math.cos(a) * 1.5, 5.6 - 0.4, Math.sin(a) * 1.5, 1.6, 0.16, 0.42, 0x4f7a48, {
-          ry: -a,
-          rz: -0.35
-        });
-      }
-      return b.geo();
-    },
-    () => {
-      const b = new Batch();
-      b.add(G.sphL, 0, 0.6, 0, 2, 1.4, 1.7, 0x6f7b86);
-      b.add(G.sphL, 0, 1.5, 0, 1.7, 0.6, 1.4, 0xeaf0fa);
-      b.add(G.sphL, 1.8, 0.3, 0.6, 1, 0.8, 1, 0x616c78);
-      return b.geo();
-    },
-    () => {
-      const b = new Batch();
-      b.add(G.cylL, 0, 1.4, 0, 0.16, 2.8, 0.16, 0x3b3138);
-      b.add(G.sphL, 0, 4, 0, 1.5, 1.8, 1.5, 0x2f5a4a);
-      b.add(G.sphL, 0, 5.2, 0, 1.2, 0.6, 1.2, 0xe4ecfa);
-      return b.geo();
-    },
-    () => {
-      const b = new Batch();
-      b.add(G.cylL, 0, 1.8, 0, 0.24, 3.6, 0.24, 0x6b4a30);
-      b.add(G.sphL, 0, 4, 0, 3, 0.6, 3, 0x5f7a3a);
-      b.add(G.sphL, 1.4, 4.6, 0.8, 1.8, 0.45, 1.8, 0x6d8a44);
-      return b.geo();
-    }
-  ];
-  const n3 = (x, z) => (A.utils.fbm3 ? A.utils.fbm3(x, z, 3.3, 3) : 0.5 + 0.25 * Math.sin(x * 3.1) * Math.cos(z * 2.7));
-  let near = null;
-  function ground(x, z) {
-    const az = Math.max(0, Math.abs(z) - DZ),
-      l = landOf(x),
-      t = lands[l]?.type ?? 0,
-      m = near ? near(x, z) : 1,
-      n = n3(x * 0.012, z * 0.012) - 0.5,
-      f = n3(x * 0.045 + 9, z * 0.045) - 0.5;
-    if (t === 0)
-      return m * (18 * Math.max(0, n + 0.18) + f * 5) + Math.pow(clamp((az - 190) / 230, 0, 1), 1.4) * 150 * (n + 0.75);
-    if (t === 1) return m * (n * 9 + f * 3) - m * 1.5 + Math.pow(clamp((az - 240) / 200, 0, 1), 1.3) * 40 * (n + 0.7);
-    if (t === 2)
-      return (
-        m * (Math.pow(Math.abs(Math.sin(x * 0.021 + z * 0.013 + n * 3)), 1.6) * 9 + f * 2) +
-        Math.pow(clamp((az - 230) / 200, 0, 1), 1.2) * 36 * (n + 0.7)
-      );
-    if (t === 3) return m * -7.5 + (1 - m) * 0.8 + f * 2 * (1 - m) + (m > 0.95 ? Math.max(0, n - 0.16) * 70 : 0);
-    if (t === 4) return (1 - m) * 0.2 + m * (f * 1.5) + Math.pow(clamp((az - 260) / 200, 0, 1), 1.3) * 30;
-    return m * (n * 7 + f * 2) + Math.pow(clamp((az - 250) / 200, 0, 1), 1.3) * 30 * (n + 0.7);
-  }
+  let ground = null;
   function build() {
     if (S) return;
     const L = (NAME = letters(RECIPIENT));
@@ -391,19 +87,10 @@ export const WORLD = (() => {
     lands = L.spans.map(([a, b], i) => ({ x0: a, x1: b, type: i % LANDS.length, n: 0, lit: 0, said: false }));
     X0 = -W / 2;
     S = new THREE.Scene();
-    const sky0 = 0x0a1436;
-    S.background = new THREE.Color(sky0);
-    S.fog = new THREE.FogExp2(0x2a2f68, 0.00135);
-    cam = altCam(52, 0.5, 4200);
-    hemiW = new THREE.HemisphereLight(0x8ba3ee, 0x232046, 0.74);
-    S.add(hemiW);
-    glowW = new THREE.PointLight(0xffc27a, 26, 15, 1.4);
+    cam = altCam(FOV.scene, 0.5, 4200);
+    SKY.build(S);
+    glowW = new THREE.PointLight(0xffd2a0, 11, 14, 1.4);
     S.add(glowW);
-    moonW = new THREE.DirectionalLight(0xa6c0ff, 0.82);
-    moonW.position.set(-0.5, 0.8, -0.6);
-    S.add(moonW);
-    skyW = A.createWinterSky(1900);
-    S.add(skyW);
     /* houses: a loose hand-scattered fill of every stroke */
     const cell = new Map(),
       key = (x, z) => Math.round(x / SP) + ',' + Math.round(z / SP),
@@ -462,126 +149,25 @@ export const WORLD = (() => {
           (grid.get(q) || grid.set(q, []).get(q)).push(h);
         }
     }
-    near = (x, z) => {
+    const near = (x, z) => {
       let d = 1e9;
       for (const h of grid.get(Math.floor(x / 30) * 1000 + Math.floor(z / 30)) || [])
         d = Math.min(d, Math.hypot(h.x - x, h.z - z));
-      return A.utils.smooth ? A.utils.smooth(9, 30, d) : clamp((d - 9) / 21, 0, 1);
+      return A.utils.smooth(9, 30, d);
     };
-    /* terrain, with the colours of each land running into the next */
-    const tw = W + 900,
-      td = 920 + DZ * 2,
-      nx = Math.round(tw / 9.5),
-      nz = Math.round(td / 9.6),
-      geo = new THREE.PlaneGeometry(tw, td, nx, nz).rotateX(-Math.PI / 2),
-      P_ = geo.attributes.position,
-      col = new Float32Array(P_.count * 3),
-      c1 = new THREE.Color(),
-      c2 = new THREE.Color(),
-      c3 = new THREE.Color();
-    for (let i = 0; i < P_.count; i++) {
-      const x = P_.getX(i),
-        z = P_.getZ(i),
-        y = ground(x, z);
-      P_.setY(i, y);
-      const l = landOf(x),
-        t = lands[l].type,
-        k = clamp(n3(x * 0.03, z * 0.03) * 1.6 - 0.3, 0, 1);
-      c1.setHex(PAL[t][0]);
-      c2.setHex(PAL[t][1]);
-      c1.lerp(c2, k);
-      for (const o of [l - 1, l + 1])
-        if (lands[o]) {
-          const edge = o < l ? (lands[o].x1 + lands[l].x0) / 2 : (lands[l].x1 + lands[o].x0) / 2,
-            q = clamp(0.5 - Math.abs(x - edge) / 46, 0, 0.5);
-          if (q > 0) {
-            c3.setHex(PAL[lands[o].type][0]);
-            c1.lerp(c3, q);
-          }
-        }
-      if (y > 26) c1.lerp(c3.setHex(0xe9f0ff), clamp((y - 26) / 30, 0, 1));
-      col.set([c1.r, c1.g, c1.b], i * 3);
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    geo.computeVertexNormals();
-    S.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })));
-    const sea = new THREE.Mesh(
-      new THREE.PlaneGeometry(tw + 16000, 18000).rotateX(-Math.PI / 2),
-      new THREE.MeshPhongMaterial({ color: 0x14305a, shininess: 70, specular: 0x6f8cc8 })
-    );
-    sea.position.y = -2.1;
-    S.add(sea);
-    const m = new THREE.Matrix4(),
-      q = new THREE.Quaternion(),
-      s3 = new Vec(),
-      p3 = new Vec();
-    for (let i = 0; i < lands.length; i++) {
-      const gs = HOUSE[lands[i].type]();
-      gs.forEach((g, v) => {
-        const list = houses.filter(h => h.land === i && h.v === v);
-        if (!list.length) return;
-        const at = new THREE.InstancedBufferAttribute(new Float32Array(list.length), 1).setUsage(
-          THREE.DynamicDrawUsage
-        );
-        g.setAttribute('aLit', at);
-        const im = new THREE.InstancedMesh(g, MATW, list.length);
-        list.forEach((h, j) => {
-          const s = 0.92 + r() * 0.3;
-          h.y = ground(h.x, h.z);
-          im.setMatrixAt(
-            j,
-            m.compose(
-              p3.set(h.x, h.y - 0.3, h.z),
-              q.setFromAxisAngle(_fy, h.ry),
-              s3.set(s, s * (lands[i].type === 4 ? 0.7 + r() * 0.8 : 1), s)
-            )
-          );
-          h.at = at;
-          h.j = j;
-          h.s = s;
-          h.im = im;
-        });
-        im.computeBoundingSphere();
-        S.add(im);
-        litA.push(at);
-      });
-      const tg = TREE[lands[i].type](),
-        tl = [],
-        a = lands[i].x0 - 60,
-        b = lands[i].x1 + 60;
-      for (let k = 0; k < 420 && tl.length < (IS_SMALL ? 90 : 170); k++) {
-        const x = lerp(a, b, r()),
-          z = lerp(-260 - DZ, 260 + DZ, r());
-        if (landOf(x) !== i || near(x, z) < 0.75) continue;
-        const y = ground(x, z);
-        if (y < -1.4 || y > 60) continue;
-        tl.push([x, y, z]);
-      }
-      if (tl.length) {
-        const im = new THREE.InstancedMesh(tg, MAT, tl.length);
-        tl.forEach(([x, y, z], j) => {
-          const s = 1 + r() * 1.1;
-          im.setMatrixAt(j, m.compose(p3.set(x, y - 0.2, z), q.setFromAxisAngle(_fy, r() * 6), s3.set(s, s, s)));
-        });
-        im.computeBoundingSphere();
-        S.add(im);
-      }
-    }
-    const FAR_MAT = ADD_MAT.clone();
-    FAR_MAT.uniforms = SOFT_MAT.uniforms;
-    FAR_MAT.vertexShader = FAR_MAT.vertexShader.replace(/vA=a\*exp\([^;]*;/, 'vA=a;');
-    pts = pointPool(houses.length, FAR_MAT, [1, 0.56, 0.2]);
-    S.add(pts.pts);
-    houses.forEach((h, i) => {
-      pts.p[i * 3] = h.x;
-      pts.p[i * 3 + 1] = h.y + 4;
-      pts.p[i * 3 + 2] = h.z;
-      pts.s[i] = 19;
-    });
-    pts.g.attributes.position.needsUpdate = pts.g.attributes.sz.needsUpdate = true;
-    sparks = pointPool(900, ADD_MAT, [1, 0.85, 0.5]);
-    S.add(sparks.pts);
-    spV = new Float32Array(900 * 4);
+    const map = { lands, landOf, near, W, DZ, HW };
+    ground = map.ground = makeGround(map);
+    const typeOf = h => lands[h.land].type;
+    homes = buildHomes(S, map, houses, r);
+    /* the pools of light know how large each house stands */
+    LIGHTMAP.build(L, houses, h => EXT[typeOf(h)].map(e => e * h.s));
+    buildLand(S, map);
+    panes = buildPanes(S, houses, typeOf, r);
+    smoke = buildSmoke(S, houses, typeOf);
+    buildWeather(S, map);
+    sparks = new Motes(IS_SMALL ? 900 : 1700, DUST_MAT, S);
+    breath = new Motes(40, ADD_MAT, S);
+    trails = [mkRibbon(90, S, 0.9), mkRibbon(90, S, 0.9)];
     const bx = new Batch();
     bx.add(G.box, 0, 0, 0, 1.5, 1.5, 1.5, 0xd8342c);
     bx.add(G.box, 0, 0, 0, 1.56, 1.56, 0.3, 0xffd56a, { glow: 0.5 });
@@ -606,16 +192,36 @@ export const WORLD = (() => {
     );
     vigBuild();
   }
-  const spG = new Float32Array(900).fill(1);
-  function spark(x, y, z, vx, vy, vz, life, size, c, g = 1) {
-    const i = spI++ % 900,
-      s = sparks;
-    spG[i] = g;
-    s.p.set([x, y, z], i * 3);
-    s.c.set(c, i * 3);
-    s.s[i] = size;
-    spV.set([vx, vy, vz, life], i * 4);
-    s.a[i] = 1;
+  const spark = (x, y, z, vx, vy, vz, life, size, c, g) => sparks.add(x, y, z, vx, vy, vz, life, size, c, g);
+  /* how brightly a house shines: its own panes, the snow around it, and what is left of both from far away */
+  function shine(h, k, pool = k) {
+    if (h.at.array[h.j] !== k) {
+      h.at.array[h.j] = k;
+      h.at.needsUpdate = true;
+    }
+    LIGHTMAP.set(h.i, pool);
+    panes.set(h.i, k);
+    smoke.set(h, Math.min(1, h.k));
+  }
+  /* a light that is handed on crosses from door to door as a thread of dust */
+  function handOver(h, o) {
+    if (Math.abs(o.x - sx) > 240) return;
+    const n = perf.tier ? 4 : 8;
+    for (let k = 0; k < n; k++) {
+      const u = (k + Math.random()) / n;
+      spark(
+        lerp(h.x, o.x, u),
+        lerp(h.y, o.y, u) + 3 + 4 * Math.sin(u * Math.PI),
+        lerp(h.z, o.z, u),
+        (o.x - h.x) * 0.18,
+        0.7,
+        (o.z - h.z) * 0.18,
+        0.35 + u * 0.55,
+        rnd(0.7, 1.4),
+        GOLD,
+        0.25
+      );
+    }
   }
   /* every light remembers who it came from: your hand, or Glim's. Kindness that spreads from a house keeps the name of the one who started it */
   function light(h, hop, delay = 0, by = 'glim') {
@@ -640,20 +246,19 @@ export const WORLD = (() => {
                 o.d = rnd(0.1, 0.24);
                 o.hop = h.hop - 1;
                 o.by = h.by;
+                handOver(h, o);
               }
           if (ok() && Math.random() < 0.22)
             cel(NOTE(['C6', 'D6', 'E6', 'G6', 'A6'][Math.floor(Math.random() * 5)]), 0, 0.012, 0.8, cardBus);
         }
       }
       if (h.k < h.lit) {
-        h.k = Math.min(1, h.k + dt * 2.4);
-        h.at.array[h.j] = h.k;
-        h.at.needsUpdate = true;
-        const f = h.k < 1 ? 1.35 : 1;
-        pts.a[h.i] = h.k * 0.7 * f;
-      } else if (h.lit) pts.a[h.i] = (0.7 + 0.3 * top + 0.07 * Math.sin(clk * 1.7 + h.i)) * (h.dim || 1);
+        h.k = Math.min(1, h.k + dt * 1.9);
+        /* it flares up as somebody turns round, and settles */
+        const f = h.k * (1 + 0.75 * Math.sin(h.k * Math.PI));
+        shine(h, f, f);
+      }
     }
-    pts.g.attributes.a.needsUpdate = true;
   }
   let clk = 0;
   const N = [
@@ -776,7 +381,7 @@ export const WORLD = (() => {
     seq++;
     f.g.visible = true;
     f.g.scale.setScalar(mine ? 1 : 0.72);
-    if (mine) F().throws++;
+    if (mine && ++F().throws > 3) document.body.classList.add('flown'); // you know how by now
     f.n = F().throws;
     if (mine) {
       idleT = 0;
@@ -811,19 +416,22 @@ export const WORLD = (() => {
     f.on = false;
     f.g.visible = false;
     const p = f.p;
-    for (let k = 0; k < 34; k++) {
+    /* a ring that runs out over the snow, and a fountain that comes down on the roof */
+    for (let k = 0; k < 56; k++) {
       const a = rnd(0, TAU),
-        u = rnd(2, 9);
+        flat = k < 22,
+        u = flat ? rnd(9, 13) : rnd(1, 6);
       spark(
         p.x,
-        p.y + 1,
+        p.y + (flat ? 0 : 1),
         p.z,
         Math.cos(a) * u,
-        rnd(4, 15),
+        flat ? rnd(0.5, 2) : rnd(6, 17),
         Math.sin(a) * u,
-        rnd(0.8, 1.7),
-        rnd(1, 2.6),
-        k % 3 ? [1, 0.82, 0.42] : [1, 0.5, 0.4]
+        rnd(0.8, flat ? 1.3 : 2),
+        rnd(0.6, 1.8),
+        k % 4 ? GOLD : PALE,
+        flat ? 0.05 : 0.8
       );
     }
     let h = f.h;
@@ -880,14 +488,52 @@ export const WORLD = (() => {
     g.visible = false;
     S.add(g);
     const k = new Batch();
-    k.add(G.box, 0, 1.28, -0.02, 1.62, 2.66, 0.2, 0x4b2f20);
+    k.add(G.box, 0, 1.28, -0.2, 1.62, 2.66, 0.56, 0x4b2f20);
     k.add(G.box, 0, 0.09, 0.5, 2.1, 0.18, 1, 0xdbe2f0);
     k.add(G.box, 0, 2.72, 0.34, 2.1, 0.14, 0.9, 0x5c3b2c);
     k.add(G.box, 0, 2.84, 0.36, 2.2, 0.12, 0.96, 0xf1f5ff);
     const fr = k.mesh(MAT);
     fr.matrixAutoUpdate = true;
     g.add(fr);
-    V.inn = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 2.3), new THREE.MeshBasicMaterial({ color: 0xffcf86 }));
+    /* what can be seen of the room: a fire somewhere to the left, a shelf, the corner of a tree */
+    V.inn = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.24, 2.3),
+      new THREE.MeshBasicMaterial({
+        map: canvasTex(96, 178, (c, w, h) => {
+          const q = c.createRadialGradient(w * 0.2, h * 0.72, 4, w * 0.3, h * 0.6, h * 0.75);
+          q.addColorStop(0, '#fff0c4');
+          q.addColorStop(0.3, '#ffcf80');
+          q.addColorStop(1, '#a8602c');
+          c.fillStyle = q;
+          c.fillRect(0, 0, w, h);
+          c.fillStyle = 'rgba(92,46,22,.55)';
+          c.fillRect(0, h * 0.86, w, h * 0.14);
+          c.fillRect(w * 0.08, h * 0.3, w * 0.36, 3);
+          for (const [x, t] of [
+            [0.12, 12],
+            [0.2, 8],
+            [0.27, 14],
+            [0.36, 9]
+          ])
+            c.fillRect(w * x, h * 0.3 - t, 6, t);
+          c.fillStyle = 'rgba(34,66,44,.9)';
+          for (let i = 0; i < 4; i++) {
+            c.beginPath();
+            c.moveTo(w * 0.8, h * (0.34 + i * 0.1));
+            c.lineTo(w * (0.62 - i * 0.045), h * (0.52 + i * 0.12));
+            c.lineTo(w * (0.98 + i * 0.045), h * (0.52 + i * 0.12));
+            c.fill();
+          }
+          for (let i = 0; i < 9; i++) {
+            c.fillStyle = ['#ffd878', '#ff8a5c', '#fff2c8'][i % 3];
+            c.beginPath();
+            c.arc(w * (0.66 + 0.3 * ((i * 0.37) % 1)), h * (0.5 + i * 0.042), 2.4, 0, TAU);
+            c.fill();
+          }
+        })
+      })
+    );
+    V.inn.material.color.setScalar(1.7);
     V.inn.position.set(0, 1.28, 0.09);
     g.add(V.inn);
     V.leaf = new THREE.Group();
@@ -912,14 +558,14 @@ export const WORLD = (() => {
     lf.matrixAutoUpdate = true;
     V.leaf.add(lf);
     g.add(V.leaf);
-    V.L = new THREE.PointLight(0xffb868, 0, 19, 1.5);
+    V.L = new THREE.PointLight(0xffb060, 0, 16, 1.7);
     S.add(V.L);
     V.steps = new THREE.InstancedMesh(
       new THREE.CircleGeometry(0.17, 10).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({
-        color: 0x4c5f9a,
+        color: 0x18224a,
         transparent: true,
-        opacity: 0.62,
+        opacity: 0.5,
         depthWrite: false,
         polygonOffset: true,
         polygonOffsetFactor: -4,
@@ -960,14 +606,11 @@ export const WORLD = (() => {
       return c;
     });
   }
-  const EXT = [
-    [3.2, 2.7],
-    [3.7, 2.5],
-    [3.3, 3.1],
-    [3.1, 2.5],
-    [3.5, 3.5],
-    [3.2, 3.2]
-  ];
+  function doorLight(k) {
+    V.lamp = k;
+    V.L.intensity = 5.5 * k;
+    LIGHT.uDoor.value.w = 1.15 * k;
+  }
   /* which side of the house to film: the door in front, the neighbour's window beside it, and nothing in the way */
   function staging(h) {
     const e = EXT[lands[h.land].type],
@@ -982,7 +625,7 @@ export const WORLD = (() => {
       const a = h.ry + (k * Math.PI) / 2,
         nx = Math.sin(a),
         nz = Math.cos(a),
-        off = (k % 2 ? e[0] : e[1]) * s + 0.06,
+        off = (k % 2 ? e[0] : e[1]) * s + 0.34, // clear of a window sill, should there be one
         dx = h.x + nx * off,
         dz = h.z + nz * off;
       for (const q of [0, 0.35, -0.35, 0.7, -0.7, 1, -1])
@@ -1106,8 +749,10 @@ export const WORLD = (() => {
     g.position.set(D.x, y0, D.z);
     g.rotation.y = st.a;
     g.visible = true;
-    V.L.position.set(D.x + st.nx * 1.5, y0 + 2.1, D.z + st.nz * 1.5);
-    V.L.intensity = 0;
+    /* well out in front of the wall: light that starts at the plaster makes a hole in it */
+    V.L.position.set(D.x + st.nx * 2.4, y0 + 1.7, D.z + st.nz * 2.4);
+    LIGHT.uDoor.value.set(D.x + st.nx * 0.9, y0 + 1.5, D.z + st.nz * 0.9, 0);
+    doorLight(0);
     const tx = o ? o.x - D.x : 0,
       tz = o ? o.z - D.z : 0,
       tl = Math.hypot(tx, tz) || 1,
@@ -1141,7 +786,7 @@ export const WORLD = (() => {
         }
         await tween(0.7, u => {
           V.leaf.rotation.y = -1.95 * u;
-          V.L.intensity = 15 * u;
+          doorLight(u);
         });
         if (c) {
           c.waveT = 2.2;
@@ -1163,11 +808,7 @@ export const WORLD = (() => {
       A_.hopT = 0.45;
     } else if (id === 'sleep') {
       await wait(0.5);
-      await tween(1.5, u => {
-        h.dim = 1 - 0.66 * u;
-        h.at.array[h.j] = 1 - 0.7 * u;
-        h.at.needsUpdate = true;
-      });
+      await tween(1.5, u => shine(h, 1 - 0.7 * u));
       for (let i = 0; i < 14; i++) {
         const a = rnd(0, TAU);
         spark(
@@ -1204,7 +845,7 @@ export const WORLD = (() => {
       }
       await tween(0.6, u => {
         V.leaf.rotation.y = -1.95 * u;
-        V.L.intensity = 15 * u;
+        doorLight(u);
       });
     } else if (id === 'gentle') {
       await door(C_);
@@ -1212,7 +853,7 @@ export const WORLD = (() => {
       await wait(0.3);
       for (let i = 0; i < 16; i++) {
         const q = out(1.5);
-        spark(
+        breath.add(
           q.x,
           y0 + 1.4,
           q.z,
@@ -1221,13 +862,14 @@ export const WORLD = (() => {
           st.nz * 1.5 + rnd(-0.25, 0.25),
           rnd(1.5, 2.4),
           rnd(0.4, 0.8),
-          [0.12, 0.14, 0.18],
+          [0.3, 0.34, 0.42],
           0.02
         );
         await wait(0.05);
       }
     } else if (id === 'warm') {
       door(A_);
+      /* sparks go up first; the smoke itself follows them (homes.js) */
       for (let i = 0; i < 26; i++) {
         spark(
           h.x + 2 * sc * Math.cos(h.ry) - 1 * sc * Math.sin(h.ry),
@@ -1236,9 +878,9 @@ export const WORLD = (() => {
           rnd(-0.3, 0.5),
           1.5 + rnd(0, 0.9),
           rnd(-0.3, 0.3),
-          rnd(2.2, 3.2),
-          rnd(1, 2),
-          [0.3, 0.31, 0.37],
+          rnd(1.2, 2.2),
+          rnd(0.2, 0.42),
+          EMBER,
           0
         );
         await wait(0.08);
@@ -1257,13 +899,11 @@ export const WORLD = (() => {
           const k = Math.sin(u * TAU * 4.5) * (1 - u) * 0.1;
           h.im.setMatrixAt(h.j, m.copy(m0).scale(sv.set(1 - k * 0.5, 1 + k, 1 - k * 0.5)));
           h.im.instanceMatrix.needsUpdate = true;
-          h.at.array[h.j] = 0.75 + 0.5 * Math.abs(Math.sin(u * TAU * 4.5));
-          h.at.needsUpdate = true;
+          shine(h, 0.75 + 0.5 * Math.abs(Math.sin(u * TAU * 4.5)));
         },
         x => x
       );
-      h.at.array[h.j] = 1;
-      h.at.needsUpdate = true;
+      shine(h, 1);
     } else {
       await door(A_);
       A_.gaze = 0.4;
@@ -1274,14 +914,10 @@ export const WORLD = (() => {
       });
       if (o)
         for (let i = 0; i < 3; i++) {
-          o.at.array[o.j] = 1;
-          o.at.needsUpdate = true;
-          pts.a[o.i] = 1;
+          shine(o, 1);
           if (ok()) cel(NOTE('E6'), 0, 0.06, 1, cardBus);
           await wait(0.22);
-          o.at.array[o.j] = 0;
-          o.at.needsUpdate = true;
-          pts.a[o.i] = 0;
+          shine(o, 0);
           await wait(0.2);
         }
     }
@@ -1300,22 +936,18 @@ export const WORLD = (() => {
     /* and from that one door it spreads */
     h.hold = false;
     if (o) o.hold = false;
-    h.dim = 0;
     for (const c of [h, o]) if (c) for (const q of c.n) light(q, 7, rnd(0.1, 0.6), by);
-    if (id === 'sleep') {
-      h.at.array[h.j] = 0.55;
-      h.at.needsUpdate = true;
-    }
+    if (id === 'sleep') shine(h, 0.55);
     blend(1.5);
     camMode = null;
     bars(false);
     tween(1, u => {
-      V.L.intensity = V.L.intensity * (1 - u);
+      doorLight(Math.min(V.lamp, 1 - u));
       V.beam.material.opacity *= 1 - u;
     }).then(() => {
       g.visible = V.beam.visible = false;
       V.steps.count = 0;
-      V.L.intensity = 0;
+      doorLight(0);
       for (const c of V.who) {
         c.root.visible = false;
         c.gaze = 0;
@@ -1403,6 +1035,7 @@ export const WORLD = (() => {
   }
   const aimEl = $('#aim');
   let hudT = 0,
+    litShown = -1,
     hSt = '';
   function hudStep(force) {
     const fl = F();
@@ -1467,7 +1100,6 @@ export const WORLD = (() => {
       mouse.on = true;
     }
   });
-  const downs = new Map();
   canvas.addEventListener('pointerdown', e => {
     if (!running) return;
     if (e.pointerType === 'mouse' || e.clientX > innerWidth * 0.45) toss();
@@ -1481,15 +1113,23 @@ export const WORLD = (() => {
     e.stopPropagation();
     toggleMute();
   };
-  $('#fQ').onclick = e => {
-    e.stopPropagation();
-    graphicsMode((perf.mode + 1) % 3);
-  };
+  function keysUI() {
+    hud.querySelector('.keys').innerHTML = byDevice({
+      keys: 'WASD 或移动鼠标转向 · 点击或空格投下礼物 · H 请小光帮忙<small>WASD or the mouse to steer, click or Space to drop gifts, H for Glim’s help</small>',
+      touch: '左边拖动转向 · 点右边投下礼物<small>Drag left to steer, tap right to drop gifts</small>',
+      pad:
+        '左摇杆转向 · ' +
+        glyph('go') +
+        ' 投下礼物 · ' +
+        glyph('help') +
+        ' 请小光帮忙<small>Left stick to steer, then drop gifts, or ask Glim to help</small>'
+    });
+  }
+  onDevice(keysUI);
   let camMode = null;
   function step(dt) {
     clk += dt;
     if (STORY.fast && V.busy) dt = Math.min(dt * 3, 0.12);
-    skyW.position.copy(cam.position);
     cool -= dt;
     A.uniforms.uTime.value += dt;
     if (running) {
@@ -1557,8 +1197,11 @@ export const WORLD = (() => {
           save();
         }
       }
-      hud.querySelector('.n').textContent = lit;
-      hud.querySelector('.bar i').style.transform = 'scaleX(' + lit / houses.length + ')';
+      if (lit !== litShown) {
+        litShown = lit;
+        hud.querySelector('.n').textContent = lit;
+        hud.querySelector('.bar i').style.transform = 'scaleX(' + lit / houses.length + ')';
+      }
     }
     for (let k = finishers.length - 1; k >= 0; k--) {
       const f = finishers[k];
@@ -1598,79 +1241,42 @@ export const WORLD = (() => {
         f.p.addScaledVector(f.v, dt);
         f.g.rotation.x += dt * 3;
         f.g.rotation.z += dt * 2.2;
-        if (Math.random() < dt * 50)
-          spark(
-            f.p.x,
-            f.p.y,
-            f.p.z,
-            rnd(-1, 1),
-            rnd(-1, 1),
-            rnd(-1, 1),
-            0.8,
-            f.by === 'you' ? 0.9 : 1.3,
-            f.by === 'you' ? [1, 0.82, 0.45] : [1, 0.95, 0.75]
-          );
+        for (let q = 0; q < 2; q++)
+          if (Math.random() < dt * 60)
+            spark(
+              f.p.x - f.v.x * dt * Math.random(),
+              f.p.y - f.v.y * dt * Math.random(),
+              f.p.z,
+              rnd(-1, 1),
+              rnd(-1, 1),
+              rnd(-1, 1),
+              rnd(0.5, 1.1),
+              rnd(0.3, f.by === 'you' ? 0.8 : 1.1),
+              f.by === 'you' ? GOLD : PALE,
+              0.15
+            );
         const gy = f.h ? f.h.y + 5 : ground(f.p.x, f.p.z);
         if (f.p.y < gy || f.t > 4) hit(f);
       }
     chain(dt);
-    const s = sparks;
-    for (let i = 0; i < 900; i++) {
-      const L = spV[i * 4 + 3];
-      if (L <= 0) {
-        s.a[i] = 0;
-        continue;
-      }
-      spV[i * 4 + 3] = L - dt;
-      spV[i * 4 + 1] -= 9 * dt * spG[i];
-      for (let k = 0; k < 3; k++) s.p[i * 3 + k] += spV[i * 4 + k] * dt;
-      s.a[i] = Math.min(1, L * 1.5);
-    }
-    for (const k of ['position', 'a', 'sz', 'color']) s.g.attributes[k].needsUpdate = true;
-    const yaw = Math.PI / 2 - vz * 0.011;
-    sleighPose(sx, sy + Math.sin(clk * 1.1) * 0.5, sz, yaw, vy * 0.018, -vz * 0.013, 1);
-    gallop(dt, 11);
-    reinsUpdate();
-    glowW.position.set(sx + 2.4, sy + 3.4, sz + 1.2);
-    const q = seatWorld();
-    player.root.position.copy(q);
-    player.root.quaternion.copy(_sq);
-    player.pose = 'sit';
-    player.x = sx;
-    player.z = sz;
-    player.yaw = yaw;
-    player.update(0, 2);
-    {
-      const r = player.root;
-      r.position.copy(q);
-      r.quaternion.copy(_sq);
-      player.pose = 'sit';
-      player.t += dt;
-    }
-    for (const t of RUNNER_TIPS)
-      if (Math.random() < dt * 36) {
-        _sv.copy(t).applyMatrix4(SLEIGH.root.matrixWorld);
-        spark(
-          _sv.x,
-          _sv.y,
-          _sv.z,
-          rnd(-1, 1),
-          rnd(-1, 0.6),
-          rnd(-1, 1),
-          rnd(0.8, 1.5),
-          rnd(0.5, 1.1),
-          Math.random() < 0.5 ? [1, 0.86, 0.5] : [1, 0.5, 0.42]
-        );
-      }
+    sparks.step(dt);
+    breath.step(dt);
+    sleighStep(dt);
     if (camMode) camMode(dt);
     else {
-      const nrw = innerWidth < innerHeight;
-      _gv.set(sx - (nrw ? 21 : 17.5), sy + (nrw ? 11 : 8.6), sz * 0.94);
+      const nrw = innerWidth < innerHeight,
+        k = calm() ? 0 : 1;
+      _gv.set(
+        sx - (nrw ? 21 : 17.5) - feel.back,
+        sy + (nrw ? 11 : 8.6) + k * 0.18 * Math.sin(clk * 0.83),
+        sz * 0.94 + k * 0.3 * Math.sin(clk * 0.57)
+      );
       cam.position.x = _gv.x;
-      cam.position.y = damp(cam.position.y, _gv.y, 4, dt);
-      cam.position.z = damp(cam.position.z, _gv.z, 4, dt);
-      cam.up.set(0, 1, 0);
-      cam.lookAt(sx + 22, sy - 8, lerp(cam.position.z, sz, 0.6));
+      cam.position.y = damp(cam.position.y, _gv.y, 3.4, dt);
+      cam.position.z = damp(cam.position.z, _gv.z, 3.4, dt);
+      /* the horizon leans with the sleigh, only a little: enough for the stomach to notice */
+      cam.up.set(0, 1, -feel.bank * 0.24 * k);
+      cam.lookAt(sx + 22, sy - 4.8, lerp(cam.position.z, sz + vz * 0.12, 0.6));
     }
     if (camFrom) {
       camFrom.t += dt;
@@ -1682,7 +1288,104 @@ export const WORLD = (() => {
     }
     if (V.g && V.g.visible) for (const c of V.who) if (c.root.visible) c.update(dt, 6);
     cam.updateMatrixWorld();
+    SKY.step(
+      dt,
+      cam,
+      S,
+      lit / houses.length,
+      STORY.phase === 'last' || !running ? 0.79 : -Math.PI / 2,
+      ease(top),
+      innerWidth < innerHeight
+    );
+    weatherStep(SLEIGH.root.position, feel.rush, calm());
+    LIGHTMAP.draw();
+    homes.step(cam.position);
   }
+  /* ---------- how it flies ----------
+    The path is the player's. What is added here is only what a sleigh does on its way along it: it leans into a turn
+    before it turns, the team bends round the curve ahead of it, the air is never quite smooth, and when it is fast the lens
+    falls behind and opens. */
+  const feel = { bank: 0, bend: 0, back: 0, rush: 0, was: 0, fov: 59, due: 0 };
+  function sleighStep(dt) {
+    const turn = dt > 0 ? (vz - feel.was) / dt : 0,
+      fast = clamp((now() / speed - 1) / 1.6, 0, 1),
+      gust = calm() ? 0 : Math.max(0, Math.sin(clk * 0.37) + Math.sin(clk * 0.23 + 1) - 0.9);
+    feel.was = vz;
+    feel.bank = damp(feel.bank, clamp(vz * 0.0125 + turn * 0.0042, -0.62, 0.62), 5, dt);
+    feel.bend = damp(feel.bend, clamp(vz * 0.02 + turn * 0.004, -0.8, 0.8), 3.4, dt);
+    feel.back = damp(feel.back, fast * 5 + Math.abs(feel.bank) * 2.4, 1.8, dt);
+    feel.rush = damp(
+      feel.rush,
+      running && !V.busy ? 0.16 + 0.55 * fast + 0.4 * gust + Math.max(0, -vy) * 0.02 : 0,
+      1.6,
+      dt
+    );
+    feel.fov = damp(
+      feel.fov,
+      camMode ? FOV.scene : FOV.fly + fast * 7 + Math.abs(feel.bank) * 5 + clamp(-vy * 0.2, -1.5, 3),
+      camMode ? 1.6 : 2,
+      dt
+    );
+    cam.userData.fov = feel.fov;
+    const shiver = 0.012 + 0.03 * gust,
+      yaw = Math.PI / 2 - vz * 0.011;
+    sleighPose(
+      sx,
+      sy + Math.sin(clk * 1.1) * 0.5 + shiver * 2 * Math.sin(clk * 4.1) * Math.sin(clk * 1.9),
+      sz,
+      yaw,
+      vy * 0.018 + shiver * Math.sin(clk * 3.1 + 1),
+      -feel.bank + shiver * Math.sin(clk * 2.3) + 0.018 * Math.sin(clk * 0.9),
+      1
+    );
+    for (const d of SLEIGH.team) {
+      const f = d.z / 7;
+      d.g.position.x = d.x - feel.bend * f * f;
+      d.g.position.y = 0.16 * f * Math.sin(clk * 1.1 - d.z * 0.35);
+      d.g.rotation.y = -feel.bend * 0.3 * f;
+    }
+    gallop(dt, 11);
+    reinsUpdate();
+    /* the moon is ahead: without a little light from behind, all one sees of the sleigh is its shadow */
+    glowW.position.set(sx - 3.6, sy + 4.6, sz + 1.2);
+    const q = seatWorld(),
+      r = player.root;
+    r.position.copy(q);
+    r.quaternion.copy(_sq);
+    player.pose = 'sit';
+    player.x = sx;
+    player.z = sz;
+    player.yaw = yaw;
+    player.update(0, 2);
+    r.position.copy(q);
+    r.quaternion.copy(_sq);
+    player.pose = 'sit';
+    player.t += dt;
+    /* gold dust off the runners, and two ribbons of light */
+    feel.due += dt * [230, 130, 60][perf.tier] * clamp(0.35 + now() / 20, 0, 1.5);
+    _sd.set(1, 0, 0).applyQuaternion(SLEIGH.root.quaternion);
+    for (let k = 0; k < 2; k++) {
+      _sv.copy(RUNNER_TIPS[k]).applyMatrix4(SLEIGH.root.matrixWorld);
+      trails[k].m.visible = true;
+      ribbonStep(trails[k], _sv, _sd, 0.62, 1, k ? EMBER : ROSE);
+      for (let n = Math.floor(feel.due / 2); n > 0; n--)
+        spark(
+          _sv.x - Math.random() * now() * dt,
+          _sv.y + rnd(-0.1, 0.1),
+          _sv.z + rnd(-0.14, 0.14),
+          rnd(-0.6, 1.4),
+          rnd(-0.7, 0.5),
+          rnd(-0.75, 0.75),
+          rnd(0.7, 2.6),
+          rnd(0.05, 0.2) * (Math.random() < 0.06 ? 2.2 : 1),
+          Math.random() < 0.8 ? GOLD : PALE,
+          0.05
+        );
+    }
+    feel.due %= 2;
+  }
+  const _sd = new Vec(),
+    ROSE = [1, 0.62, 0.42];
   const _cq = new THREE.Quaternion();
   const finishers = [];
   const newFly = () => ({
@@ -1708,9 +1411,7 @@ export const WORLD = (() => {
         h.k = 1;
         h.d = 0;
         h.by = y-- > 0 ? 'you' : 'glim';
-        h.at.array[h.j] = 1;
-        h.at.needsUpdate = true;
-        pts.a[h.i] = 0.7;
+        shine(h, 1);
         all++;
         lands[h.land].lit++;
       }
@@ -1737,7 +1438,11 @@ export const WORLD = (() => {
       );
     STORY.phase = 'world';
     S.add(SLEIGH.root, player.root);
-    SLEIGH.root.visible = true;
+    SLEIGH.root.visible = SLEIGH.load.visible = true;
+    S.environment = scene.environment;
+    S.environmentIntensity = 0.8;
+    SKY.enter();
+    for (const t of trails) t.hist.length = 0;
     const L0 = from === 'voyage' ? clamp(F().land | 0, 0, lands.length - 1) : 0;
     sx = L0 ? lands[L0].x0 - 96 : X0 - 128;
     sy = 44;
@@ -1755,7 +1460,7 @@ export const WORLD = (() => {
     cam.position.set(sx - 18, sy + 9, 0);
     setAlt({ scene: S, camera: cam, step });
     renderer.toneMappingExposure = 1.25;
-    renderer.compile(S, cam);
+    compileFor(S, cam);
     if (from === 'lit') {
       sx = W / 2 + 170;
       sy = 50;
@@ -1766,13 +1471,13 @@ export const WORLD = (() => {
     bars(false);
     ffEl.hidden = false;
     hud.querySelector('.tot').textContent = houses.length;
-    hud.querySelector('.keys').innerHTML = IS_TOUCH
-      ? '左边拖动转向 · 点右边投下礼物<small>Drag left to steer, tap right to drop gifts</small>'
-      : 'WASD 或移动鼠标转向 · 点击或空格投下礼物 · H 请小光帮忙<small>WASD or the mouse to steer, click or Space to drop gifts, H for Glim’s help</small>';
+    keysUI();
+    document.body.classList.toggle('flown', F().throws > 3);
     hud.hidden = false;
     document.body.classList.add('fly');
     running = true;
     hSt = '';
+    litShown = -1;
     hudStep(true);
     musicUI();
     /* Space, E, Enter drop a gift and H asks Glim. Steering, sound (M) and picture quality (P) go on to their usual handlers */
@@ -1838,7 +1543,6 @@ export const WORLD = (() => {
     /* come round in front: a face, and behind it everything that is lit */
     {
       let k = again ? 0.6 : 0;
-      const z0 = sz;
       camMode = dt => {
         k = Math.min(1, k + dt / 4.2);
         const e = ease(k),
@@ -1896,11 +1600,10 @@ export const WORLD = (() => {
       );
     top = 0;
     camFrom = null;
-    pts.pts.material.depthTest = false;
+    panes.through(true);
     camMode = () => {
       const r = framing(),
-        e = ease(top),
-        pt = innerWidth < innerHeight;
+        e = ease(top);
       cam.position.set(lerp(p0.x, r.x, e), lerp(p0.y, r.y, Math.pow(top, 1.5)), lerp(p0.z, r.z, e));
       cam.quaternion.slerpQuaternions(q0, q1, ease(clamp(top * 1.25, 0, 1)));
       if (cam.far !== r.far || cam.near !== lerp(0.5, r.near, e)) {
@@ -1908,12 +1611,8 @@ export const WORLD = (() => {
         cam.near = lerp(0.5, r.near, e);
         cam.updateProjectionMatrix();
       }
-      S.fog.density = lerp(0.00135, Math.min(0.0001, 0.22 / r.y), ease(clamp(top * 1.6, 0, 1)));
-      const sz_ = 19 * (1 + e * (pt ? 1.4 : 0.8));
-      for (let i = 0; i < houses.length; i++) pts.s[i] = sz_;
-      pts.g.attributes.sz.needsUpdate = true;
-      hemiW.intensity = lerp(0.74, pt ? 0.05 : 0.2, e);
-      moonW.intensity = lerp(0.82, pt ? 0.03 : 0.16, e);
+      S.fog.density = SKY.fogFor(top, r.y);
+      farCountries(e < 0.3);
     };
     return k => {
       top = clamp(k, 0, 1);
@@ -1922,10 +1621,15 @@ export const WORLD = (() => {
   function leave() {
     running = false;
     camMode = null;
-    pts.pts.material.depthTest = true;
-    hemiW.intensity = 0.74;
-    moonW.intensity = 0.82;
-    S.fog.density = 0.00135;
+    top = 0;
+    panes.through(false);
+    farCountries(true);
+    S.fog.density = SKY.fogFor(0, 1);
+    SKY.leave();
+    for (const d of SLEIGH.team) {
+      d.g.position.set(d.x, 0, d.z);
+      d.g.rotation.y = 0;
+    }
     cam.near = 0.5;
     cam.far = 4200;
     cam.updateProjectionMatrix();

@@ -1,10 +1,9 @@
-import { late, provide } from '../core/late.js';
+import { provide } from '../core/late.js';
 import { live } from '../core/live.js';
 import { VOICE_GREETINGS } from '../config/card.js';
 import '../characters/townsfolk.js'; // evaluation order: the loader awaits that module first
 import { LANGS } from '../characters/lines.js';
 import { player } from '../player/input.js';
-import { AC, musBus } from './sound.js';
 
 /* ---- p6v_voice.js ---- */
 /* ===== Christmas Town · spoken greetings =====
@@ -241,13 +240,10 @@ export const SPEECH = (() => {
   };
   return S;
 })();
-/* music dips while someone is talking */
-SPEECH.onSpeak = () => {
-  if (musBus && AC) musBus.gain.setTargetAtTime(0.28, AC.currentTime, 0.15);
-};
-SPEECH.onIdle = () => {
-  if (musBus && AC) musBus.gain.setTargetAtTime(0.7, AC.currentTime, 0.4);
-};
+/* music and the town step back while someone is talking (ambience.js does it) */
+live.speaking = false;
+SPEECH.onSpeak = () => (live.speaking = true);
+SPEECH.onIdle = () => (live.speaking = false);
 export function speakNPC(n, l) {
   if (!VOICE_GREETINGS || live.muted || !SPEECH.ok || !live.started) return;
   SPEECH.say(n, l[0], () => n.c.root.visible && Math.hypot(n.c.x - player.x, n.c.z - player.z) < 9);

@@ -100,3 +100,24 @@ describe('late services', () => {
     );
   });
 });
+
+describe('shared catalogues', () => {
+  /* a shape that is asked for but was tidied away is `undefined` until the one scene that uses it plays */
+  test('every shape taken from G is in it', () => {
+    const made = new Set(),
+      asked = new Map();
+    for (const f of sources)
+      walk(tree(f), (n, _, parent) => {
+        if (n.type === 'VariableDeclarator' && n.id.name === 'G' && n.init?.type === 'ObjectExpression')
+          for (const p of n.init.properties) made.add(p.key.name);
+        if (n.type !== 'MemberExpression' || n.computed || n.object.name !== 'G') return;
+        if (!imports(f).some(g => short(g) === 'src/core/kit.js') && short(f) !== 'src/core/kit.js') return;
+        if (parent?.type === 'AssignmentExpression' && parent.left === n) made.add(n.property.name);
+        else if (!asked.has(n.property.name)) asked.set(n.property.name, lineOf(f, n));
+      });
+    none(
+      [...asked].filter(([k]) => !made.has(k)).map(([k, at]) => at + ' G.' + k),
+      'missing from core/kit.js'
+    );
+  });
+});

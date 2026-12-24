@@ -123,6 +123,37 @@ export function dropSave() {
   } catch (e) {}
 }
 
+/* where in the evening a save (or the running story) stands, as a chapter: for the cover and for the pause */
+const CHAPTERS = {
+  prologue: ['序章', 'Prologue'],
+  letters: ['第一章 · 没有地址的信', 'Chapter one: letters with no address'],
+  open: ['第二章 · 三个愿望', 'Chapter two: three wishes'],
+  clock: ['第三章 · 最后一分钟', 'Chapter three: the last minute'],
+  tree: ['第四章 · 第二十五盏灯', 'Chapter four: the twenty-fifth light'],
+  world: ['第五章 · 全世界', 'Chapter five: the whole world'],
+  last: ['第六章 · 最后一份礼物', 'Chapter six: the last gift'],
+  home: ['小镇的晚上', 'An evening in town']
+};
+export function chapterOf({ cp, done: d, free }) {
+  const k =
+    free || cp === 'home'
+      ? 'home'
+      : ['lit', 'desk', 'envelope', 'reading'].includes(cp)
+        ? 'last'
+        : ['packing', 'packed', 'voyage'].includes(cp)
+          ? 'world'
+          : d.night
+            ? 'tree'
+            : d.brave && d.voice && d.warm
+              ? 'clock'
+              : d.hear
+                ? 'open'
+                : d.square
+                  ? 'letters'
+                  : 'prologue';
+  return CHAPTERS[k];
+}
+
 /* reached from modules that load before this one */
 provide({
   save

@@ -6,28 +6,10 @@ import { $, clamp } from '../core/kit.js';
 import { camera, canvas } from '../engine/renderer.js';
 import { GIFTS } from '../world/gifts.js';
 import { Char } from '../characters/character.js';
+import { HOME } from '../characters/people/looks.js';
 
 /* ---------- the player ---------- */
-export const player = new Char({
-  coat: 0xf6eee0,
-  skin: 0xffe2cc,
-  hair: 0x2e211c,
-  hairStyle: 'buns',
-  hat: 'beanie',
-  hatCol: 0xfaf8f4,
-  hatCol2: 0xd23a3a,
-  scarf: 0xd23a3a,
-  scarf2: 0xf4f2f0,
-  boots: 0x7a4a2e,
-  mitt: 0xd23a3a,
-  fluff: true,
-  button: 0xd23a3a,
-  trim: 0xf4dada,
-  eyeCol: 0x5a3a24,
-  pants: 0x3a3046,
-  coatStyle: 'duffle',
-  scale: 1
-});
+export const player = new Char(HOME);
 player.place(0, 117, Math.PI);
 export const P = { vx: 0, vz: 0, vy: 0, heading: Math.PI, house: null, onIce: false, steps: 0, lastSign: 0 };
 live.cinT = 0;
@@ -50,10 +32,6 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM' && !e.repeat) late.toggleMute();
   if (e.code === 'KeyH' && !e.repeat) late.toggleHelp();
   if (e.code === 'KeyV' && !e.repeat) late.toggleView();
-  if (e.code === 'Escape') {
-    late.toggleBgm(false);
-    if (!$('#help').hidden) late.toggleHelp();
-  }
 });
 addEventListener('keyup', e => {
   keys[e.code] = false;
@@ -131,6 +109,7 @@ canvas.addEventListener('pointermove', e => {
     }
     joy.x = dx / R0;
     joy.y = dy / R0;
+    if (l > R0 / 2) document.body.classList.add('walked'); // the hint has done its work
     knobEl.style.transform = `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;
     return;
   }
@@ -246,7 +225,10 @@ export const btn = (id, fn) => {
     e.stopPropagation();
     fn();
   });
-  el.addEventListener('click', e => e.preventDefault());
+  el.addEventListener('click', e => {
+    e.preventDefault();
+    if (!e.detail) fn(); // pressed with the keyboard: there was no pointer to go down
+  });
   return el;
 };
 btn('#bJump', () => {

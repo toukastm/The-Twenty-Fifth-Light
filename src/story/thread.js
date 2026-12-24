@@ -1,4 +1,4 @@
-import { late, provide } from '../core/late.js';
+import { provide } from '../core/late.js';
 import '../engine/lod.js'; // evaluation order: the loader awaits that module first
 import { clamp, damp, lerp } from '../core/kit.js';
 import { BND, MAP, blocked } from '../core/collision.js';

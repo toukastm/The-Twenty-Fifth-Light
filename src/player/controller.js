@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { late } from '../core/late.js';
 import { live } from '../core/live.js';
-import { angWrap, clamp, damp, dampAng, lerp } from '../core/kit.js';
+import { angWrap, clamp, damp, dampAng, hyp, lerp } from '../core/kit.js';
 import { TCFG, resolve } from '../core/collision.js';
 import { applyProj, camera, renderer } from '../engine/renderer.js';
 import { MOON_DIR, moonL, sky } from '../engine/lighting.js';
 import { CRUISE_ALTITUDE } from '../world/landmark.js';
 import { POND } from '../world/parks.js';
 import { NPCS } from '../characters/townsfolk.js';
+import { calm } from '../ui/prefs.js';
 import { CAM, FP_DOWN, FP_UP, P, PITCH_MAX, PITCH_MIN, joy, keys, player } from './input.js';
 import { BUS } from '../world/bus.js';
 import { footprint, sparkle } from '../fx/particles.js';
@@ -25,7 +26,7 @@ export function updatePlayer(dt) {
   if (keys.KeyS || keys.ArrowDown) iy -= 1;
   if (keys.KeyA || keys.ArrowLeft) ix -= 1;
   if (keys.KeyD || keys.ArrowRight) ix += 1;
-  let mag = Math.hypot(ix, iy);
+  let mag = hyp(ix, iy);
   if (mag > 1) {
     ix /= mag;
     iy /= mag;
@@ -33,7 +34,7 @@ export function updatePlayer(dt) {
   }
   let run = keys.ShiftLeft || keys.ShiftRight;
   if (joy.id !== null) {
-    const jm = Math.hypot(joy.x, joy.y);
+    const jm = hyp(joy.x, joy.y);
     if (jm > 0.08) {
       ix = joy.x;
       iy = -joy.y;
@@ -45,7 +46,7 @@ export function updatePlayer(dt) {
     cy = Math.cos(CAM.yaw);
   let mx_ = cy * ix - sy * iy,
     mz_ = -sy * ix - cy * iy;
-  const ml = Math.hypot(mx_, mz_);
+  const ml = hyp(mx_, mz_);
   const ox = player.x,
     oz = player.z;
   if (mag > 0.08) live.guide = null;
@@ -60,7 +61,7 @@ export function updatePlayer(dt) {
       mx_ /= ml;
       mz_ /= ml;
     }
-    P.onIce = Math.hypot(player.x - POND.x, player.z - POND.z) < POND.r - 0.2;
+    P.onIce = hyp(player.x - POND.x, player.z - POND.z) < POND.r - 0.2;
     const k = P.onIce ? 1.4 : player.y > 0.01 ? 4 : b ? 19 : 12;
     P.vx = damp(P.vx, mx_ * tsp, k, dt);
     P.vz = damp(P.vz, mz_ * tsp, k, dt);
@@ -71,7 +72,7 @@ export function updatePlayer(dt) {
         if (!n.c.root.visible || n.house !== P.house) continue;
         const dx = pos.x - n.c.x,
           dz = pos.z - n.c.z,
-          d = Math.hypot(dx, dz),
+          d = hyp(dx, dz),
           m = 0.36 + n.c.r;
         if (d < m && d > 1e-4) {
           pos.x = n.c.x + (dx / d) * m;
@@ -86,7 +87,7 @@ export function updatePlayer(dt) {
             bz = BUS.z + fz * o,
             dx = pos.x - bx,
             dz = pos.z - bz,
-            d = Math.hypot(dx, dz);
+            d = hyp(dx, dz);
           if (d < 1.6 && d > 1e-4) {
             pos.x = bx + (dx / d) * 1.6;
             pos.z = bz + (dz / d) * 1.6;
@@ -99,10 +100,10 @@ export function updatePlayer(dt) {
   }
   const ax = (player.x - ox) / Math.max(dt, 1e-4),
     az = (player.z - oz) / Math.max(dt, 1e-4);
-  const asp = Math.hypot(ax, az);
+  const asp = hyp(ax, az);
   if (!P.onIce && ml > 0) {
-    P.vx = lerp(P.vx, ax, 0.5);
-    P.vz = lerp(P.vz, az, 0.5);
+    P.vx = damp(P.vx, ax, 42, dt);
+    P.vz = damp(P.vz, az, 42, dt);
   }
   if (live.jumpReq && player.y <= 0.001) {
     P.vy = 6.6;
@@ -171,7 +172,7 @@ export function updateCamera(dt) {
   if (live.cinT > 0) {
     live.cinT -= dt;
     cin = Math.min(1, live.cinT / 1.5, (14 - live.cinT) / 2);
-    if (!inside && performance.now() - CAM.lastDrag > 1500 && Math.hypot(player.x, player.z) > 6)
+    if (!inside && performance.now() - CAM.lastDrag > 1500 && hyp(player.x, player.z) > 6)
       CAM.yaw = dampAng(CAM.yaw, Math.atan2(player.x, player.z), 1.2, dt);
   }
   /* blend between the two views */
@@ -192,7 +193,7 @@ export function updateCamera(dt) {
     ? Math.max(CAM.pitch, 1.0)
     : P.dom
       ? clamp(CAM.pitch, -0.62, 0.6)
-      : lerp(CAM.pitch, 0.04 - Math.atan2(CRUISE_ALTITUDE - 1, Math.hypot(player.x, player.z) + 8.8) / 1.75, cin);
+      : lerp(CAM.pitch, 0.04 - Math.atan2(CRUISE_ALTITUDE - 1, hyp(player.x, player.z) + 8.8) / 1.75, cin);
   CAM.pitchCur = damp(CAM.pitchCur, Math.max(0.04, pitchWant), 4, dt);
   CAM.tiltCur = damp(CAM.tiltCur, inside ? 0 : Math.max(0, 0.04 - pitchWant), 5, dt);
   const want =
@@ -224,8 +225,8 @@ export function updateCamera(dt) {
   /* first person: her eyes, with a little bob while walking */
   const fx = -Math.sin(CAM.yaw),
     fz = -Math.cos(CAM.yaw),
-    bob = Math.sin(player.phase * 2) * 0.035 * clamp(player.speed / 4, 0, 1);
-  const fp = lerp(CAM.fpPitch, -Math.atan2(CRUISE_ALTITUDE - 1, Math.hypot(player.x, player.z)), P.active ? 0 : cin),
+    bob = calm() ? 0 : Math.sin(player.phase * 2) * 0.035 * clamp(player.speed / 4, 0, 1);
+  const fp = lerp(CAM.fpPitch, -Math.atan2(CRUISE_ALTITUDE - 1, hyp(player.x, player.z)), P.active ? 0 : cin),
     fc = Math.cos(fp);
   _fpP.set(player.x + fx * 0.14, player.y + P.baseShow + 1.5 + bob, player.z + fz * 0.14);
   _fpL.set(_fpP.x + fx * fc * 4, _fpP.y - Math.sin(fp) * 4, _fpP.z + fz * fc * 4);

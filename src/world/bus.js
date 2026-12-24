@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { late } from '../core/late.js';
-import { Batch, G, MAT, TAU, angWrap, damp, dampAng, torusG } from '../core/kit.js';
+import { Batch, G, MAT, TAU, angWrap, damp, dampAng, hyp, torusG } from '../core/kit.js';
 import { scene } from './map.js';
 import { A } from '../engine/lighting.js';
 import { pavement } from './streets.js';
@@ -95,7 +95,7 @@ export const BUS = (() => {
     return { x: c[0] - di.z * lane - dO.z * lane, z: c[1] + di.x * lane + dO.x * lane };
   });
   const driver = new Char(randomLook({ hat: 'santa', coat: 0x3f6fb5, scale: 0.86 }));
-  driver.pose = 'sit';
+  driver.pose = 'drive';
   driver.lift = 0.72;
   return { g, wps, i: 1, x: 0, z: wps[0].z, yaw: Math.PI / 2, speed: 0, bellT: 0, driver };
 })();
@@ -104,7 +104,7 @@ export function updateBus(dt) {
     t = B.wps[B.i];
   const dx = t.x - B.x,
     dz = t.z - B.z;
-  if (Math.hypot(dx, dz) < 3.4) B.i = (B.i + 1) % 4;
+  if (hyp(dx, dz) < 3.4) B.i = (B.i + 1) % 4;
   const want = Math.atan2(dx, dz);
   B.yaw = dampAng(B.yaw, want, 2.0, dt);
   const fx = Math.sin(B.yaw),

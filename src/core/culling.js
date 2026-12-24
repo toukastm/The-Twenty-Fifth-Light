@@ -1,4 +1,4 @@
-import { Batch } from './kit.js';
+import { Batch, hyp } from './kit.js';
 
 /* ---------- distance culling: anything far from the camera is hidden; checked a few times a second ---------- */
 export const CULL = {
@@ -18,13 +18,13 @@ export const CULL = {
   },
   update(cx, cz, dt, force) {
     this.t -= dt;
-    if (!force && this.t > 0 && Math.hypot(cx - this.cx, cz - this.cz) < 6) return;
+    if (!force && this.t > 0 && hyp(cx - this.cx, cz - this.cz) < 6) return;
     this.t = 0.2;
     this.cx = cx;
     this.cz = cz;
     for (const it of this.items) {
       // what is shown stays shown a little farther out, so a swaying camera on the limit cannot make it blink
-      const on = !it.hold && Math.hypot(it.x - cx, it.z - cz) - it.r < it.far + (it.on ? 3 : 0);
+      const on = !it.hold && hyp(it.x - cx, it.z - cz) - it.r < it.far + (it.on ? 3 : 0);
       if (on !== it.on || force) {
         it.on = on;
         it.obj.visible = on;

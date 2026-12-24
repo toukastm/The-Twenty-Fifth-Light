@@ -3,10 +3,11 @@ import { late, provide } from '../core/late.js';
 import { live } from '../core/live.js';
 import { FINALE_AT } from '../config/card.js';
 import { $, clamp } from '../core/kit.js';
-import { camera } from '../engine/renderer.js';
+import { camera, canvas } from '../engine/renderer.js';
 import { STAR } from '../world/christmas-tree.js';
 import { LANGS } from '../characters/lines.js';
 import { NPCS } from '../characters/townsfolk.js';
+import { layer, topLayer } from './layers.js';
 import { wishSound } from '../audio/sound.js';
 import { toggleBgm } from '../audio/music.js';
 
@@ -23,7 +24,8 @@ export function showBubble(n, l) {
       };
     el.className = 'bub';
     const b = mk('b', el);
-    n.bubEl = { name: mk('span', b), tag: mk('i', b), main: mk('p', el), sub: mk('p', el) };
+    n.bubEl = { name: mk('span', b), tag: mk('i', b), main: mk('p', el), sub: mk('p', el), sub2: mk('p', el) };
+    n.bubEl.sub2.className = 'zhs';
     bubLayer.appendChild(el);
     n.bub = el;
   }
@@ -37,6 +39,8 @@ export function showBubble(n, l) {
   E.main.textContent = l[0];
   E.sub.className = subZh ? 'zhs' : 'en';
   E.sub.textContent = l[1];
+  E.sub2.textContent = l[2] || ''; // the story's French, German and Danish lines carry a Chinese subtitle as well
+  E.sub2.hidden = !l[2];
   n.bubT = Math.max(5.2, 2.2 + (lang === 'zh' ? l[0].length * 0.16 : l[0].length * 0.06));
   n.bubW = 0;
   el.classList.remove('on');
@@ -52,9 +56,54 @@ export function showBubble(n, l) {
   }
 }
 const _bp = new THREE.Vector3();
+let toastBox = null;
+const taken = []; // where this frame's bubbles stand: x, bottom, half width, height, four numbers each
+/* the counters, the goal and the map step aside for nobody, so the bubbles keep clear of them */
+const FIXED = [$('#hudL'), $('#goal'), $('#mini')],
+  fixed = [];
+let fixedT = 0;
+function measureFixed(cine) {
+  fixed.length = 0;
+  if (cine) return;
+  for (const el of FIXED) {
+    const b = el.getBoundingClientRect();
+    if (b.width) fixed.push(b.x + b.width / 2, b.bottom, b.width / 2, b.height);
+  }
+}
+/* the next free place for a bubble h high whose tail is at y, looking upwards (-1) or downwards (1); NaN if there is none */
+function settle(x, y, hw, h, top, low, way) {
+  for (let turn = 0; turn < 8; turn++) {
+    let i = 0;
+    while (
+      i < taken.length &&
+      !(Math.abs(x - taken[i]) < hw + taken[i + 2] && y > taken[i + 1] - taken[i + 3] && y - h < taken[i + 1])
+    )
+      i += 4;
+    if (i >= taken.length) return y;
+    y = way < 0 ? taken[i + 1] - taken[i + 3] - 6 : taken[i + 1] + h + 6;
+    if (y - h < top || y > low) return NaN;
+  }
+  return NaN;
+}
 export function updateBubbles(dt) {
   const W = innerWidth,
     H = innerHeight;
+  taken.length = 0;
+  if (live.toastT > 0) {
+    if (!toastBox) toastBox = $('#toast').getBoundingClientRect();
+    taken.push(W / 2, toastBox.bottom, toastBox.width / 2, toastBox.height);
+  } else toastBox = null;
+  if (!ACTIVE.size) {
+    fixedT = 0;
+    return;
+  }
+  const cine = document.body.classList.contains('cine'),
+    top = cine ? H * 0.085 + 8 : 10; // below the black bar of a scene
+  if ((fixedT -= dt) <= 0) {
+    fixedT = 0.4;
+    measureFixed(cine);
+  }
+  for (const v of fixed) taken.push(v);
   for (const n of ACTIVE) {
     n.bubT -= dt;
     const el = n.bub;
@@ -68,11 +117,22 @@ export function updateBubbles(dt) {
       el.style.opacity = 0;
       continue;
     }
-    el.style.opacity = '';
-    if (!n.bubW) n.bubW = el.offsetWidth || 200;
+    if (!n.bubW) {
+      n.bubW = el.offsetWidth || 200;
+      n.bubH = el.offsetHeight || 80;
+    }
     const hw = n.bubW / 2 + 8;
-    const x = clamp((_bp.x * 0.5 + 0.5) * W, hw, W - hw),
-      y = clamp((-_bp.y * 0.5 + 0.5) * H, 90, H - 10);
+    const x = clamp((_bp.x * 0.5 + 0.5) * W, hw, W - hw);
+    const over = clamp((-_bp.y * 0.5 + 0.5) * H, n.bubH + top, H - 10);
+    /* two people close together: the one who spoke later waits above the first, or below where the screen ends */
+    let y = settle(x, over, hw, n.bubH, top, H - 10, -1);
+    if (Number.isNaN(y)) y = settle(x, over, hw, n.bubH, top, H - 10, 1);
+    if (Number.isNaN(y)) {
+      el.style.opacity = 0;
+      continue;
+    }
+    el.style.opacity = '';
+    taken.push(x, y, hw, n.bubH);
     el.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
   }
 }
@@ -81,6 +141,7 @@ export function toast(html, ms) {
   const t = $('#toast');
   t.innerHTML = html;
   t.classList.add('on');
+  toastBox = null;
   live.toastT = (ms || 2600) / 1000;
 }
 const wEl = $('#wcount'),
@@ -131,23 +192,31 @@ function finale() {
   }, 8000);
   $('#bFire').hidden = false;
 }
+const letterEl = $('#letter');
 $('#letterClose').addEventListener('click', () => {
-  $('#letter').classList.remove('on');
-  setTimeout(() => ($('#letter').hidden = true), 500);
+  letterEl.classList.remove('on');
+  setTimeout(() => (letterEl.hidden = true), 500);
 });
 $('#bFire').addEventListener('click', () => {
   live.fwT = Math.max(live.fwT, 20);
   live.fwNext = 0;
   live.cinT = 14;
 });
-function toggleHelp() {
+const helpEl = $('#help');
+export function toggleHelp(v = helpEl.hidden) {
   late.navMenu.hidden = true;
   toggleBgm(false);
-  const h = $('#help');
-  h.hidden = !h.hidden;
+  helpEl.hidden = !v;
+  if (v) late.helpUI();
 }
-$('#bHelp').addEventListener('click', toggleHelp);
-$('#help').addEventListener('click', toggleHelp);
+$('#helpClose').onclick = () => toggleHelp(false);
+helpEl.addEventListener('pointerdown', e => {
+  if (e.target === helpEl) toggleHelp(false);
+});
+layer(letterEl, { z: 26, read: true, close: () => $('#letterClose').click() });
+layer(helpEl, { z: 34, key: 'KeyH', close: () => toggleHelp(false) });
+/* a clicked tool must not keep the focus, or the next jump would press it again */
+$('#hud').addEventListener('click', e => e.detail && !topLayer() && canvas.focus());
 $('#bMute').addEventListener('click', e => {
   e.stopPropagation();
   toggleBgm();

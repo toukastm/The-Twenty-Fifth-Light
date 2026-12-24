@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { textures } from '../textures/masonry.js';
-import { texFan, texGranite, texMoon, texSetts, texTwigs } from '../textures/street.js';
 import { GLINT_GLSL, materialLibrary, pbrMaterial, standardMaterial, uniforms, weathered } from './building.js';
 import { emitter, foliageMat } from './nature.js';
 
@@ -9,6 +8,8 @@ import { emitter, foliageMat } from './nature.js';
 /** Stone paving with parallax-occlusion depth, snow packed into the joints, wheel-worn tracks, a wet film and black ice.
    Geometry supplies aRoad = (−1…1 across the carriageway, metres along it). */
 function pavingMat(t, o = {}) {
+  // depth of the joints, snow in the middle and at the edge, and whether wheels run here: numbers, so one program
+  const lay = { value: new THREE.Vector4(o.depth ?? 0.034, o.base ?? 0.4, o.edge ?? 0.7, o.road ? 1 : 0) };
   const m = standardMaterial({
     map: t.map,
     normalMap: t.normalMap,
@@ -19,7 +20,7 @@ function pavingMat(t, o = {}) {
     normalScale: new THREE.Vector2(1.15, 1.15)
   });
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { uSnow: uniforms.uSnow, uNoise: uniforms.uNoise, uWet: uniforms.uWet });
+    Object.assign(sh.uniforms, { uSnow: uniforms.uSnow, uNoise: uniforms.uNoise, uWet: uniforms.uWet, uLay: lay });
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <common>',
@@ -34,9 +35,9 @@ function pavingMat(t, o = {}) {
     sh.fragmentShader = sh.fragmentShader
       .replace(
         'void main() {',
-        `varying vec2 vRoad; varying vec3 vWP, vWN; uniform float uSnow, uWet; uniform sampler2D uNoise; vec2 gUv, gdx, gdy; float gH, gSnow, gWet, gIce; ${GLINT_GLSL}
+        `varying vec2 vRoad; varying vec3 vWP, vWN; uniform float uSnow, uWet; uniform vec4 uLay; uniform sampler2D uNoise; vec2 gUv, gdx, gdy; float gH, gSnow, gWet, gIce; ${GLINT_GLSL}
       void parallax(){ gUv = vMapUv; gdx = dFdx(gUv); gdy = dFdy(gUv); vec3 V = vWP-cameraPosition; float D = length(V); V /= D; float k = 1.0-smoothstep(7.0,20.0,D);
-        if (k > .01) { vec3 N = normalize(vWN), a = dFdx(vWP), b = dFdy(vWP), bp = cross(b,N), ap = cross(N,a); float det = dot(a,bp); if (abs(det) > 1e-12) { vec3 gu = (bp*gdx.x+ap*gdy.x)/det, gv = (bp*gdx.y+ap*gdy.y)/det; float c = max(-dot(V,N), .16); vec3 lat = (V+N*dot(-V,N))/c; vec2 st = vec2(dot(lat,gu),dot(lat,gv))*${(o.depth ?? 0.034).toFixed(4)}*k/14.0, u = gUv; float z = 1.0, h = textureGrad(roughnessMap,u,gdx,gdy).b, pz = z, ph = h;
+        if (k > .01) { vec3 N = normalize(vWN), a = dFdx(vWP), b = dFdy(vWP), bp = cross(b,N), ap = cross(N,a); float det = dot(a,bp); if (abs(det) > 1e-12) { vec3 gu = (bp*gdx.x+ap*gdy.x)/det, gv = (bp*gdx.y+ap*gdy.y)/det; float c = max(-dot(V,N), .16); vec3 lat = (V+N*dot(-V,N))/c; vec2 st = vec2(dot(lat,gu),dot(lat,gv))*uLay.x*k/14.0, u = gUv; float z = 1.0, h = textureGrad(roughnessMap,u,gdx,gdy).b, pz = z, ph = h;
           for (int i = 0; i < 14; i++) { if (h >= z) break; pz = z; ph = h; z -= 1.0/14.0; u += st; h = textureGrad(roughnessMap,u,gdx,gdy).b; } float f = clamp((pz-ph)/max((pz-ph)-(z-h),1e-4),0.0,1.0); gUv = z < 1.0 ? mix(u-st,u,f) : u; } }
         gH = textureGrad(roughnessMap,gUv,gdx,gdy).b; }
       void main() { parallax();`
@@ -46,8 +47,8 @@ function pavingMat(t, o = {}) {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        { float a = texture2D(uNoise,vWP.xz*.043).r, b = texture2D(uNoise,vWP.xz*.17+.3).g, c = texture2D(uNoise,vWP.xz*.63+.7).b, e = abs(vRoad.x), trk = ${o.road ? 'exp(-pow((e-.37)/.14,2.0))' : '0.0'};
-          float cov = uSnow*(${(o.base ?? 0.4).toFixed(2)} + ${(o.edge ?? 0.7).toFixed(2)}*smoothstep(.58,1.02,e) + (a-.5)*1.15 + (b-.5)*.55 - trk*.34); gSnow = smoothstep(-.05,.17, cov-gH*.84+(c-.5)*.28)*smoothstep(0.0,.1,uSnow);
+        { float a = texture2D(uNoise,vWP.xz*.043).r, b = texture2D(uNoise,vWP.xz*.17+.3).g, c = texture2D(uNoise,vWP.xz*.63+.7).b, e = abs(vRoad.x), w = (e-.37)/.14, trk = uLay.w*exp(-w*w);
+          float cov = uSnow*(uLay.y + uLay.z*smoothstep(.58,1.02,e) + (a-.5)*1.15 + (b-.5)*.55 - trk*.34); gSnow = smoothstep(-.05,.17, cov-gH*.84+(c-.5)*.28)*smoothstep(0.0,.1,uSnow);
           gWet = uWet*clamp(smoothstep(.3,.66,b*.55+a*.45)+trk*.45,0.0,1.0)*(1.0-gSnow); gIce = uWet*smoothstep(.55,.66, texture2D(uNoise,vWP.xz*.093+.91).r*.62+c*.2+(1.0-gH)*.24)*(1.0-gSnow*.75);
           diffuseColor.rgb *= mix(.86,1.12,texture2D(uNoise,vWP.xz*.09+.5).b); diffuseColor.rgb *= mix(1.0,.5,gWet); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.2,.245,.31), gIce*.42); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.82,.865,.94),vec3(.6,.65,.73),smoothstep(.45,.8,b)*.55), gSnow); }`
       )
@@ -66,7 +67,7 @@ function pavingMat(t, o = {}) {
         '#include <emissivemap_fragment>\n totalEmissiveRadiance += glint(vWP, 1.2*gSnow+.5*gIce);'
       );
   };
-  m.customProgramCacheKey = () => 'paving' + JSON.stringify(o);
+  m.customProgramCacheKey = () => 'paving';
   return m;
 }
 
@@ -161,10 +162,3 @@ export function makeStreetMaterials() {
     { cast: false, receive: false, order: 9, noAO: true }
   );
 }
-export const STREET_TEXTURE_JOBS = [
-  ['Frosting twigs', texTwigs],
-  ['Laying fan setts', texFan],
-  ['Laying staggered setts', texSetts],
-  ['Quarrying granite', texGranite],
-  ['Cratering the moon', texMoon]
-];

@@ -173,6 +173,103 @@
     await b.leave();
   };
 
+  /* everything the town still has to give once the story is told: the red coat, the cathedral, the wand, rides in the
+     sleigh, the last paper star, the twentieth good wish */
+  C.afterwards = async b => {
+    const { STORY, T, $ } = b;
+    await go(b);
+    await b.play(() => STORY.free && !STORY.lock);
+
+    await b.press('KeyJ');
+    b.click('#journal [data-a=coat]');
+    if (STORY.outfit !== 'santa') b.fail('the red coat stays in the wardrobe');
+    await b.rest(1);
+    await b.beat('in the red coat');
+
+    const near = T.NPCS.filter(n => n.c.root.visible && !n.house && !n.quiet).sort(
+      (p, q) => b.dist(p.c.x, p.c.z) - b.dist(q.c.x, q.c.z)
+    )[0];
+    await b.walk(() => near, { reach: 3, what: near.name[1] });
+    b.look(Math.atan2(near.c.x - T.player.x, near.c.z - T.player.z));
+    await b.press('Digit1');
+    await b.rest(0.6);
+    const p = new T.Vec(near.c.x, 0.95 * near.c.scale, near.c.z).project(T.camera);
+    T.wandTap(((p.x + 1) / 2) * innerWidth, ((1 - p.y) / 2) * innerHeight);
+    await b.rest(1.6);
+    if (!T.WAND.toons.size) b.fail('the wand does nothing');
+    await b.beat('somebody else for ten seconds');
+    await b.rest(12);
+    if (T.WAND.toons.size) b.fail('the spell does not wear off');
+    await b.press('Digit1');
+
+    // the three with a show of their own, and one far from the tree, whose show is made up from its number
+    const far = T.GIFTS.reduce((p, q) => (Math.hypot(q.x, q.z) > Math.hypot(p.x, p.z) ? q : p));
+    for (const [k, g] of [...T.GIFTS.slice(0, 3), far].entries()) {
+      const i = g.i,
+        T0 = T.TOUR;
+      await b.walk(g, { reach: 0.1, run: false, stop: () => T0.phase !== 'idle', what: 'gift ' + (i + 1) });
+      if (T0.phase === 'idle') b.fail('gift ' + (i + 1) + ' does not call the sleigh');
+      while (T0.phase !== 'wait') await b.tick();
+      if (k === 0) {
+        await b.rest(0.6);
+        await b.beat('the sleigh has come');
+        b.click('#hopOn');
+      }
+      while (T0.phase !== 'fly') await b.tick(); // left alone, she is helped aboard
+      await b.rest(4 + k * 4);
+      await b.beat('a ride, gift ' + (i + 1));
+      await b.rest(10 - k * 2);
+      await b.beat('over the town, gift ' + (i + 1));
+      while (T0.phase !== 'idle') await b.tick();
+      if (T0.lock || document.body.classList.contains('flying')) b.fail('the ride does not end');
+      const { x, z } = T.player;
+      b.look(0);
+      b.down('KeyW');
+      await b.rest(1);
+      b.letGo();
+      if (b.dist(x, z) < 1) b.fail('back on the ground and unable to walk');
+    }
+
+    const last = T.PAPER.list.find(s => !s.lit);
+    b.watch('twenty-four stars', () => $('#cap').textContent.includes('二十四盏'), 6);
+    b.watch('and one more', () => $('#cap').textContent.includes('还差一盏'), 3);
+    await b.walk(last, { reach: 0.9, stop: () => last.lit, what: 'the last paper star' });
+    await b.play(() => STORY.done.sky && !STORY.lock, 120);
+    await b.beat('the twenty-fifth goes with you');
+
+    while (T.live.wishes < 20) {
+      const n = T.NPCS.filter(q => q.role === 'walk' && !q.met && !q.staged && !q.away && !q.house).sort(
+        (p, q) => b.dist(p.c.x, p.c.z) - b.dist(q.c.x, q.c.z)
+      )[0];
+      await b.walk(() => n, { reach: 1.4, stop: () => n.met, what: n.name[1] });
+      for (let i = 0; i < 12 && !n.met; i++) await b.rest(0.5); // people take turns to speak
+      if (!n.met) b.fail(`${n.name[1]} says nothing (${JSON.stringify([n.greetR, n.ready, n.cool, n.focusT])})`);
+    }
+    // the show begins on the wall clock, a little after the twentieth
+    for (let i = 0; !T.live.finaleDone; i++) {
+      if (i > 200) b.fail('twenty good wishes and no fireworks');
+      await new Promise(r => setTimeout(r, 50));
+      await b.tick();
+    }
+    await b.rest(6);
+    await b.beat('fireworks');
+    for (let i = 0; !$('#letter').classList.contains('on'); i++) {
+      if (i > 240) b.fail('the town does not write');
+      await new Promise(r => setTimeout(r, 50));
+      await b.tick();
+    }
+    await b.rest(0.5);
+    await b.beat('the whole town has signed');
+    b.click('#letterClose');
+    while (!$('#letter').hidden) await new Promise(r => setTimeout(r, 50));
+
+    await b.walk({ x: 0, z: T.cathedral.z + 34 }, { reach: 2, what: 'the steps of the cathedral' });
+    await b.walk({ x: 0, z: T.cathedral.z + 18 }, { reach: 1, run: false, stop: () => T.P.dom, what: 'the nave' });
+    if (!T.P.dom) b.fail('the cathedral does not let anybody in');
+    await b.rest(2);
+    await b.beat('in the cathedral');
+  };
+
   /* from a save point until the story has visibly picked up its thread */
   C.resume = async b => {
     const { T, STORY } = b,

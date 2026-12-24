@@ -6,7 +6,7 @@ import { camera } from '../engine/renderer.js';
 import { NPCS } from '../characters/townsfolk.js';
 import { P, player } from '../player/input.js';
 import { sparkle } from '../fx/particles.js';
-import { AC, bell, noise, ok, sfxBus, tone } from '../audio/sound.js';
+import { AC, bell, glass, noise, ok, sfxBus } from '../audio/sound.js';
 import { toast } from '../ui/hud.js';
 import { TOUR } from '../spectacle/spectacle.js';
 import { CATH } from '../world/choir.js';
@@ -130,8 +130,8 @@ export function wandHold(on) {
     wand.rotation.set(-0.55, 0, 0);
     wand.scale.setScalar(1);
   } else {
-    wand.position.set(0.12, 0.78, -0.32);
-    wand.rotation.set(-2.5, 0.35, 0.6);
+    wand.position.set(0.17, 0.8, -0.205);
+    wand.rotation.set(-1.66, -0.52, 0);
     wand.scale.setScalar(0.9);
   }
   wand.userData.halo.visible = on;
@@ -230,24 +230,29 @@ export function wandTap(x, y) {
   return true;
 }
 
-/* ---------- sounds (quiet, through the effects bus, silent when muted) ---------- */
+/* ---------- sounds: glass and little bells, in the key of the story's tune so they never quarrel with it ---------- */
 export function wandSfx(k) {
   if (!ok()) return;
-  const t0 = AC.currentTime + 0.01;
+  const t0 = AC.currentTime + 0.01,
+    run = (list, gap, v, f = glass) => list.forEach((q, i) => f(q, t0 + i * gap, v, sfxBus));
   if (k === 'up') {
-    [1047, 1319, 1568, 2093].forEach((f, i) => bell(f, t0 + i * 0.05, 0.05, sfxBus));
-  } else if (k === 'down') {
-    [1568, 1319, 1047].forEach((f, i) => bell(f, t0 + i * 0.05, 0.04, sfxBus));
-  } else if (k === 'cast') {
-    [1568, 1976, 2349, 2637, 3136].forEach((f, i) => tone(f, t0 + i * 0.045, 0.35, 0.035, 'triangle', sfxBus));
-    noise(t0, 0.5, 0.05, 5200, 'highpass', sfxBus);
+    run([1047, 1319, 1568, 2093], 0.05, 0.045, bell);
+    noise(t0, 0.4, 0.012, 7500, 'highpass', sfxBus);
+  } else if (k === 'down') run([1568, 1319, 1047], 0.06, 0.035);
+  else if (k === 'cast') {
+    /* a rising run that leaves the hand… */
+    run([1568, 1760, 2093, 2349, 2637, 3136, 3520], 0.038, 0.032);
+    noise(t0, 0.55, 0.028, 5200, 'highpass', sfxBus);
+    noise(t0, 0.3, 0.05, 1400, 'bandpass', sfxBus);
   } else if (k === 'puff') {
-    noise(t0, 0.35, 0.12, 1800, 'bandpass', sfxBus);
-    [523, 659, 784, 1047].forEach(f => bell(f, t0 + 0.02, 0.05, sfxBus));
-    [2093, 2637, 3136].forEach((f, i) => bell(f, t0 + 0.12 + i * 0.06, 0.03, sfxBus));
+    /* …and arrives: a soft burst, a chord, and what is left of the sparks */
+    noise(t0, 0.35, 0.1, 1500, 'bandpass', sfxBus);
+    noise(t0, 0.18, 0.12, 260, 'lowpass', sfxBus);
+    [523, 659, 784, 1047].forEach((f, i) => bell(f, t0 + 0.02 + i * 0.012, 0.045, sfxBus));
+    [2093, 2637, 3136, 2349].forEach((f, i) => glass(f, t0 + 0.14 + i * 0.07, 0.022, sfxBus));
   } else if (k === 'back') {
-    [2637, 2093, 1568, 1175].forEach((f, i) => tone(f, t0 + i * 0.06, 0.3, 0.035, 'sine', sfxBus));
-    noise(t0, 0.3, 0.06, 3000, 'bandpass', sfxBus);
+    run([2637, 2093, 1568, 1175], 0.06, 0.036);
+    noise(t0, 0.3, 0.05, 2600, 'bandpass', sfxBus);
   }
 }
 

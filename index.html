@@ -2,94 +2,140 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>第二十五盏灯 · 圣诞小镇 2.0 | The Twenty-Fifth Light</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050a18">
+<title>第二十五盏灯 · 圣诞小镇 | The Twenty-Fifth Light</title>
 <meta name="description" content="A playable Christmas card. The lamps go out, the snow stops in mid-air, and the clock waits at one minute to midnight.">
 
 </head>
 <body>
-<canvas id="c" tabindex="0"></canvas>
-<button type="button" hidden id="gpuBadge" aria-expanded="false" aria-controls="gpuCard" title="本页渲染设备 · 按 I 查看详情"><b>GPU</b><span id="gpuName"></span><i>i</i></button>
-<aside id="gpuCard" aria-label="本页渲染设备" hidden>
-<header>本页渲染设备 · WebGL 2<button id="gpuClose" type="button" aria-label="关闭显卡面板">×</button></header>
-<div id="gpuWhat"></div><code id="gpuRaw"></code>
-<div id="gpuStats"></div><div id="gpuHow"></div>
-<small>信息来自小镇当前的 WebGL 上下文，仅在本机显示。按 I 开关面板，进入小镇后按 P 切换画质。</small></aside>
+<canvas id="c" tabindex="0" aria-label="圣诞小镇 · Christmas Town"></canvas>
 <div id="bubbles"></div>
 <div id="joy"><div id="knob"></div></div>
-<div id="hud" hidden><button type="button" id="fps" aria-label="画质切换 (P)"><i></i><span id="frMode">自动</span><small><b id="frVal">–</b> FPS</small></button><button id="browse" title="漫游小镇 · Places (G)" aria-label="地标导航"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55"><circle cx="12" cy="12" r="9.5"/><path d="M16.7 7.3l-3 6.4-6.4 3 3-6.4Z"/><path d="M10.3 10.3l3.4 3.4"/></svg>地标 <kbd>G</kbd></button>
-<div id="stairs" hidden><b id="where"></b><button id="up"></button><button id="down"></button></div>
-<div id="navMenu" hidden><section role="dialog" aria-label="漫游小镇"><button id="navClose" aria-label="关闭">×</button><h2 class="kai">漫游小镇</h2><p>CHRISTMAS TOWN</p><nav><button id="mapTab" aria-pressed="true">地标 · Places</button><button id="petTab" aria-pressed="false">猫狗 · Animals</button></nav><div id="places"></div><div id="friends" hidden></div><footer id="navFoot">选一处出发，门前可开启楼梯引导。<br>Choose a place. Stair guidance is available at the door.</footer></section></div>
 
-  <button type="button" id="stars" hidden title="纸星星 · Paper stars"><svg viewBox="0 0 24 24"><path d="M12 2l2.300 6.700L21 9l-5.300 4.200L17.600 20 12 16l-5.600 4 1.900-6.800L3 9l6.700-.3z"/></svg><span><b id="starN">0</b> <small>/ 24</small></span></button>
-  <div id="wish"><span class="ic">✧</span><div><b id="wcount">0</b> / <span id="wtotal">20</span><small>祝福 · wishes</small></div></div>
-  <button id="bFire" hidden>🎆 再放一次烟花 · Fireworks</button>
-  <canvas id="mini"></canvas>
-  <div id="tools"><button id="bView" aria-label="First-person view" title="第一人称 · First person (V)"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button><button id="bBook" hidden aria-label="Journal" title="手账 · Journal (J)"><svg viewBox="0 0 24 24"><path d="M5 4.500h10.500a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10.500M9 8.500h6"/></svg></button><button id="bWand" aria-label="Magic wand" title="魔法棒 · Magic wand (1)"><svg viewBox="0 0 24 24"><path d="M4 20L14.5 9.5"/><path d="M17 2.5l1.2 2.6 2.8.4-2 2 .5 2.8L17 9l-2.5 1.3.5-2.8-2-2 2.8-.4z" fill="#ffd65a" stroke="#ffd65a"/><path d="M6 6.5h0M20.5 13.5h0M10 3.5h0" stroke-width="2.6"/></svg></button><button id="bMute" aria-label="Music menu" title="音乐 · Music">♪</button><button id="bHelp" aria-label="Help">?</button></div>
-  <div id="np" hidden><span class="n">♪</span><span class="t"></span><button id="npStop" aria-label="Stop the gift music" title="停止 · Stop">■</button></div>
-  <div id="bgm" hidden><h4><span>背景音乐 · Music</span><button id="bgmClose" aria-label="Close">×</button></h4><div id="bgmList"></div><hr><button class="row" id="bgmGift" hidden><span class="ic">■</span><b>停止礼物音乐</b><small>Stop the gift music</small></button><button class="row" id="bgmMute"><span class="ic">🔇</span><b>静音</b><small>Mute all sound (M)</small><span class="st">关 · Off</span></button></div>
-  <div id="gh" hidden></div><div id="dot"></div>
-  <button id="hopOn" hidden>登上雪橇<span>Hop On</span></button>
-  <div id="tourPill" hidden><b>🦌 雪橇之旅 · Sleigh tour</b><small id="tourAt">起飞 · Taking off</small><i><s id="tourBar"></s></i></div>
-  <div id="btns"><button id="bTalk">说话<span>Talk</span></button><button id="bWave">挥手<span>Wave</span></button><button id="bJump">跳<span>Jump</span></button></div>
+<!-- what stays on screen while walking about -->
+<div id="hud" hidden>
+  <div id="hudL">
+    <div id="wish" class="chip"><span class="ic">✧</span><span><b id="wcount">0</b> <small>/ <span id="wtotal">20</span><span class="words"> 祝福 · wishes</span></small></span></div>
+    <button type="button" id="stars" class="chip" hidden aria-label="纸星星 · Paper stars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.3 6.700L21 9l-5.3 4.200L17.6 20 12 16l-5.6 4 1.9-6.800L3 9l6.7-.3z"/></svg><span><b id="starN">0</b> <small>/ 24</small></span></button>
+    <button type="button" id="bFire" class="chip" hidden>再放一次烟花<span class="words">· Fireworks</span></button>
+    <div id="np" class="chip" hidden><span class="n">♪</span><span class="t"></span><button type="button" id="npStop" aria-label="停止礼物音乐 · Stop the gift music">■</button></div>
+  </div>
+  <div id="hudR">
+    <canvas id="mini" role="img" aria-label="地图 · Map"></canvas>
+    <div id="tools" role="toolbar" aria-label="工具 · Tools">
+      <button type="button" id="bBook" class="chip" hidden data-tip="手账 · Journal (J)" aria-label="手账 · Journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.500h10.500a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h10.500M9 8.500h6"/></svg></button>
+      <button type="button" id="browse" class="chip" data-tip="地标 · Places (G)" aria-label="地标 · Places"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M16.2 7.800l-2.7 5.7-5.7 2.7 2.7-5.700z"/></svg></button>
+      <button type="button" id="bView" class="chip" data-tip="第一人称 · First person (V)" aria-label="第一人称 · First person"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.500S22 12 22 12s-3.6 6.5-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button type="button" id="bWand" class="chip" data-tip="魔法棒 · Magic wand (1)" aria-label="魔法棒 · Magic wand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20L14.5 9.500M17 2.500l1.2 2.6 2.8.4-2 2 .5 2.800L17 9l-2.5 1.3.5-2.8-2-2 2.8-.4zM6 6.500h.01M20.5 13.500h.01M10 3.500h.01"/></svg></button>
+      <button type="button" id="bMute" class="chip" data-tip="音乐 · Music" aria-label="音乐 · Music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></button>
+      <button type="button" id="bMenu" class="chip" data-tip="歇一会儿 · Pause (Esc)" aria-label="歇一会儿 · Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+    </div>
+  </div>
+  <div id="stairs" hidden><b id="where"></b><button type="button" id="up"></button><button type="button" id="down"></button></div>
+  <div id="gh" hidden></div>
+  <div id="dot"></div>
+  <button type="button" id="hopOn" hidden>登上雪橇<span>Hop On</span></button>
+  <div id="tourPill" hidden><b>雪橇之旅 · Sleigh tour</b><small id="tourAt">起飞 · Taking off</small><i><s id="tourBar"></s></i></div>
+  <div id="btns"><button type="button" id="bTalk">说话<span>Talk</span></button><button type="button" id="bWave">挥手<span>Wave</span></button><button type="button" id="bJump">跳<span>Jump</span></button></div>
   <div id="joyHint">按住拖动行走<small>Drag to walk</small></div>
+  <div id="bgm" class="night" hidden><h4>背景音乐 · Music<button type="button" id="bgmClose" aria-label="关闭 · Close">×</button></h4><div id="bgmList"></div><hr><button type="button" class="row" id="bgmGift" hidden><span class="ic">■</span><b>停止礼物音乐</b><small>Stop the gift music</small></button><button type="button" class="row" id="bgmMute"><span class="ic">♪</span><b>静音</b><small>Mute all sound (M)</small><span class="st">关 · Off</span></button></div>
 </div>
-<div id="toast"></div>
+<div id="toast" role="status"></div>
+
+<!-- the story -->
 <div id="story">
- <div id="vig"></div><div id="tags"></div><div id="alert" hidden></div>
- <div id="goal" hidden></div>
- <div id="note" hidden></div>
- <div id="flight" hidden><div class="count"><b class="n">0</b> / <span class="tot">0</span> 户人家<small>homes lit</small><div class="bar"><i></i></div><div class="who"></div></div><div class="land"></div>
-  <div id="aim" hidden><i></i><span></span></div><div class="next" title="下一份礼物 · Next gift"></div><div class="keys"></div>
-  <div id="flyTip" role="status" hidden></div>
-  <div id="askGlim" role="dialog" aria-label="小光 · Glim" hidden><p></p><div><button type="button" data-h="1">好呀<small>Yes, please</small></button><button type="button" data-h="0">我自己来<small>I’ll do it</small></button></div></div>
-  <div class="ctl"><button type="button" id="fMute" aria-label="静音 · Mute (M)">♪</button><button type="button" id="fQ" aria-label="画质 · Quality (P)">画质<small>Quality</small></button><button type="button" id="bGlim" hidden></button></div>
-  <button type="button" id="bThrow">投下<small>Drop</small></button></div>
- <div id="bars"></div><div id="fade" hidden></div>
- <div id="dlg" hidden role="dialog" aria-live="polite"><div id="dWho"></div><p id="dNat" hidden></p><p id="dZh"></p><p id="dEn"></p><div id="dPick" hidden></div></div>
- <div id="cap" aria-live="polite"></div>
- <button type="button" id="ff" hidden>快进 ▸▸ Skip</button>
- <div id="bellpad" hidden><div id="bellTip"></div></div>
- <div id="holdUI" hidden></div>
- <div id="wind" hidden><p></p><b>上一圈发条 · Wind it</b><i></i></div>
- <div id="gain" hidden></div>
- <button type="button" id="envelope" hidden>拆开写给 <b></b> 的信 · Open the letter</button>
- <div id="bag" class="over" hidden></div><div id="wishpick" class="over" hidden></div><div id="journal" class="over" hidden></div>
- <div id="letter2" hidden></div><div id="guest" hidden></div>
+  <div id="vig"></div><div id="tags"></div>
+  <div id="alert" role="status" hidden></div>
+  <div id="goal" role="status" hidden></div>
+  <div id="note" role="status" hidden></div>
+  <div id="flight" hidden>
+    <div class="count chip"><b class="n">0</b> / <span class="tot">0</span> 户人家<small>homes lit</small><div class="bar"><i></i></div><div class="who"></div></div>
+    <div class="land"></div>
+    <div id="aim" hidden><i></i><span></span></div>
+    <div class="next"></div>
+    <div class="keys chip"></div>
+    <div id="flyTip" class="chip" role="status" hidden></div>
+    <div id="askGlim" class="night" role="group" aria-label="小光 · Glim" hidden><p></p><div><button type="button" data-h="1">好呀<small>Yes, please</small></button><button type="button" data-h="0">我自己来<small>I’ll do it</small></button></div></div>
+    <div class="ctl"><button type="button" id="fMenu" class="chip" aria-label="歇一会儿 · Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button><button type="button" id="fMute" class="chip" aria-label="静音 · Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></button><button type="button" id="bGlim" class="chip" hidden></button></div>
+    <button type="button" id="bThrow">投下<small>Drop</small></button>
+  </div>
+  <div id="bars"></div><div id="fade" hidden></div>
+  <div id="dlg" hidden role="group" aria-live="polite"><div id="dWho"></div><p id="dNat" hidden></p><p id="dZh"></p><p id="dEn"></p><div id="dPick" hidden></div></div>
+  <div id="cap" aria-live="polite"></div>
+  <button type="button" id="ff" hidden aria-pressed="false">快进 ▸▸ Skip</button>
+  <div id="bellpad" hidden><div id="bellTip" role="status"></div></div>
+  <div id="holdUI" hidden></div>
+  <div id="wind" hidden><p></p><b></b><i></i></div>
+  <div id="gain" class="night" role="status" hidden></div>
+  <button type="button" id="envelope" hidden>拆开写给 <b></b> 的信<small>Open the letter</small></button>
+  <div id="bag" class="over" role="dialog" aria-modal="true" aria-label="没有地址的信 · Letters with no address" hidden></div>
+  <div id="wishpick" class="over" role="dialog" aria-modal="true" aria-label="往袋子里装什么 · What goes into the sack" hidden></div>
+  <div id="journal" class="over" role="dialog" aria-modal="true" aria-label="手账 · Journal" hidden></div>
+  <div id="letter2" role="dialog" aria-modal="true" aria-label="信 · The letter" hidden></div>
+  <div id="guest" role="dialog" aria-modal="true" aria-label="来客登记簿 · Guest book" hidden></div>
 </div>
+
+<div id="navMenu" class="over" role="dialog" aria-modal="true" aria-label="漫游小镇 · Places" hidden><section class="sheet night"><button type="button" id="navClose" class="x" aria-label="关闭 · Close">×</button><h3>漫游小镇<small>Around the town</small></h3><nav><button type="button" id="mapTab" aria-pressed="true">地标 · Places</button><button type="button" id="petTab" aria-pressed="false">猫狗 · Animals</button></nav><div id="places"></div><div id="friends" hidden></div><footer id="navFoot"></footer></section></div>
+
+<!-- the cover -->
 <div id="intro"><div class="twilights"></div>
-  <div class="card">
-    <svg class="fleur" viewBox="0 0 256 50" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"><defs><g id="floret"><path d="M0 0V-21M-4-17L0-13 4-17M-5-11L0-6 5-11"/><circle cy="-21" r="1.1"/></g><g id="frond"><path d="M7 25H65Q88 25 97 30M69 25L56 20M76 26L64 30M84 27L71 18M89 28L77 34M97 30L86 19"/><circle cx="89.5" cy="16.5" r="1.3"/><circle cx="82" cy="19" r="1.2"/><path d="M44 25l-4 3-4-3 4-3Z" fill="currentColor"/><path d="M99 30l3 2-3 2-3-2Z"/></g></defs><use href="#frond"/><use href="#frond" transform="translate(256 0) scale(-1 1)"/><g transform="translate(128 25)"><use href="#floret"/><use href="#floret" transform="rotate(60)"/><use href="#floret" transform="rotate(120)"/><use href="#floret" transform="rotate(180)"/><use href="#floret" transform="rotate(240)"/><use href="#floret" transform="rotate(300)"/><circle r="3" fill="currentColor"/></g></svg><h1 class="kai">圣诞小镇</h1>
-    <div class="sub">第二十五盏灯 · The Twenty-Fifth Light</div>
-    <div class="to kai">致 <span class="rname"></span></div>
-    <p class="zh kai">雪下了一整天，镇上的灯一盏一盏亮起来。<br>大家都在等你。</p>
+  <div class="cover">
+    <svg class="fleur" viewBox="0 0 256 50" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"><defs><g id="floret"><path d="M0 0V-21M-4-17L0-13 4-17M-5-11L0-6 5-11"/><circle cy="-21" r="1.1"/></g><g id="frond"><path d="M7 25H65Q88 25 97 30M69 25L56 20M76 26L64 30M84 27L71 18M89 28L77 34M97 30L86 19"/><circle cx="89.5" cy="16.5" r="1.3"/><circle cx="82" cy="19" r="1.2"/><path d="M44 25l-4 3-4-3 4-3Z" fill="currentColor"/><path d="M99 30l3 2-3 2-3-2Z"/></g></defs><use href="#frond"/><use href="#frond" transform="translate(256 0) scale(-1 1)"/><g transform="translate(128 25)"><use href="#floret"/><use href="#floret" transform="rotate(60)"/><use href="#floret" transform="rotate(120)"/><use href="#floret" transform="rotate(180)"/><use href="#floret" transform="rotate(240)"/><use href="#floret" transform="rotate(300)"/><circle r="3" fill="currentColor"/></g></svg>
+    <div class="place">圣诞小镇 <span>Christmas Town</span></div>
+    <h1>第二十五盏灯</h1>
+    <div class="sub">The Twenty-Fifth Light</div>
+    <div class="to">致 <span class="rname"></span></div>
+    <p class="zh">雪下了一整天，镇上的灯一盏一盏亮起来。<br>大家都在等你。</p>
     <p class="en">It snowed all day, and one by one the lamps in town came on.<br>Everyone has been waiting for you.</p>
-    <button id="loading" disabled role="progressbar" aria-valuemin="0" aria-valuemax="100">小镇正在亮灯… 0%</button>
-    <div id="job" role="status">绘制星空 · Winter sky</div><button id="go" hidden><span id="goT">走进小镇</span><em id="goE">Step inside</em><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 12h19m-6-6 6 6-6 6"/></svg></button>
-    <div class="goal" id="saveNote">一个可以玩的圣诞故事，大约半小时，会自动保存<br><i>A story you can play, about half an hour. It saves as you go.</i></div>
-    <div class="more2"><button type="button" id="again" hidden>从头开始 · Start over</button><button type="button" id="wander">不进故事，只逛小镇 · Just wander</button></div>
-    <button id="hintShow">操作指南 · Controls</button><div class="hint"><span class="k">G 地标 · B / N 上下楼 · WASD / 方向键 走路 · Shift 跑 · 空格 跳 · E 说话/开礼物 · Q 挥手 · V 第一人称 · 1 魔法棒 · 拖动鼠标 转视角<br>Walk with WASD or arrows · Shift to run · Space to jump · E to talk or open a gift · Q to wave · V for first person · 1 for the magic wand · drag to look around</span>
-      <span class="t">左边拖动走路 · 右边拖动转视角 · 双指缩放 · 👁 第一人称 · ✨ 魔法棒<br>Drag on the left to walk · drag on the right to look around · 👁 for first person · ✨ for the magic wand</span></div>
+    <button type="button" id="loading" disabled role="progressbar" aria-valuemin="0" aria-valuemax="100">小镇正在亮灯… 0%</button>
+    <div id="job" role="status">绘制星空 · Winter sky</div>
+    <button type="button" id="go" hidden><span id="goT">走进小镇</span><em id="goE">Step inside</em><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 12h19m-6-6 6 6-6 6"/></svg></button>
+    <div class="about" id="saveNote">一个可以玩的圣诞故事，大约半小时，会自动保存<small>A story you can play, about half an hour. It saves as you go.</small></div>
+    <button type="button" id="softNote" hidden>这台设备正在用软件画图，会很慢。看看怎么办<small>Drawing without a graphics card, so it will be slow. See what helps</small></button>
+    <div class="also"><button type="button" id="again" hidden>从头开始 · Start over</button><button type="button" id="wander">不进故事，只逛小镇 · Just wander</button><button type="button" id="hintShow">操作与设置 · Controls</button></div>
   </div>
 </div>
-<div id="letter" hidden>
-  <div class="paper">
-    <h2 class="kai">致 <span class="rname"></span></h2>
-    <p class="zh kai">小镇上的每一盏灯、每一个小人，都是为你准备的。<br>愿你今年冬天被温柔地对待，愿你喜欢的诗、书和音乐，一直陪着你。<br>“但愿人长久，千里共婵娟。”</p>
-    <p class="en">Every lamp and every little person in this town was made for you. May this winter treat you gently, and may the poems, books and music you love stay with you always. "May we all live long, and share the same bright moon though a thousand miles apart."</p>
-    <p class="zh kai">圣诞快乐，新年快乐。</p>
+
+<!-- twenty wishes collected -->
+<div id="letter" role="dialog" aria-modal="true" aria-label="信 · A letter" hidden>
+  <div class="paper" tabindex="-1">
+    <h2>致 <span class="rname"></span></h2>
+    <p class="zh">小镇上的每一盏灯、每一个小人，都是为你准备的。<br>愿你今年冬天被温柔地对待，愿你喜欢的诗、书和音乐，一直陪着你。<br>“但愿人长久，千里共婵娟。”</p>
+    <p class="en">Every lamp and every little person in this town was made for you. May this winter treat you gently, and may the poems, books and music you love stay with you always. “May we all live long, and share the same bright moon though a thousand miles apart.”</p>
+    <p class="zh">圣诞快乐，新年快乐。</p>
     <p class="en">Merry Christmas, and a happy new year.</p>
-    <p class="en" style="font-size:12.5px">镇上还有 <b id="letterRest">0</b> 位朋友等着跟你打招呼。 · A few more friends in town are still waiting to say hello.</p>
-    <button id="letterClose">继续逛逛 · Keep exploring</button>
+    <p class="en">镇上还有 <b id="letterRest">0</b> 位朋友等着跟你打招呼。 · A few more friends in town are still waiting to say hello.</p>
+    <button type="button" id="letterClose">继续逛逛 · Keep exploring</button>
   </div>
 </div>
-<div id="help" hidden>
-  <div class="card">
-    <h3 class="kai">怎么玩 · How to play</h3>
-    <div class="qset" id="qSet"><b>画质 · Quality</b><button type="button" data-q="0">自动<small>Auto</small></button><button type="button" data-q="1">流畅<small>Smooth</small></button><button type="button" data-q="2">原画<small>Full</small></button><button type="button" id="hMute">声音开着<small>Sound on</small></button></div><div class="k2"><b>P</b> 换画质 · Quality　<b>M</b> 静音 · Mute<br><b>J</b> 手账：提示和纸星星 · Journal, with hints<br><b>G</b> 去往地标 · Places　<b>B / N</b> 进门上楼 / 下楼出门<br>在门前或室内可用楼梯引导，移动即可取消。<br>Use the buttons by a doorway to walk in or climb. Move to cancel.<br>走路 Walk: WASD / ↑↓←→ · 手机：左边拖动<br>跑 Run: Shift · 推到底<br>跳 Jump: 空格 Space<br>挥手 Wave: Q（附近的人会回应 · people nearby wave back）<br>说话 Talk: E（听下一句祝福 · hear another wish）<br>视角 Camera: 拖动 drag · 滚轮/双指 zoom · 往下拖或按 R 抬头看塔尖 · drag down or press R to look up at the spires, F to look down<br>第一人称 First person: V 或右上角 👁（再按一次切回 · press again to switch back）<br>礼物 Gifts: 走到大树下按 E 或点礼物，再点一次停止 · walk up to the tree and press E or tap a gift; again to stop<br>魔法棒 Magic wand: 按 1 或右上角 ✨，再点任何人，他会变成卡通角色 10 秒 · press 1 or tap ✨, then tap anyone to turn them into a cartoon for 10 seconds<br>大教堂 Cathedral: 从正门走进去，听管风琴和唱诗班 · walk in through the big front door to hear the organ and the choir<br>音乐 Music: 右上角 ♪ 选背景音乐 · ♪ picks the background music · 静音 Mute: M<br>帮助 Help: H<br><br>走进亮着灯的房子，屋顶会打开。<br>Walk through a front door and the roof opens up.<br>地图上金色的点是还没见过的人，点地图看全镇。<br>Gold dots on the map are people you haven't met yet. Tap the map to see the whole town.</div>
+
+<!-- the quiet pause -->
+<div id="pause" class="over" role="dialog" aria-modal="true" aria-label="歇一会儿 · Pause" hidden></div>
+
+<!-- help and settings -->
+<div id="help" class="over" role="dialog" aria-modal="true" aria-label="操作与设置 · Controls and settings" hidden>
+  <div class="sheet night"><button type="button" id="helpClose" class="x" aria-label="关闭 · Close">×</button>
+    <h3>操作与设置<small>Controls and settings</small></h3>
+    <div class="set" id="qSet">
+      <b>字幕大小<small>Subtitles</small></b><div class="seg" data-set="sub"><button type="button" data-v="0">标准<small>Standard</small></button><button type="button" data-v="1">大<small>Large</small></button><button type="button" data-v="2">特大<small>Largest</small></button></div>
+      <b>画面动作<small>Motion</small></b><div class="seg" data-set="calm"><button type="button" data-v="0">照常<small>As designed</small></button><button type="button" data-v="1">平稳，不晃不闪<small>Calm, no sway or flashes</small></button></div>
+      <b>画质<small>Picture</small></b><div class="seg"><button type="button" data-q="0">自动<small>Auto</small></button><button type="button" data-q="1">流畅<small>Smooth</small></button><button type="button" data-q="2">原画<small>Full</small></button></div>
+      <b>声音<small>Sound</small></b><div class="seg"><button type="button" id="hMute"></button></div>
+    </div>
+    <h4 id="helpKeysT"></h4>
+    <dl class="keys" id="helpKeys"></dl>
+    <div class="gfx"><div class="line"><button type="button" id="gpuBadge" hidden aria-expanded="false" aria-controls="gpuCard"><b>显卡 · Graphics</b><span id="gpuName"></span><i>i</i></button><button type="button" id="fps" aria-label="画质切换 (P)"><i></i><span id="frMode">自动</span><small><b id="frVal">–</b> FPS</small></button></div>
+      <aside id="gpuCard" aria-label="本页渲染设备" hidden>
+        <header>本页渲染设备 · WebGL 2<button id="gpuClose" type="button" aria-label="关闭显卡面板">×</button></header>
+        <div id="gpuWhat"></div><code id="gpuRaw"></code>
+        <div id="gpuStats"></div><div id="gpuHow"></div>
+        <small>信息来自小镇当前的 WebGL 上下文，仅在本机显示。</small>
+      </aside>
+    </div>
   </div>
 </div>
-<div id="err"><div>抱歉，这台设备打不开 3D 小镇（需要 WebGL 2）。<br>Sorry, this device can't open the 3D town (it needs WebGL 2).<br>换一个浏览器或电脑试试吧。 Try another browser or a computer.</div></div>
+<div id="err"><div>抱歉，这台设备打不开 3D 小镇（需要 WebGL 2）。<br>Sorry, this device can’t open the 3D town (it needs WebGL 2).<br>换一个浏览器或电脑试试吧。 Try another browser or a computer.</div></div>
 <!--
 The MIT License
 

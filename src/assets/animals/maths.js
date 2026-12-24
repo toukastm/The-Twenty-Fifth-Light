@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 const { PI, sin, sqrt, min, max, floor, exp } = Math;
 
 /* ======================================================================== *

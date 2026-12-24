@@ -6,6 +6,8 @@ import * as THREE from 'three';
 export const TAU = Math.PI * 2;
 export const IS_TOUCH = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 export const IS_SMALL = Math.min(innerWidth, innerHeight) < 600;
+/* Math.hypot packs its arguments into a list each time; this runs thousands of times a frame and must leave nothing behind */
+export const hyp = (x, y, z = 0) => Math.sqrt(x * x + y * y + z * z);
 export function mulberry32(a) {
   return function () {
     a |= 0;
@@ -57,8 +59,10 @@ export const G = {
   sph: NI(new THREE.SphereGeometry(1, 18, 12)),
   sphM: NI(new THREE.SphereGeometry(1, 12, 9)),
   sphL: NI(new THREE.SphereGeometry(1, 8, 6)),
+  sphXL: NI(new THREE.SphereGeometry(1, 6, 4)),
   cyl: NI(new THREE.CylinderGeometry(1, 1, 1, 14)),
   cylL: NI(new THREE.CylinderGeometry(1, 1, 1, 7)),
+  cylT: NI(new THREE.CylinderGeometry(0.8, 1, 1, 10)), // tapering upwards
   cone: NI(new THREE.ConeGeometry(1, 1, 14)),
   coneL: NI(new THREE.ConeGeometry(1, 1, 8)),
   hemi: NI(new THREE.SphereGeometry(1, 16, 8, 0, TAU, 0, Math.PI / 2)),
@@ -73,30 +77,6 @@ const _cap = {};
 export function capG(theta) {
   return _cap[theta] || (_cap[theta] = NI(new THREE.SphereGeometry(1, 18, 10, 0, TAU, 0, theta)));
 }
-/* triangular prism for roof gables: base along z (-.5..5), apex y=1, x thickness -.5..5 */
-G.prism = (() => {
-  const p = [],
-    a = [-0.5, 0, -0.5],
-    b = [-0.5, 0, 0.5],
-    c = [-0.5, 1, 0],
-    d = [0.5, 0, -0.5],
-    e = [0.5, 0, 0.5],
-    f = [0.5, 1, 0];
-  const tri = (u, v, w) => p.push(...u, ...v, ...w);
-  tri(a, c, b);
-  tri(d, e, f);
-  tri(a, b, e);
-  tri(a, e, d);
-  tri(b, c, f);
-  tri(b, f, e);
-  tri(a, d, f);
-  tri(a, f, c);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  g.computeVertexNormals();
-  return g;
-})();
-
 export const _m4 = new THREE.Matrix4(),
   _q = new THREE.Quaternion(),
   _eu = new THREE.Euler(),

@@ -57,6 +57,18 @@ export const RUNS = {
   flight: { chapter: 'flight', save: { ...packed, cp: 'voyage' } },
   'flight-glim': { chapter: 'flight', save: { ...packed, own: '', cp: 'voyage' }, options: { glim: true, answer: 1 } },
   epilogue: { chapter: 'epilogue', save: { ...packed, done: { ...coat, world: true }, cp: 'home', free: true, fly } },
+  afterwards: {
+    chapter: 'afterwards',
+    save: {
+      ...packed,
+      done: { ...coat, world: true, book: true },
+      cp: 'home',
+      free: true,
+      fly,
+      stars: Array.from({ length: 23 }, (_, i) => i),
+      met: [1, 2, 3]
+    }
+  },
   fast: { chapter: 'whole', options: { fast: true, order: ['voice', 'brave', 'warm'], seed: 4 } },
   whole: { chapter: 'whole', options: { own: OWN, seed: 5 } },
   'resume-early': {

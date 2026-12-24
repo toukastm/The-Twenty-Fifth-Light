@@ -14,6 +14,7 @@ import { CATS, DOGS } from '../characters/animals.js';
 import { CAM, P, player } from '../player/input.js';
 import { BUS } from '../world/bus.js';
 import { toggleBgm } from '../audio/music.js';
+import { layer } from './layers.js';
 import { ACTIVE, toast } from './hud.js';
 import { drawMap } from './minimap.js';
 import { beginGuide, panelUpdate, refreshNear, setPlace, toggleView, updateDoors } from '../player/navigation.js';
@@ -89,11 +90,12 @@ function browseMode(pets) {
   petTab.setAttribute('aria-pressed', String(pets));
   mapTab.setAttribute('aria-pressed', String(!pets));
   $('#navFoot').innerHTML = pets
-    ? '近看猫狗会转入第一人称，按 V 或眼睛按钮切换。<br>View them at eye level. Tap the eye to switch back.'
-    : '选一处出发，门前可开启楼梯引导。<br>Choose a place. Stair guidance is available at the door.';
+    ? '会走到它跟前，用你的眼睛看。<small>You will meet them at eye level.</small>'
+    : '每一扇门都开着。在门口可以让人领着上楼。<small>Every door is open. At a doorway you can be shown up the stairs.</small>';
 }
 petTab.onclick = () => browseMode(true);
 mapTab.onclick = () => browseMode(false);
+browseMode(false);
 const catNames = ['橘斑猫', '奶牛猫', '布偶猫', '英国短毛猫', '暹罗猫', '三花猫', '黑猫'];
 function meetPet(p, name) {
   const high = !!p.perch && p.mode === 'eave';
@@ -151,8 +153,10 @@ for (let i = 0; i < 7; i++)
     watchButtons.append(b);
   }
 
-function navToggle() {
-  if (live.started && !late.STORY.lock && !TOUR.lock && $('#letter').hidden) {
+/* before the gatekeeper has let you in and you have seen the square for yourself, there is nowhere to jump to yet */
+export const navAllowed = () => !late.STORY.on || late.STORY.free || !!late.STORY.done.square;
+export function navToggle() {
+  if (live.started && !late.STORY.lock && !TOUR.lock && $('#letter').hidden && navAllowed()) {
     navMenu.hidden = !navMenu.hidden;
     toggleBgm(false);
     $('#help').hidden = true;
@@ -160,21 +164,14 @@ function navToggle() {
 }
 $('#browse').onclick = navToggle;
 $('#navClose').onclick = navToggle;
-navMenu.addEventListener('click', e => {
+navMenu.addEventListener('pointerdown', e => {
   if (e.target === navMenu) navToggle();
 });
-$('#hintShow').onclick = () => {
-  $('#intro').classList.toggle('more');
-};
+layer(navMenu, { z: 24, key: 'KeyG', close: navToggle });
+$('#hintShow').onclick = () => late.toggleHelp(true);
 addEventListener('keydown', e => {
   if (!live.started || e.repeat) return;
   if (e.code === 'KeyG') navToggle();
-  if (e.code === 'Escape') {
-    navMenu.hidden = true;
-    live.guide = null;
-    toggleBgm(false);
-    $('#help').hidden = true;
-  }
   if (e.code === 'KeyB') beginGuide(1);
   if (e.code === 'KeyN') beginGuide(-1);
 });

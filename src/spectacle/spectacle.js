@@ -3,7 +3,7 @@ import { late, provide } from '../core/late.js';
 import { live } from '../core/live.js';
 import { TOUR_DURATION } from '../config/card.js';
 import '../characters/townsfolk.js'; // evaluation order: the loader awaits that module first
-import { $, IS_SMALL, IS_TOUCH, R, RI, TAU, angWrap, clamp, damp, dampAng, lerp, pick, rand } from '../core/kit.js';
+import { $, IS_SMALL, R, RI, TAU, angWrap, clamp, damp, dampAng, lerp, pick, rand } from '../core/kit.js';
 import { TCFG, resolve } from '../core/collision.js';
 import { GLOW_MAT } from '../core/glow-points.js';
 import { scene } from '../world/map.js';
@@ -14,14 +14,16 @@ import { pavement } from '../world/streets.js';
 import { CHARS } from '../characters/character.js';
 import { CAM, P, btn, joy, keys, player } from '../player/input.js';
 import { SOFT_MAT, sparkle } from '../fx/particles.js';
-import { AC, bell, cardBus, cel, fwInit, jingle, noise, noiseLong, ok, sfxBus } from '../audio/sound.js';
+import { AC, bell, cardBus, cel, jingle, ok, sfxBus } from '../audio/sound.js';
+import { take } from '../audio/engine.js';
+import { byDevice } from '../ui/device.js';
 import { showBubble, toast } from '../ui/hud.js';
 import { camHit } from '../player/navigation.js';
 import { SHC } from '../player/controller.js';
-import { clock } from '../characters/behaviour.js';
+import '../characters/behaviour.js'; // evaluation order: the loader awaits that module first
 import { speakNPC } from '../audio/voice.js';
 import { RIDE, SANTA, SPX, giftPreset } from './route.js';
-import { RUNNER_TIPS, SLEIGH } from './sleigh.js';
+import { RUNNER_TIPS, SLEIGH, noseGlow } from './sleigh.js';
 import {
   RIBBONS,
   SLIP,
@@ -68,8 +70,6 @@ export const TOUR = {
   quat: new THREE.Quaternion(),
   fi: 0,
   blend: null,
-  bellT: 0,
-  wind: null,
   label: '',
   runs: 0,
   ground: null
@@ -122,39 +122,6 @@ export function hopSound() {
   bell(1568, t, 0.08);
   bell(2093, t + 0.08, 0.07);
   jingle(0.08, 0, sfxBus);
-}
-function windStart() {
-  if (!ok() || TOUR.wind) return;
-  fwInit();
-  const s = AC.createBufferSource();
-  s.buffer = noiseLong;
-  s.loop = true;
-  const f = AC.createBiquadFilter();
-  f.type = 'bandpass';
-  f.frequency.value = 500;
-  f.Q.value = 0.6;
-  const g = AC.createGain();
-  g.gain.value = 0;
-  s.connect(f);
-  f.connect(g);
-  g.connect(sfxBus);
-  s.start();
-  TOUR.wind = { s, f, g };
-}
-function windSet(k) {
-  const w = TOUR.wind;
-  if (!w || !AC) return;
-  w.f.frequency.setTargetAtTime(380 + k * 1300, AC.currentTime, 0.2);
-  w.g.gain.setTargetAtTime(0.03 + k * 0.16, AC.currentTime, 0.2);
-}
-function windStop() {
-  const w = TOUR.wind;
-  if (!w) return;
-  TOUR.wind = null;
-  try {
-    w.g.gain.setTargetAtTime(0, AC.currentTime, 0.35);
-    w.s.stop(AC.currentTime + 1.6);
-  } catch (e) {}
 }
 /* touching a gift starts it all */
 function spectacleStart(i) {
@@ -241,7 +208,6 @@ export function startBlend(dur) {
 function tourLand() {
   TOUR.phase = 'disembark';
   TOUR.t = 0;
-  windStop();
   const ld = SPX.land,
     side = new THREE.Vector3(Math.cos(ld.heading), 0, -Math.sin(ld.heading)); // the sleigh's left side
   const p = { x: ld.x + side.x * 2.3, z: ld.z + side.z * 2.3 + 0.6 };
@@ -249,8 +215,7 @@ function tourLand() {
   TOUR.to = new THREE.Vector3(p.x, 0, p.z);
   TOUR.from = seatWorld().clone();
   if (ok()) {
-    const t = AC.currentTime;
-    noise(t, 0.25, 0.08, 500);
+    take('fresh', sfxBus, AC.currentTime, 0.5, 0.6); // the runners sink in
     jingle(0.12, 0, sfxBus);
   }
 }
@@ -384,10 +349,9 @@ export function spxUpdate(dt, t) {
       TOUR.phase = 'fly';
       TOUR.t = 0;
       TOUR.tourT = 0;
-      windStart();
       pillEl.hidden = false;
       toast(
-        `<span class="zh">${IS_TOUCH ? '拖动屏幕' : '拖动鼠标或用方向键'}，自由环顾小镇和烟花</span><span class="en">${IS_TOUCH ? 'Drag' : 'Drag or use the arrow keys'} to look around at the town and the fireworks</span>`,
+        `<span class="zh">${byDevice({ keys: '拖动鼠标或用方向键', touch: '拖动屏幕', pad: '用右摇杆' })}，自由环顾小镇和烟花</span><span class="en">${byDevice({ keys: 'Drag or use the arrow keys', touch: 'Drag', pad: 'Use the right stick' })} to look around at the town and the fireworks</span>`,
         3400
       );
     }
@@ -408,13 +372,7 @@ export function spxUpdate(dt, t) {
     gallop(dt, v > 4 ? 11 : 6);
     ground = _sv2.y < 0.5 ? 1 : 0;
     TOUR.speedK = damp(TOUR.speedK, clamp((v - RIDE.vAvg * 0.8) / (RIDE.vAvg * 0.55), 0, 1), 2.5, dt);
-    windSet(clamp(v / (RIDE.vAvg * 1.4), 0, 1));
     emitDust(dt, clamp(v / 20, 0.3, 1.6));
-    TOUR.bellT -= dt;
-    if (TOUR.bellT <= 0) {
-      TOUR.bellT = R(0.16, 0.3);
-      if (ok()) jingle(R(0.04, 0.07), R(-0.3, 0.3), sfxBus);
-    }
     const k = RIDE.near[clamp(i, 0, RIDE.N)],
       r = k >= 0 ? SPX.route[k] : null,
       lbl =
@@ -553,8 +511,7 @@ export function gallop(dt, rate) {
     d.bod.position.y = g ? Math.abs(Math.sin(d.ph)) * 0.12 : Math.sin(d.ph * 0.7) * 0.015;
     d.bod.rotation.x = g ? Math.sin(d.ph * 2) * 0.06 : 0;
     d.head.rotation.x = g ? Math.sin(d.ph * 2 + 0.6) * 0.12 : Math.sin(d.ph * 0.4) * 0.05;
-    if (d.glow)
-      d.glow.material.opacity = SLEIGH.root.visible ? (0.75 + 0.25 * Math.sin(clock.t * 4)) * SLEIGH.fadeK : 0;
+    if (d.glow) noseGlow(d, 0.95 + 0.12 * Math.sin(d.ph * 0.4), SLEIGH.root.visible ? SLEIGH.fadeK : 0);
   }
 }
 export function reinsUpdate() {
@@ -563,15 +520,15 @@ export function reinsUpdate() {
   let j = 0;
   for (let k = 0; k < team.length; k++) {
     const d = team[k],
-      s = 0.95,
+      s = d.g.scale.x,
       cy = (1.27 + d.bod.position.y) * s,
       cz = d.z + 0.42 * s;
     const hx = k % 2 ? 0.22 : -0.22;
-    rp.set([hx, 1.66, 0.78, d.x, cy, cz], j);
+    rp.set([hx, 1.66, 0.78, d.g.position.x, d.g.position.y + cy, cz], j);
     j += 6;
-    const fx = k === 4 ? 0 : d.x,
+    const fx = k === 4 ? 0 : k < 2 ? d.x : team[k - 2].g.position.x,
       fz = k < 2 ? 1.75 : team[k - 2].z + 0.25;
-    rp.set([k < 2 ? d.x * 0.7 : fx, k < 2 ? 0.72 : 0.95, fz, d.x, cy - 0.1, cz - 0.3], j);
+    rp.set([k < 2 ? d.x * 0.7 : fx, k < 2 ? 0.72 : 0.95, fz, d.g.position.x, d.g.position.y + cy - 0.1, cz - 0.3], j);
     j += 6;
   }
   SLEIGH.reins.geometry.attributes.position.needsUpdate = true;

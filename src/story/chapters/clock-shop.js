@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 import { late, provide } from '../../core/late.js';
 import '../../engine/lod.js'; // evaluation order: the loader awaits that module first
-import { $, Batch, G, MAT_IN, TAU, angWrap, clamp, lerp } from '../../core/kit.js';
+import { $, Batch, G, MAT_IN, angWrap, clamp, lerp } from '../../core/kit.js';
 import { TICKS } from '../../core/culling.js';
 import { scene } from '../../world/map.js';
 import { Vec } from '../../engine/lighting.js';
 import { dom } from '../../world/landmark.js';
-import { hLocal, hWorld } from '../../world/scenery.js';
+import { hWorld } from '../../world/scenery.js';
 import { P, player } from '../../player/input.js';
 import { sparkle } from '../../fx/particles.js';
 import { cardBus, cel, ok } from '../../audio/sound.js';
+import { glyph } from '../../ui/device.js';
 import { NOTE } from '../../audio/music.js';
 import { STORY, tween, until, wait } from '../clock.js';
-import { shot } from '../camera.js';
+import { roomView, shot } from '../camera.js';
 import { cap, choose, fade, hold, release, say } from '../dialogue.js';
 import { setGoal, spot, unspot } from '../goals.js';
 import { putPlayer, stand, walkTo } from '../blocking.js';
@@ -35,7 +36,6 @@ function clockStage() {
     h = c.house,
     d = h.doorPos;
   c.quiet = true;
-  c.role = 'static';
   chenRoom();
   hold();
   (async () => {
@@ -68,13 +68,15 @@ export function tickStep(dt) {
     tickSound(clamp(1.1 - d / 60, 0.02, 1) * 0.16);
   }
 }
+/* he has not left that chair since last Christmas: anyone who looks in early finds him there, opposite an empty one */
 function chenRoom() {
   const c = CAST.chen,
-    h = c.house,
+    h = c.shop,
     [a, b] = [h.spots[0], h.spots[1]],
     y = h.asset.userData.floorLevels[0],
     yaw = Math.atan2(b.x - a.x, b.z - a.z),
     d = Math.min(1.75, Math.hypot(b.x - a.x, b.z - a.z));
+  c.role = 'static';
   c.c.x = a.x;
   c.c.z = a.z;
   c.c.yaw = c.baseYaw = yaw;
@@ -113,85 +115,12 @@ function chenRoom() {
       m.updateMatrix();
       chairs.add(m);
     }
+    TICKS.push(() => {
+      chairs.visible = !!h.near;
+    });
   }
-  TICKS.push(() => {
-    if (chairs) chairs.visible = !!h.near;
-  });
   CAST.chen.seat = { ...q, y, yaw: yaw + Math.PI };
   return CAST.chen.seat;
-}
-/* inside a house: a camera that looks into his face, past the other chair, with nothing hanging, standing or built in between.
-   Every candidate is checked with real rays from his eyes, so garlands and chandeliers count as much as walls do */
-function roomView(h, who, seat, y) {
-  const u = h.asset.userData,
-    n = innerWidth < innerHeight,
-    m = { x: (who.x + seat.x) / 2, z: (who.z + seat.z) / 2 },
-    list = [],
-    solid = [];
-  h.asset.traverseVisible(o => {
-    if (o.isMesh && !o.material.transparent) solid.push(o);
-  });
-  if (chairs) for (const c of chairs.children) solid.push(c);
-  who.root.updateWorldMatrix(true, true);
-  const hb = new THREE.Box3().setFromObject(who.headMesh),
-    hc = hb.getCenter(new Vec()),
-    f = new Vec(Math.sin(who.yaw), 0, Math.cos(who.yaw)),
-    r = new Vec(f.z, 0, -f.x),
-    e = hc.y - 0.04,
-    eyes = [
-      new Vec(hc.x, e, hc.z).addScaledVector(f, 0.52).addScaledVector(r, 0.2),
-      new Vec(hc.x, e, hc.z).addScaledVector(f, 0.52).addScaledVector(r, -0.2),
-      new Vec(hc.x, e - 0.24, hc.z).addScaledVector(f, 0.55)
-    ],
-    other = new Vec(seat.x, y + 1.25, seat.z).addScaledVector(f, 0.0);
-  for (const R of n ? [3.1, 3.5, 3.9, 4.3, 2.7] : [2.6, 3, 3.4, 3.8, 2.2])
-    for (const H of [1.35, 1.6, 1.9, 2.25, 2.7, 3.2])
-      for (let k = 0; k < 48; k++) {
-        const a = (k * TAU) / 48,
-          w = { x: m.x + Math.sin(a) * R, z: m.z + Math.cos(a) * R },
-          l = hLocal(h, w.x, w.z);
-        if (Math.abs(l.x) > h.W / 2 - 0.42 || l.z > h.D / 2 - 0.42 || l.z < -h.D / 2 + 0.42) continue;
-        const th = Math.abs(angWrap(Math.atan2(w.x - who.x, w.z - who.z) - who.yaw)),
-          sep = Math.abs(angWrap(Math.atan2(who.x - w.x, who.z - w.z) - Math.atan2(seat.x - w.x, seat.z - w.z)));
-        if (th > 1.35 || sep < (n ? 0.26 : 0.3) || sep > (n ? 0.62 : 0.95)) continue;
-        list.push({
-          w,
-          H,
-          s:
-            -Math.abs(th - 0.7) * 2 -
-            Math.abs(H - 1.6) * 0.6 -
-            Math.abs(R - (n ? 3.5 : 2.9)) * 0.35 -
-            (n ? Math.max(0, sep - 0.36) * 7 : 0)
-        });
-      }
-  list.sort((p, q) => q.s - p.s);
-  const ray = new THREE.Raycaster(),
-    d = new Vec(),
-    cam_ = new Vec();
-  let tries = 0;
-  for (const c of list) {
-    if (tries++ > 150) break;
-    cam_.set(c.w.x, y + c.H, c.w.z);
-    let ok_ = true;
-    for (const p of [...eyes, other]) {
-      d.copy(cam_).sub(p);
-      const L = d.length();
-      ray.set(p, d.multiplyScalar(1 / L));
-      ray.near = p === other ? 0.75 : 0.04;
-      ray.far = L + 0.25;
-      if (ray.intersectObjects(solid, false).length) {
-        ok_ = false;
-        break;
-      }
-    }
-    if (ok_) {
-      roomView.tries = tries;
-      return cam_;
-    }
-  }
-  roomView.tries = -1;
-  const t = hLocal(h, m.x, m.z);
-  return hWorld(h, t.x + 0.4, y + 5.2, t.z + 1);
 }
 async function chenTalk() {
   const c = CAST.chen,
@@ -205,7 +134,7 @@ async function chenTalk() {
   player.y = 0.16;
   const mx = (c.c.x + s.x) / 2,
     mz = (c.c.z + s.z) / 2,
-    rv = roomView(h, c.c, s, s.y);
+    rv = roomView(h, c.c, s, s.y, chairs.children);
   shot(
     rv,
     new Vec(
@@ -216,7 +145,8 @@ async function chenTalk() {
     1.6,
     { sway: 0.012 }
   );
-  const keep = until(() => {
+  /* the seat is higher than the floor, for as long as you are in it */
+  until(() => {
     if (!P.house) return true;
     player.y = 0.16;
     P.vy = 0;
@@ -247,13 +177,23 @@ async function chenTalk() {
     b.add(G.box, -4.2, 2.4, 0, 0.2, 4.8, 9, 0x5f3b2c);
     b.add(G.box, 0, 0.5, -2.17, 16, 1, 0.06, 0x5a3526);
     b.add(G.box, 0, 1.03, -2.14, 16, 0.07, 0.1, 0x8a5a3c);
-    b.add(G.box, -1.9, 1.75, -2.18, 1, 1.2, 0.05, 0x20315a, { glow: 0.5 });
-    b.add(G.box, -1.9, 1.75, -2.15, 1.1, 0.06, 0.08, 0xe8d8b8);
-    b.add(G.box, -1.9, 1.75, -2.15, 0.06, 1.3, 0.08, 0xe8d8b8);
+    /* the window, far enough from his chair not to look like the back of it */
+    b.add(G.box, -3.05, 1.95, -2.18, 1.15, 1.5, 0.05, 0x20315a, { glow: 0.5 });
+    for (const y of [1.2, 1.95, 2.7]) b.add(G.box, -3.05, y, -2.14, 1.3, 0.07, 0.09, 0xe8d8b8);
+    for (const x of [-3.65, -3.05, -2.45]) b.add(G.box, x, 1.95, -2.14, 0.07, 1.55, 0.09, 0xe8d8b8);
     b.add(G.box, 1.9, 1, -2.1, 1.5, 2, 0.5, 0x8d8078);
     b.add(G.box, 1.9, 0.7, -1.84, 0.9, 1, 0.05, 0x1c0f0c);
-    for (let i = 0; i < 5; i++)
-      b.add(G.sphL, 1.62 + i * 0.14, 0.42 + (i % 2) * 0.14, -1.8, 0.1, 0.16, 0.05, 0xff9a3a, { glow: 1.4 });
+    b.add(G.cylL, 1.9, 0.3, -1.8, 0.07, 0.72, 0.07, 0x3a2117, { rz: 1.5 });
+    b.add(G.cylL, 1.86, 0.4, -1.8, 0.055, 0.56, 0.055, 0x4a2a1b, { rz: 1.72 });
+    for (const [x, h, w] of [
+      [-0.2, 0.26, 0.07],
+      [-0.08, 0.44, 0.1],
+      [0.05, 0.56, 0.11],
+      [0.17, 0.34, 0.08]
+    ]) {
+      b.add(G.coneL, 1.9 + x, 0.4 + h / 2, -1.79, w, h, 0.04, 0xff7a24, { glow: 1.1 });
+      b.add(G.coneL, 1.9 + x, 0.4 + h * 0.3, -1.76, w * 0.55, h * 0.6, 0.03, 0xffd070, { glow: 1.7 });
+    }
     b.add(G.box, 0, 0.02, 1.4, 16, 0.06, 9, 0x7d5138);
     for (let i = -8; i < 9; i++) b.add(G.box, i * 0.95, 0.054, 1.4, 0.03, 0.01, 9, 0x5d3a28);
     b.add(G.box, 0, 0.06, 0.2, 3, 0.03, 2.1, 0x8e2f3c);
@@ -303,7 +243,6 @@ async function chenTalk() {
   music('off');
   await wait(0.2);
   await fade(0, 1);
-  let wound = false;
   const q = await choose([
     ['这块表……是我的。', 'That watch… it’s mine.'],
     ['她都讲了些什么？', 'What did she talk about?'],
@@ -387,6 +326,7 @@ async function windBox() {
   };
   STORY.mode = mode;
   hEl.querySelector('p').innerHTML = '他递给你一只八音盒。<small>He hands you a music box.</small>';
+  hEl.querySelector('b').innerHTML = glyph('go') + '上一圈发条 · Wind it';
   while (n < N.length) {
     let T = 0;
     await until(dt => {
@@ -460,5 +400,6 @@ async function snowOut() {
 
 /* reached from modules that load before this one */
 provide({
+  chenRoom,
   clockStage
 });

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { late } from '../core/late.js';
-import { R, clamp, damp, dampAng, lerp, pick, rand } from '../core/kit.js';
+import { R, clamp, damp, dampAng, hyp, lerp, pick, rand } from '../core/kit.js';
 import { MAP, TCFG, resolve } from '../core/collision.js';
 import { scene } from '../world/map.js';
 import { Zoo } from '../engine/lighting.js';
@@ -98,7 +98,7 @@ function dogUpdate(d, dt) {
   } else if (walking && rand() < dt * 0.05) d.sniffT = R(0.8, 1.8);
   const dx = tx - d.x,
     dz = tz - d.z,
-    dist = Math.hypot(dx, dz);
+    dist = hyp(dx, dz);
   const want = dist > 0.15 ? Math.min(dist * 2.6, c.speed + 1.4) : 0;
   d.speed = damp(d.speed, want, 8, dt);
   if (dist > 0.05) {
@@ -109,7 +109,7 @@ function dogUpdate(d, dt) {
   /* never further than the leash */
   const hx = d.x - c.x,
     hz = d.z - c.z,
-    hd = Math.hypot(hx, hz);
+    hd = hyp(hx, hz);
   if (hd > d.len) {
     d.x = c.x + (hx / hd) * d.len;
     d.z = c.z + (hz / hd) * d.len;
@@ -189,7 +189,7 @@ function freePerch(c) {
     if (p.taken || p.house === late.P.house || p.house.lot.road !== c.street.name) continue;
     const q = hLocal(p.house, c.x, c.z);
     if (q.z < 3 || Math.abs(q.x) > 7) continue;
-    const d = Math.hypot(p.p.x - c.x, p.p.z - c.z);
+    const d = hyp(p.p.x - c.x, p.p.z - c.z);
     if (d < bd) {
       best = p;
       bd = d;
@@ -279,7 +279,7 @@ function catUpdate(cat, dt) {
     if (cat.target) {
       const dx = cat.target.x - cat.x,
         dz = cat.target.z - cat.z,
-        d = Math.hypot(dx, dz);
+        d = hyp(dx, dz);
       if (d < 0.25) {
         const tp = cat.target;
         cat.target = null;
@@ -302,7 +302,7 @@ function catUpdate(cat, dt) {
         const p = { x: cat.x, z: cat.z };
         resolve(p, 0.2);
         petGround(p, oldCat, 0.2);
-        if (cat.stateT > 1 && Math.hypot(p.x - oldCat.x, p.z - oldCat.z) < 0.001) cat.target = null;
+        if (cat.stateT > 1 && hyp(p.x - oldCat.x, p.z - oldCat.z) < 0.001) cat.target = null;
         cat.x = p.x;
         cat.z = p.z;
         catSet(cat, 'walk');
@@ -334,7 +334,7 @@ function catUpdate(cat, dt) {
 function animalsUpdate(dt, cx, cz) {
   const far = TCFG.cull.animal;
   for (const d of DOGS) {
-    const dd = Math.hypot(d.x - cx, d.z - cz);
+    const dd = hyp(d.x - cx, d.z - cz);
     d.acc = (d.acc || 0) + dt;
     if (dd > far) {
       d.model.visible = d.leash.visible = false;
@@ -359,7 +359,7 @@ function animalsUpdate(dt, cx, cz) {
     d.acc = 0;
   }
   for (const c of CATS) {
-    const dd = Math.hypot(c.x - cx, c.z - cz);
+    const dd = hyp(c.x - cx, c.z - cz);
     c.acc = (c.acc || 0) + dt;
     const vis = dd < far * (c.mode === 'eave' ? 2 : 1);
     c.model.visible = vis;

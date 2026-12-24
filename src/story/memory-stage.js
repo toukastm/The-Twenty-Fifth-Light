@@ -10,7 +10,6 @@ import { ease } from './clock.js';
 import { altCam, setAlt } from './stage.js';
 import { rnd } from './score.js';
 import { FACE } from './wardrobe.js';
-import { _gv } from './glim.js';
 
 /* ---------- memory scenes: a small stage of their own, so they cost almost nothing to draw ---------- */
 export const MEM = (() => {
@@ -22,13 +21,14 @@ export const MEM = (() => {
     snowP,
     t0 = 0,
     move = null;
-  const key = new THREE.SpotLight(0xffe0b4, 60, 40, 0.62, 0.9, 1.3);
+  const seen = new Vec(); // where this camera looks, and so where its lens is focused
+  const key = new THREE.SpotLight(0xffdcae, 44, 40, 0.62, 0.9, 1.3);
   function build() {
     S = new THREE.Scene();
     S.background = new THREE.Color(0x0a1026);
     S.fog = new THREE.FogExp2(0x0a1026, 0.052);
     cam = altCam(38, 0.1, 120);
-    S.add(new THREE.HemisphereLight(0x8ea4dc, 0x3b2d3f, 1.15));
+    S.add(new THREE.HemisphereLight(0x7f97dc, 0x3b2d4a, 0.95));
     key.position.set(3.4, 7.5, 5.2);
     key.target.position.set(0, 0.6, 0);
     S.add(key, key.target);
@@ -69,6 +69,11 @@ export const MEM = (() => {
     S.add(snowP);
   }
   const M = {
+    /* the empty stage, for the rehearsal (engine/warm.js) */
+    premiere() {
+      if (!S) build();
+      return { scene: S, camera: cam };
+    },
     get scene() {
       return S;
     },
@@ -99,7 +104,7 @@ export const MEM = (() => {
     },
     open() {
       if (!S) build();
-      for (const c of actors) S.remove(c.root);
+      for (const c of actors) c.leave();
       for (const m of props) S.remove(m);
       actors = [];
       props = [];
@@ -107,8 +112,8 @@ export const MEM = (() => {
       move = null;
       document.body.classList.add('mem');
       renderer.toneMappingExposure = 1.15;
-      setAlt({ scene: S, camera: cam, step: M.step });
-      renderer.toneMappingExposure = 1.2;
+      setAlt({ scene: S, camera: cam, step: M.step, focus: seen });
+      renderer.toneMappingExposure = 1.1;
     },
     cam(p0, l0, p1, l1, T) {
       move = { p0: new Vec(...p0), l0: new Vec(...l0), p1: new Vec(...p1), l1: new Vec(...l1), T, t: 0 };
@@ -129,7 +134,7 @@ export const MEM = (() => {
         move.t += dt;
         const u = ease(Math.min(1, move.t / move.T));
         cam.position.lerpVectors(move.p0, move.p1, u);
-        cam.lookAt(_gv.lerpVectors(move.l0, move.l1, u));
+        cam.lookAt(seen.lerpVectors(move.l0, move.l1, u));
       }
       cam.updateMatrixWorld();
     },
@@ -143,9 +148,10 @@ export const MEM = (() => {
 /* the one in red, always seen from behind */
 export const RED = () => ({
   ...FACE,
-  coat: 0xcf2f33,
+  coat: 0xc22b30,
   hat: 'santa',
-  hatCol: 0xd23a3a,
+  hatCol: 0xc22b30,
+  santaCoat: true,
   belt: true,
   trim: 0xf8f8fa,
   cuff: 0xf8f8fa,

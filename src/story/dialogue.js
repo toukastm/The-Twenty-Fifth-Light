@@ -6,8 +6,9 @@ import { P, joy, joyEl, keys, player } from '../player/input.js';
 import { chime } from '../audio/sound.js';
 import { toggleBgm } from '../audio/music.js';
 import { ACTIVE } from '../ui/hud.js';
+import { closeLayers } from '../ui/layers.js';
+import { calm } from '../ui/prefs.js';
 import { toggleView } from '../player/navigation.js';
-import { navMenu } from '../ui/places.js';
 import { STORY, tween, wait } from './clock.js';
 import { camFree } from './camera.js';
 
@@ -150,8 +151,11 @@ export function cap(zh, en, T = 3.6, cls = '') {
     return wait(0.55);
   });
 }
+/* for eyes that ask for calm, light comes up slowly and never all the way to white */
 export const fade = (v, T = 0.8, col) => {
   if (col) fadeEl.style.background = col;
+  fadeEl.style.filter = calm() ? 'brightness(0.55)' : '';
+  if (calm()) T = Math.max(T, 0.9);
   const a = +(fadeEl.dataset.v || 0);
   return tween(
     T,
@@ -180,28 +184,34 @@ export function hold(cine = true) {
     joy.id = null;
     joyEl.classList.remove('on');
   }
-  navMenu.hidden = true;
-  $('#help').hidden = true;
+  closeLayers();
   toggleBgm(false);
   if (live.FP) toggleView(false);
   if (cine) bars(true);
   ffEl.hidden = false;
   for (const n of ACTIVE) n.bubT = 0;
+  if (cine && live.toastT > 0) live.toastT = 0.001; // no hints across a scene
 }
 export function release(T) {
   STORY.lock = Math.max(0, STORY.lock - 1);
   if (STORY.lock) return;
-  STORY.fast = false;
-  ffEl.classList.remove('on');
-  ffEl.hidden = true;
+  skipUI(false);
   bars(false);
   if (T !== 0) camFree(T);
   live.jumpReq = live.talkReq = live.waveReq = false;
   player.pose = null;
 }
+/* the button that hurries a scene along; it lets go by itself when the scene ends */
+export function skipUI(show) {
+  STORY.fast = false;
+  ffEl.classList.remove('on');
+  ffEl.setAttribute('aria-pressed', false);
+  ffEl.hidden = !show;
+}
 ffEl.onclick = e => {
   e.stopPropagation();
   STORY.fast = !STORY.fast;
   ffEl.classList.toggle('on', STORY.fast);
+  ffEl.setAttribute('aria-pressed', STORY.fast);
   if (STORY.fast && TALK.open && !TALK.pick) sayNext();
 };

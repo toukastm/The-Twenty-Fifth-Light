@@ -5,9 +5,16 @@ import { $, IS_SMALL, IS_TOUCH, lerp } from '../core/kit.js';
 import { TCFG } from '../core/collision.js';
 import { GLOW_MAT } from '../core/glow-points.js';
 import { FOG_COL } from '../world/map.js';
+import './post/film.js'; // before any material is compiled
+import { MEANS, SOFTWARE } from './post/means.js';
+import { Pace } from './pace.js';
 
 export const canvas = $('#c');
-export const renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_SMALL, powerPreference: 'high-performance' });
+export const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: !IS_SMALL && !MEANS.hdr,
+  powerPreference: 'high-performance'
+});
 // All drawing-buffer changes are committed once, at the start of a frame.
 // The browser can never present a cleared buffer between resize and draw.
 
@@ -24,10 +31,7 @@ export const gpuPanel = (() => {
   let active = false,
     hadLoss = 0;
   function identify(text) {
-    const sw =
-      /SwiftShader|llvmpipe|softpipe|software rasterizer|software renderer|Microsoft Basic Render Driver|\bWARP\b|lavapipe/i.test(
-        text
-      );
+    const sw = SOFTWARE.test(text);
     const match = text.match(/\b(?:GeForce\s+)?(?:RTX|GTX)\s*[\d]{3,4}(?:\s*Ti)?(?:\s+SUPER)?(?:\s+Laptop(?: GPU)?)?/i);
     if (sw)
       return [
@@ -148,19 +152,15 @@ try {
 } catch (e) {}
 export const perf = {
   mode: savedQ,
-  warm: 12,
   fps: 0,
   level: 0,
   width: 0,
   height: 0,
-  samples: 0,
-  total: 0,
-  lag: 0,
-  fast: 0,
   swaps: 0,
-  cool: 0,
   tier: savedQ === 1 ? 2 : 0
 };
+const pace = new Pace();
+const LOWEST = [4, 3, 2]; // how far each mode may go down in ratioSteps
 const ratioSteps = [1, 0.88, 0.77, 0.67, 0.59];
 function targetRatio() {
   const dpr = Math.min(devicePixelRatio || 1, IS_SMALL ? 1.6 : 2);
@@ -191,8 +191,8 @@ export function startLevel() {
     lb = gpuPanel.label;
   if (k === 'soft') graphicsMode(1, false);
   else if (lb === '集成显卡' || (IS_SMALL && k !== 'rtx')) {
-    perf.level = 1;
-    perf.tier = 1;
+    perf.level = perf.tier = 1;
+    pace.restart(1, LOWEST[0]);
     applyBudget();
     screenDirty = true;
   }
@@ -220,42 +220,18 @@ export function commitSize() {
   else camera.updateProjectionMatrix();
 }
 export function sampleFrame(t) {
-  if (!live.started || document.hidden || t <= 0) return;
-  perf.total += t;
-  perf.samples++;
-  if (perf.total < 0.92) return;
-  const avg = perf.total / perf.samples;
-  perf.fps = Math.round(1 / avg);
-  meterValue.textContent = String(perf.fps);
-  gpuPanel.report(perf.fps);
-  meter.title = '画质切换 (P) · ' + canvas.width + ' × ' + canvas.height + ' · ' + perf.fps + ' FPS';
-  perf.samples = 0;
-  perf.total = 0;
-  if (perf.cool > 0) {
-    perf.cool--;
-    return;
+  if (!live.started || document.hidden || t <= 0 || !late.navMenu.hidden || !$('#help').hidden) return;
+  const changed = pace.frame(t);
+  if (perf.fps !== pace.fps) {
+    perf.fps = pace.fps;
+    meterValue.textContent = String(perf.fps);
+    gpuPanel.report(perf.fps);
+    meter.title = '画质切换 (P) · ' + canvas.width + ' × ' + canvas.height + ' · ' + perf.fps + ' FPS';
   }
-  if (!late.navMenu.hidden || !$('#help').hidden) return;
-  const m2 = perf.mode === 2,
-    warm = perf.warm > 0;
-  if (warm) perf.warm--;
-  const slow = avg > (perf.mode === 1 ? 0.022 : m2 ? 0.024 : 0.025);
-  perf.lag = slow ? perf.lag + 1 : 0;
-  perf.fast = avg < 0.0178 ? perf.fast + 1 : 0;
-  const top = perf.mode === 1 ? 3 : m2 ? 2 : 4;
-  if (perf.lag >= (warm ? 1 : 2) && perf.level < top) {
-    /* the first seconds on a new computer: a very slow start drops two steps at once */
-    perf.level = Math.min(top, perf.level + (warm && avg > 0.04 ? 2 : 1));
-    perf.lag = perf.fast = 0;
-    perf.cool = warm ? 0 : 1;
-    screenDirty = true;
-  } else if (perf.fast >= 9 && perf.level > 0 && !late.TOUR.lock) {
-    perf.level--;
-    perf.fast = 0;
-    perf.cool = 4;
-    screenDirty = true;
-  }
-  perf.tier = perf.mode === 1 ? 2 : m2 ? 0 : perf.level > 1 ? 2 : perf.level;
+  if (!changed) return;
+  perf.level = pace.level;
+  perf.tier = perf.mode === 1 ? 2 : perf.mode === 2 ? 0 : Math.min(2, perf.level);
+  screenDirty = true;
   applyBudget();
 }
 function applyBudget() {
@@ -267,9 +243,7 @@ function applyBudget() {
 export function graphicsMode(n, feedback = true) {
   perf.mode = n;
   perf.level = 0;
-  perf.cool = 1;
-  perf.warm = 6;
-  perf.lag = perf.fast = perf.samples = perf.total = 0;
+  pace.restart(0, LOWEST[n]);
   perf.tier = n === 1 ? 2 : 0;
   applyBudget();
   screenDirty = true;

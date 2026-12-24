@@ -130,7 +130,6 @@ async function skyScene() {
   hold();
   noteEl.classList.remove('on');
   live.noteT = 0;
-  const g0 = STORY.goalT;
   music('s-hope');
   await cap('二十四盏，全都找到了。', 'Twenty-four. You found every one.', 2.6);
   SKY.k.fill(0);
@@ -181,10 +180,23 @@ async function skyScene() {
     3.6
   );
   await cap('还差一盏。', 'Still one short.', 2.4);
-  let best = player.yaw;
+  /* her face, with neither a wall behind the lens nor the post of the last paper star in front of it */
+  let best = player.yaw,
+    post = PAPER.list[0];
+  const far = s => Math.hypot(s.x - player.x, s.z - player.z);
+  for (const s of PAPER.list) if (far(s) < far(post)) post = s;
+  const hides = a => {
+    const dx = post.x - player.x,
+      dz = post.z - player.z;
+    return dx * Math.sin(a) + dz * Math.cos(a) > 0 && Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) < 0.75;
+  };
   for (const da of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1]) {
     const a = player.yaw + da;
-    if ([2, 3, 4, 5].every(r => !blocked(player.x + Math.sin(a) * r, player.z + Math.cos(a) * r, 0.3))) {
+    if (
+      !hides(a) &&
+      !hides(a + 0.12) &&
+      [2, 3, 4, 5].every(r => !blocked(player.x + Math.sin(a) * r, player.z + Math.cos(a) * r, 0.3))
+    ) {
       best = a;
       break;
     }

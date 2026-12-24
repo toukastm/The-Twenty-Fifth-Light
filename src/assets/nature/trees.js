@@ -1,9 +1,10 @@
-import { Geo, Kit, TAU, clamp, fbm3, hash2, lerp, part, placeAt, rng, smooth, vec3 } from '../core/geometry.js';
+import * as THREE from 'three';
+import { Geo, Kit, TAU, clamp, hash2, lerp, part, placeAt, rng, vec3 } from '../core/geometry.js';
 import { cardGeo, cardMatrix, growConifer, snowLoafPart, taperedTube } from '../parts/greenery.js';
 import { finishUserData } from '../parts/facade.js';
 const { PI, sin, cos, min, max, floor, round, pow } = Math;
 
-/* ---------- Trees and forest ---------- */
+/* ---------- Trees ---------- */
 const SPRUCE = {
   // habit of each spruce
   old: { H: 17, R: 3.7, cb: 1.3, droop: 0.82, hang: 0.3, fan: 0.33, pow: 0.92, per: 6, seed: 21 },
@@ -317,58 +318,164 @@ export function createTreeRow(list) {
   return finishUserData(G);
 }
 
-/** Woodland ring around the village. near/far = radii where detail drops; height(x,z) seats trees on terrain; clear(x,z)→true keeps a spot open */
-export function createForest({
-  inner = 24,
-  outer = 170,
-  count = 620,
-  seed = 4,
-  near = 40,
-  far = 78,
-  birch = 0.2,
-  height = () => 0,
-  clear = () => false
-} = {}) {
-  const k = new Kit(),
-    r = rng(seed),
-    P = [],
-    cell = new Map();
-  let tries = 0;
-  while (P.length < count && tries++ < count * 14) {
-    const u = pow(r(), 1.35),
-      R = lerp(inner, outer, u),
-      a = r(TAU),
-      x = sin(a) * R,
-      z = cos(a) * R;
-    if (clear(x, z) || fbm3(x * 0.022 + seed, z * 0.022, seed, 3) < lerp(0.5, 0.37, smooth(inner, inner * 2.6, R)))
-      continue;
-    const g = 2.5 + R * 0.012,
-      c = floor(x / g) + ',' + floor(z / g);
-    if (cell.has(c)) continue;
-    cell.set(c, 1);
-    const lod = R < near ? 0 : R < far ? 1 : 2,
-      edge = 1 - smooth(inner, inner + 26, R),
-      q = r();
-    const kind =
-      q < birch * (0.45 + edge * 1.3)
-        ? r.pick(['birch', 'birch', 'birchClump', 'oak', 'linden'])
-        : r.pick(
-            edge > 0.5
-              ? ['young', 'broad', 'sapling', 'old', 'spire', 'young']
-              : ['old', 'old', 'spire', 'broad', 'spire', 'broad', 'young']
-          );
-    const v = r(0.82, 1.12);
-    P.push([kind, lod]);
-    k.put(
-      treePart(kind, lod),
-      placeAt(x, height(x, z) - 0.08, z, { ry: r(TAU), s: r(0.78, 1.22), rx: r(-0.02, 0.02), rz: r(-0.02, 0.02) }),
-      [v, v, v]
+/** One tree as few meshes as it has materials, each a plain geometry that can be instanced by the hundred:
+    [{ name, geometry, material, depth }]. skip = material names to leave out, for trees seen from too far to miss them */
+export function mergeTree(kind, { lod = 0, skip = [] } = {}) {
+  const found = new Map(),
+    m = new THREE.Matrix4(),
+    n3 = new THREE.Matrix3(),
+    v = vec3();
+  createTree(kind, { lod }).traverse(o => {
+    const name = o.name.split('·')[0];
+    if (!o.isMesh || skip.includes(name)) return;
+    if (!found.has(name)) found.set(name, []);
+    found.get(name).push(o);
+  });
+  return [...found].map(([name, list]) => {
+    const first = list[0],
+      geometry = new THREE.BufferGeometry();
+    if (list.length === 1 && first.count === 1)
+      for (const [k, a] of Object.entries(first.geometry.attributes)) geometry.setAttribute(k, a);
+    else {
+      const size = list.reduce((s, o) => s + (o.count || 1) * o.geometry.attributes.position.count, 0);
+      for (const [k, a] of Object.entries(first.geometry.attributes)) {
+        const out = new Float32Array(size * a.itemSize);
+        let at = 0;
+        for (const o of list)
+          for (let i = 0; i < (o.count || 1); i++) {
+            if (o.isInstancedMesh) o.getMatrixAt(i, m);
+            else m.identity();
+            n3.getNormalMatrix(m);
+            const src = o.geometry.attributes[k];
+            for (let j = 0; j < src.count; j++, at += a.itemSize) {
+              if (a.itemSize !== 3 || k === 'color') {
+                for (let q = 0; q < a.itemSize; q++) out[at + q] = src.array[j * a.itemSize + q];
+                continue;
+              }
+              v.fromBufferAttribute(src, j);
+              if (k === 'position') v.applyMatrix4(m);
+              else if (k === 'aSnow') v.applyMatrix4(m).sub(vec3().setFromMatrixPosition(m));
+              else v.applyMatrix3(n3).normalize();
+              v.toArray(out, at);
+            }
+          }
+        geometry.setAttribute(k, new THREE.BufferAttribute(out, a.itemSize));
+      }
+    }
+    if (first.geometry.index && geometry.attributes.position === first.geometry.attributes.position)
+      geometry.setIndex(first.geometry.index);
+    return { name, geometry, material: first.material, depth: first.customDepthMaterial };
+  });
+}
+
+/** A snow-laden spruce for the middle distance and beyond: skirts of drooping boughs, each with its cushion of snow and a
+    dark hem, in under 140 triangles. Vertex colours only. Built one metre tall and one metre across */
+export function createDistantSpruce({ seed = 1, tiers = 6, points = 7, waist = 0.86 } = {}) {
+  const r = rng(900 + seed),
+    p = [],
+    c = [],
+    n = [],
+    v = (a, q, y, tone) => {
+      p.push(sin(a) * q, y, cos(a) * q);
+      const k = vec3(sin(a), 0.75, cos(a)).normalize();
+      n.push(k.x, k.y, k.z);
+      c.push(...tone);
+    },
+    snow = () => {
+      const k = r(0.2, 0.42);
+      return [k * 0.86, k * 0.96, k * 1.04];
+    },
+    dark = () => {
+      const k = r(0.7, 1.25);
+      return [0.013 * k, 0.04 * k, 0.029 * k];
+    };
+  for (let t = 0; t < tiers; t++) {
+    const s = t / tiers,
+      R = 0.5 * pow(1 - s, waist) + 0.018,
+      low = 0.055 + 0.86 * pow(s, 0.93),
+      high = min(1, low + (0.3 - 0.1 * s)),
+      ring = [];
+    const turn = r(TAU);
+    for (let i = 0; i < points; i++) {
+      const a = turn + ((i + r(-0.22, 0.22)) * TAU) / points,
+        q = R * r(0.78, 1.12);
+      ring.push({
+        a,
+        q,
+        low: low - R * r(0.1, 0.3),
+        mid: low + (high - low) * r(0.2, 0.34),
+        snow: snow(),
+        dark: dark()
+      });
+    }
+    for (let i = 0; i < points; i++) {
+      const A = ring[i],
+        B = ring[(i + 1) % points],
+        notch = {
+          a: (A.a + B.a + (i === points - 1 ? TAU : 0)) / 2,
+          q: min(A.q, B.q) * 0.62,
+          y: (A.mid + B.mid) / 2 + 0.012
+        };
+      /* cushion, then the hem hanging out from under it */
+      v(A.a, 0.02, high, A.dark);
+      v(A.a, A.q * 0.8, A.mid, A.snow);
+      v(notch.a, notch.q, notch.y, A.dark);
+      v(A.a, 0.02, high, B.dark);
+      v(notch.a, notch.q, notch.y, B.dark);
+      v(B.a, B.q * 0.8, B.mid, B.snow);
+      v(A.a, A.q * 0.8, A.mid, A.snow);
+      v(A.a, A.q, A.low, A.dark);
+      v(notch.a, notch.q, notch.y, A.dark);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  return g;
+}
+
+/** A bare birch for the same distance: a pale stem and a haze of hanging twigs. One metre tall and one metre across */
+export function createDistantBirch() {
+  const r = rng(931),
+    p = [],
+    c = [],
+    n = [],
+    tri = (pts, tone) => {
+      for (const q of pts) {
+        p.push(...q);
+        n.push(0, 1, 0);
+        c.push(...tone);
+      }
+    };
+  for (const a of [0.3, 0.3 + PI / 2])
+    tri(
+      [
+        [-0.014 * cos(a), 0, 0.014 * sin(a)],
+        [0.014 * cos(a), 0, -0.014 * sin(a)],
+        [0, 0.97, 0]
+      ],
+      [0.3, 0.3, 0.33]
+    );
+  for (let i = 0; i < 40; i++) {
+    const a = i * 2.4 + r(-0.3, 0.3),
+      y = lerp(0.36, 0.99, pow(i / 39, 0.85)),
+      q = 0.5 * pow(1.06 - (y - 0.3) / 0.72, 0.6) * r(0.45, 1),
+      k = r(0.1, 0.24),
+      w = r(0.025, 0.05);
+    /* a branch lifts away from the stem and lets its twigs fall */
+    tri(
+      [
+        [sin(a) * q * 0.25, y - 0.08, cos(a) * q * 0.25],
+        [sin(a - w) * q, y - r(0, 0.04), cos(a - w) * q],
+        [sin(a + w) * q, y - r(0.1, 0.24), cos(a + w) * q]
+      ],
+      [k * 0.95, k * 0.95, k * 1.12]
     );
   }
-  const G = k.toGroup('forest');
-  G.traverse(o => {
-    if (o.isInstancedMesh && o.count > 0) o.frustumCulled = false;
-  });
-  G.userData = { type: 'forest', title: 'Village forest', forward: '+Z', anchors: {}, trees: P.length };
-  return finishUserData(G);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  return g;
 }
