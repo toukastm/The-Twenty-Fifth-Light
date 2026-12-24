@@ -27,6 +27,7 @@ import './fx/particles.js';
 import './audio/engine.js';
 import './audio/sound.js';
 import './audio/organ.js';
+import './audio/cues.js';
 import './audio/music.js';
 import './audio/foley.js';
 import './audio/ambience.js';

@@ -279,9 +279,19 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   writeFileSync(
     path.join(TMP, 'all.js'),
     [
-      ...['engine', 'synth', 'arrange', 'player', 'carols', 'story-tunes', 'sound', 'organ', 'foley', 'ambience'].map(
-        f => path.join(src, f + '.js')
-      ),
+      ...[
+        'engine',
+        'synth',
+        'arrange',
+        'player',
+        'carols',
+        'story-tunes',
+        'sound',
+        'organ',
+        'cues',
+        'foley',
+        'ambience'
+      ].map(f => path.join(src, f + '.js')),
       path.join(ROOT, 'tools/lab/listen-stubs.mjs')
     ]
       .map(f => `export * from ${JSON.stringify(f)};`)
@@ -537,14 +547,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         await page.evaluate(() => {
           const T = 2.4,
             t0 = [
-              () => S.chime(),
-              () => S.wishSound(),
-              () => S.giftChime(),
-              () => S.jingle(0.12, 0, S.cardBus),
+              ...['chime', 'wishSound', 'giftChime', 'glimSound', 'tickSound', 'dieSound', 'hohoho', 'kindle'].map(
+                n => () => S[n]()
+              ),
+              ...['chen', 'ella', 'you', 'kid'].map(n => () => S.sayTick(n)),
+              () => S.toll(0.34),
+              () => S.chord(['C4', 'G4', 'C5', 'E5', 'G5', 'C6', 'E6', 'G6'], 0.08, 0.045),
               () => S.cel(1046.5, 0, 0.1, 2.6, S.cardBus),
               () => S.bell(784, S.AC.currentTime, 0.16, S.cardBus),
-              () => S.tone(880, S.AC.currentTime, 0.12, 0.05, 'sine', S.sfxBus),
-              () => S.noise(S.AC.currentTime, 0.2, 0.05, 700, 'lowpass', S.sfxBus)
+              () => S.jingle(0.12, 0, S.cardBus)
             ];
           let i = 0;
           return render(S, T * t0.length + 2, t => {

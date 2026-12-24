@@ -656,7 +656,8 @@ const filt = (c, type, hz, q, db) => {
   if (db) f.gain.value = db;
   return f;
 };
-function partials(c, out, hz, t, list, top = 13000) {
+function partials(c, out, hz, t, list) {
+  const top = Math.min(13000, c.sampleRate * 0.48);
   for (const [m, a, t60, beat] of list) {
     if (hz * m > top) continue;
     /* struck metal is never quite round, so each partial is a pair a fraction of a hertz apart. Unequal, or it would go
@@ -780,14 +781,14 @@ const INSTR = {
     rate: 22050,
     draw(c, hz, t, o) {
       partials(c, o, hz, t, [
-        [1, 0.62, 12, 0.24],
+        [1, 0.46, 12, 0.24],
         [2.0, 0.6, 7.5, 0.42],
-        [2.4, 0.42, 6, 0.55],
+        [2.4, 0.46, 6, 0.55],
         [3.0, 0.2, 3.8, 0.7],
-        [4.02, 0.36, 3, 0.9],
+        [4.02, 0.5, 3.4, 0.9],
         [5.02, 0.12, 1.8],
-        [6.03, 0.16, 1.5, 1.4],
-        [8.1, 0.1, 0.9, 2],
+        [6.03, 0.26, 1.7, 1.4],
+        [8.1, 0.17, 1.1, 2],
         [10.9, 0.06, 0.5],
         [13.8, 0.04, 0.3]
       ]);
