@@ -77,30 +77,6 @@ const _cap = {};
 export function capG(theta) {
   return _cap[theta] || (_cap[theta] = NI(new THREE.SphereGeometry(1, 18, 10, 0, TAU, 0, theta)));
 }
-/* triangular prism for roof gables: base along z (-.5..5), apex y=1, x thickness -.5..5 */
-G.prism = (() => {
-  const p = [],
-    a = [-0.5, 0, -0.5],
-    b = [-0.5, 0, 0.5],
-    c = [-0.5, 1, 0],
-    d = [0.5, 0, -0.5],
-    e = [0.5, 0, 0.5],
-    f = [0.5, 1, 0];
-  const tri = (u, v, w) => p.push(...u, ...v, ...w);
-  tri(a, c, b);
-  tri(d, e, f);
-  tri(a, b, e);
-  tri(a, e, d);
-  tri(b, c, f);
-  tri(b, f, e);
-  tri(a, d, f);
-  tri(a, f, c);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  g.computeVertexNormals();
-  return g;
-})();
-
 export const _m4 = new THREE.Matrix4(),
   _q = new THREE.Quaternion(),
   _eu = new THREE.Euler(),

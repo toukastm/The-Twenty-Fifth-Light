@@ -14,7 +14,7 @@ import { _fq, _fy, sparkle } from '../../fx/particles.js';
 import { chime, ok, sfxBus, tone } from '../../audio/sound.js';
 import { toast } from '../../ui/hud.js';
 import { clock } from '../../characters/behaviour.js';
-import { SLEIGH } from '../../spectacle/sleigh.js';
+import { aimNeck, makeDeer, noseGlow } from '../../spectacle/sleigh.js';
 import { TOUR } from '../../spectacle/spectacle.js';
 import { STORY, until, wait } from '../clock.js';
 import { ALT } from '../stage.js';
@@ -78,46 +78,14 @@ function wishGoalStep() {
 
 /* ----- a · 会发光的鼻子 ----- */
 function fawnModel() {
-  const g = SLEIGH.team[4].g.clone(true),
-    bod = g.children[0];
-  let head,
-    legs = [];
-  for (const o of bod.children) {
-    if (o.isGroup) {
-      let spr = false;
-      o.traverse(c => {
-        if (c.isSprite) spr = true;
-      });
-      if (spr) head = o;
-      else legs.push({ hip: o, knee: o.children.find(c => c.isGroup), ph: [0, 0.5, 2.2, 2.7][legs.length] });
-    }
-  }
-  const tack = bod.children.filter(o => o.isMesh && ['c62c2c', 'e2b65c'].includes(o.material.color.getHexString()));
-  for (const o of head.children) if (o.isGroup) o.scale.setScalar(0.42);
-  const glow = head.children.find(c => c.isSprite);
-  glow.material = glow.material.clone();
-  head.scale.setScalar(1.22);
-  g.visible = true;
-  g.scale.setScalar(0.56);
-  g.position.set(0, 0, 0);
-  const collar = tack.find(o => Math.abs(o.position.y - 1.27) < 0.01),
-    strapM = collar && collar.material;
-  for (const o of tack) o.visible = false;
-  if (collar) {
-    collar.visible = true;
-    collar.material = bod.children[0].material;
-  }
+  const d = makeDeer({ lead: true, young: true });
+  d.g.scale.setScalar(0.56);
+  for (const o of d.tack) o.visible = false;
   return {
-    g,
-    bod,
-    head,
-    legs,
-    glow,
-    tack,
+    ...d,
     ph: 0,
     dress() {
-      for (const o of tack) o.visible = true;
-      if (collar) collar.material = strapM;
+      for (const o of d.tack) o.visible = true;
     }
   };
 }
@@ -367,8 +335,9 @@ function fawnPose(dt, t, up) {
   m.head.rotation.x = damp(m.head.rotation.x, -up, 7, dt);
   m.head.position.y = damp(m.head.position.y, 1.78 + Math.min(0, up) * 0.62, 7, dt);
   m.head.position.z = damp(m.head.position.z, 0.78 + Math.max(0, -up) * 0.16, 7, dt);
-  m.glow.material.opacity = 0.6 + 0.3 * Math.sin(t * 3.4);
-  m.glow.scale.setScalar(F.st === 'watch' ? 1.5 : 1.05);
+  aimNeck(m);
+  /* when it is afraid the nose burns brighter: the last thing it would wish for */
+  noseGlow(m, (F.st === 'watch' ? 1.45 : 1) * (0.86 + 0.16 * Math.sin(t * 3.4)));
 }
 function fawnBolt() {
   const F = FAWN;

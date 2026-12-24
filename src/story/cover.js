@@ -101,7 +101,7 @@ function goFree(fresh) {
   s.root.scale.setScalar(1);
   s.drv.root.visible = false;
   s.seat.position.set(0, 0.6, 0.42);
-  s.reins.visible = true;
+  s.reins.visible = s.load.visible = true;
   for (const d of s.team) d.g.visible = true;
   s.team[4].g.scale.setScalar(0.62);
   for (const l of s.lamps) l.visible = true;
