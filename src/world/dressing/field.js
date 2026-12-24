@@ -6,7 +6,7 @@ import { colBox, colCircle } from '../../core/collision.js';
 import { GlowPoints, softTex } from '../../core/glow-points.js';
 import { TICKS } from '../../core/culling.js';
 import { scene } from '../map.js';
-import { camera, perf } from '../../engine/renderer.js';
+import { camera, perf, renderer } from '../../engine/renderer.js';
 import { A, Vec, addSource } from '../../engine/lighting.js';
 import { pavement, streetRoot } from '../streets.js';
 import { PropField } from '../../assets/props/field.js';
@@ -356,6 +356,7 @@ function shadeMesh() {
   return im;
 }
 
+const REACH = [1, 0.84, 0.62, 1.5]; // by tier; the last is for "full detail"
 /** the last word: build every batch, light the halos and start choosing detail by distance */
 export function buildField() {
   const root = new THREE.Group();
@@ -366,7 +367,9 @@ export function buildField() {
   });
   scene.add(root);
   root.updateMatrixWorld(true);
-  const seen = new Vec(1e9, 0, 0);
+  /* a browser without multi-draw (Firefox) issues one call per visible prop instead of one per material */
+  const reach = renderer.extensions.has('WEBGL_multi_draw') ? 1 : 0.6,
+    seen = new Vec(1e9, 0, 0);
   let wait = 0,
     tier = -1;
   TICKS.push(dt => {
@@ -377,7 +380,7 @@ export function buildField() {
     wait = 0.2;
     tier = key;
     seen.copy(camera.position);
-    FIELD.look(seen.x, seen.y, seen.z, [1, 0.84, 0.62, 1.5][key]);
+    FIELD.look(seen.x, seen.y, seen.z, reach * REACH[key]);
   });
   return root;
 }

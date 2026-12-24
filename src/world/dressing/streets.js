@@ -77,18 +77,7 @@ for (const h of HOUSES)
         );
         for (const z of [0.36, 0.72]) k.add('iron', chamferBox(0.008, 0.16, 0.012, 0.002), { m: placeAt(0, 0.3, z) });
         k.at(placeAt(0, -0.12, 0.54, { ry: TURN }), () => {
-          k.add(
-            'paint',
-            lathe(
-              [
-                [0.37, -0.02],
-                [0.385, 0],
-                [0.37, 0.02]
-              ],
-              26
-            ),
-            { m: placeAt(0, 0, 0, { rx: TURN }), color: '#c9973f' }
-          );
+          k.add('paint', chamferBox(0.76, 0.76, 0.034, 0.012), { color: '#c9973f' });
           putFace(k, 'shop-' + h.type, 0.68, 0.68, placeAt(0, 0, 0.022));
           putFace(k, 'shop-' + h.type, 0.68, 0.68, placeAt(0, 0, -0.022, { ry: Math.PI }));
         });

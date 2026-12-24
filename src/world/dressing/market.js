@@ -9,6 +9,7 @@ import { A, Vec, addSource } from '../../engine/lighting.js';
 import { pavement } from '../streets.js';
 import { freezeBranch } from '../forest.js';
 import { FIELD, fire, glow, place } from './field.js';
+import { standing } from '../../assets/props/field.js';
 import { mark, TAKEN } from './ground.js';
 import {
   bulbString,
@@ -60,14 +61,13 @@ place('barrels', -12.6, 11.4, 2.3);
 place('crates', 12.6, 11.4, -2.2);
 place('sacks', 11.6, -12.7, 0.6);
 place('woodstack', 13.2, -11.3, -0.79);
-place('crates', -11.4, -12.9, 0.7);
-place('handcart', -14.2, -12.6, 0.9);
+place('crates', -13.2, -10.6, 0.9);
+place('handcart', -10.9, -12.9, 2.3);
 place('milk-churns', 11.4, 12.7, 1);
 place('sledge', 8.2, 11.6, -0.9);
 place('tree-seller', 1.4, -16.2, 0);
 place('door-tree', -2.6, -16.4, 1);
 place('basket-fir', 3.4, -15.4, 0);
-place('fruit-crates', 14.2, 12.4, -0.9);
 
 /* ---- strings of bulbs: from mast to mast, stall to stall, and in to the tree ---- */
 {
@@ -119,9 +119,7 @@ place('fruit-crates', 14.2, 12.4, -0.9);
 
 /* ---- the two things that turn ---- */
 function still(make, name, x, z) {
-  const k = new A.utils.Kit();
-  make(k);
-  const g = k.toGroup(name);
+  const g = standing(make, name);
   g.position.set(x, pavement(x, z), z);
   scene.add(g);
   return g;
@@ -155,9 +153,7 @@ const HORSES = 8,
   coats = ['#f3ead8', '#8a5a3a', '#d9d5cf', '#4a3a34', '#e8c99a', '#f3ead8', '#7b6a5e', '#c98a5a'],
   herd = [];
 {
-  const k = new A.utils.Kit();
-  carouselHorse(k);
-  const one = k.toGroup('horse'),
+  const one = standing(carouselHorse, 'horse'),
     c = new THREE.Color();
   for (const o of one.children) {
     const im = new THREE.InstancedMesh(o.geometry, o.material, HORSES);

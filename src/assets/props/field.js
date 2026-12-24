@@ -144,10 +144,29 @@ export function coarse(geo, cell) {
   return out;
 }
 
+/** a model that moves by itself, outside any batch: its wood as light as in the field, sheltered parts as bare */
+export function standing(make, name) {
+  const k = new Kit(),
+    root = new THREE.Group();
+  make(k);
+  for (const [key, geo] of bake(k)) {
+    const me = new THREE.Mesh(geo, plainTwin(key));
+    me.name = key;
+    me.castShadow = materialLibrary[key].cast !== false;
+    me.receiveShadow = materialLibrary[key].receive !== false;
+    root.add(me);
+  }
+  root.name = name;
+  return root;
+}
+
 /** library shaders know plain and instanced meshes; this twin of a material reads the batch's own matrices */
-function batchedMaterial(key) {
+const batchedMaterial = key => twin(key, 'batched');
+/** the same with the flag for sheltered wood, for a mesh of its own */
+const plainTwin = key => (WEATHERED.has(key) ? twin(key, 'single') : materialLibrary[key].mat);
+function twin(key, use) {
   const def = materialLibrary[key];
-  if (def.batched) return def.batched;
+  if (def[use]) return def[use];
   const m = def.mat.clone(),
     patch = def.mat.onBeforeCompile,
     id = def.mat.customProgramCacheKey();
@@ -156,9 +175,10 @@ function batchedMaterial(key) {
   m.allowOverride = def.mat.allowOverride;
   m.onBeforeCompile = (sh, r) => {
     patch.call(def.mat, sh, r);
-    sh.vertexShader = sh.vertexShader
-      .replaceAll('USE_INSTANCING', 'USE_BATCHING')
-      .replaceAll('instanceMatrix', 'batchingMatrix');
+    if (use === 'batched')
+      sh.vertexShader = sh.vertexShader
+        .replaceAll('USE_INSTANCING', 'USE_BATCHING')
+        .replaceAll('instanceMatrix', 'batchingMatrix');
     if (!WEATHERED.has(key)) return;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aDry; varying float vDry;')
@@ -167,8 +187,8 @@ function batchedMaterial(key) {
       .replace('#include <common>', '#include <common>\nvarying float vDry;')
       .replace('* (gl_FrontFacing ? 1.0 : 0.0);', '* (gl_FrontFacing ? vDry : 0.0);');
   };
-  m.customProgramCacheKey = () => 'field' + WEATHERED.has(key) + id;
-  return (def.batched = m);
+  m.customProgramCacheKey = () => use + WEATHERED.has(key) + id;
+  return (def[use] = m);
 }
 
 export class PropField {

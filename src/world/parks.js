@@ -242,10 +242,10 @@ function pathMesh() {
     colCircle(V.x + dx, V.z + dz, 0.7 * s, 'pine');
   }
   const giftForest = new A.utils.Kit();
-  for (const [dx, dz, s, c] of [
-    [-3, 1, 1.1, 0xd23a3a],
-    [3, 1, 0.9, 0x3c6ad2],
-    [0.3, 2.6, 0.7, 0xf2c14e]
+  for (const [dx, dz, s] of [
+    [-3, 1, 1.1],
+    [3, 1, 0.9],
+    [0.3, 2.6, 0.7]
   ]) {
     const x = V.x + dx,
       z = V.z + dz;
@@ -336,7 +336,6 @@ export function touchGift() {
 export const STATIC_ROOT = new THREE.Group();
 STATIC_ROOT.name = 'scenery';
 scene.add(STATIC_ROOT);
-const STATIC_CHUNKS = chunkedMesh(STATIC, MAT, 48, TCFG.cull.scenery, STATIC_ROOT, { cast: false, receive: true });
-const STATIC_MESH = STATIC_ROOT;
+chunkedMesh(STATIC, MAT, 48, TCFG.cull.scenery, STATIC_ROOT, { cast: false, receive: true });
 const BULB_PTS = BULBS.build();
 scene.add(BULB_PTS);

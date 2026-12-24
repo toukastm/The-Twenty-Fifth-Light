@@ -200,13 +200,13 @@ const kale = (k, x, z, s, seed) => {
 export function defineGarden(F) {
   /* ---- edges ---- */
   for (const v of [1, 2, 3])
-    F.define('hedge-' + v, k => hedge(k, 1.8, [0.74, 0.8, 0.7][v - 1], 0.78, v * 5), {
+    F.define('hedge-' + v, k => hedge(k, 2.12, [0.74, 0.8, 0.7][v - 1], 0.78, v * 5), {
       near: 21,
       far: 105,
       cell: 0.3,
       drop: ['foliage']
     });
-  F.define('hedge-tall', k => hedge(k, 2.2, 1.32, 0.95, 23), { near: 21, far: 110, cell: 0.34, drop: ['foliage'] });
+  F.define('hedge-tall', k => hedge(k, 2.5, 1.32, 0.95, 23), { near: 21, far: 110, cell: 0.34, drop: ['foliage'] });
   F.define(
     'hedge-post',
     k => {

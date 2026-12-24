@@ -143,7 +143,7 @@ function townGate(k, sign) {
     const p = [];
     for (let i = 0; i <= 24; i++)
       p.push([lerp(-X + 0.75, X - 0.75, i / 24), 5.42 - 0.34 * Math.abs(sin((i / 24) * PI * 4)), f * 0.52]);
-    pineRope(k, p, { size: 0.27, step: 0.1, bulbs: 0.26, seed: 7 + f });
+    pineRope(k, p, { size: 0.3, step: 0.062, bulbs: 0.26, seed: 7 + f });
     for (let i = -1; i <= 1; i++) bow(k, i * 2.68, 5.46, f * 0.6, 0.52, C.red, f < 0 ? PI : 0);
     /* the name of the town */
     k.at(placeAt(0, 6.24, f * 0.5, { ry: f < 0 ? PI : 0 }), () => {
@@ -738,6 +738,16 @@ export function defineLandmarks(F) {
         ],
         { size: 0.2, bulbs: 0.2, seed: 3 }
       );
+      /* the back towards the avenue: a small window, a wreath, wood for the stove */
+      k.at(placeAt(-0.7, 1.3, -d / 2 - 0.03, { ry: PI }), () => {
+        k.add('lamp', chamferBox(0.62, 0.56, 0.02, 0.004));
+        for (const q of [-1, 0, 1]) {
+          box(k, 'paint', q ? 0.06 : 0.035, 0.66, 0.05, q * 0.33, 0, 0.01, C.cream, 0.006);
+          box(k, 'paint', 0.72, q ? 0.06 : 0.035, 0.05, 0, q * 0.3, 0.012, C.cream, 0.006);
+        }
+        snow(k, 0.74, 0.12, 0.07, 0, -0.29, 0.06);
+      });
+      k.at(placeAt(0.75, 1.36, -d / 2 - 0.03, { ry: PI }), () => pineWreath(k, 0.3));
       /* pairs of skates along the wall */
       for (let i = 0; i < 6; i++) {
         const x = -0.75 + i * 0.3;

@@ -924,12 +924,7 @@ export function defineMarket(F) {
   F.define(
     'log-seat',
     k => {
-      k.at(placeAt(0, 0.3, 0, { rz: PI / 2 }), () =>
-        k.add('board', new THREE.CylinderGeometry(0.2, 0.21, 1.5, 11, 1, true, PI * 1.06, PI * 1.6), {
-          color: '#7d6a58',
-          grain: 1
-        })
-      );
+      rod(k, 'board', [-0.75, 0.255, 0], [0.75, 0.255, 0], 0.195, '#7d6a58', { sides: 11 });
       box(k, 'board', 1.5, 0.03, 0.34, 0, 0.44, 0, '#f0cf9e', 0.01);
       for (const x of [-0.5, 0.5]) box(k, 'board', 0.16, 0.18, 0.44, x, 0.09, 0, C.dark, 0.02);
       k.add('paint', chamferBox(0.5, 0.03, 0.4, 0.01), { m: placeAt(0.36, 0.468, 0), color: '#8f2329' });
@@ -1056,6 +1051,7 @@ export function pyramidFrame(k) {
       k.add('flame', new THREE.OctahedronGeometry(0.036, 0), { m: placeAt(0, 1.58, R * 1.18, { s: [1, 2.1, 1] }) });
     });
   }
+  const open = shelter(k);
   k.add('board', new THREE.CylinderGeometry(R * 0.94, R * 0.94, 0.05, 16), { m: placeAt(0, 0.7, 0), color: '#d9b082' });
   for (let i = 0; i < 6; i++) {
     const a = ((i + 0.5) * TAU) / 6,
@@ -1082,6 +1078,7 @@ export function pyramidFrame(k) {
     for (let i = 0; i < 16; i++) ring.push([sin((i * TAU) / 16) * r, y + 0.05, cos((i * TAU) / 16) * r]);
     pineRope(k, ring, { size: 0.17, step: 0.09, closed: true, seed: y * 3 });
   }
+  open();
   k.add('snow', heap(2.5, 2.5, 0.05, 3, { rings: 3, n: 18 }));
 }
 const robe = (k, x, y, z, h, c, head = '#e9b993', extra) => {
@@ -1104,7 +1101,7 @@ const robe = (k, x, y, z, h, c, head = '#e9b993', extra) => {
   if (extra) extra();
 };
 export function pyramidRotor(k) {
-  /* its own warmth keeps it clear of snow */
+  shelter(k); // its own warmth keeps it clear of snow
   rod(k, 'board', [0, 0.7, 0], [0, 5.0, 0], 0.045, C.oak, { sides: 8 });
   for (const [y, r] of TIER)
     k.add('board', new THREE.CylinderGeometry(r, r, 0.045, 24), { m: placeAt(0, y - 0.03, 0), color: '#e6c08e' });
@@ -1189,7 +1186,7 @@ export function pyramidRotor(k) {
         rod(k, 'board', [0, 0, 0.18], [0, 0, 0.72], 0.016, C.oak, { sides: 5 });
         k.at(placeAt(0, 0, 1.36, { rz: 0.62 }), () => {
           const b = new Geo(),
-            w = 0.27;
+            w = 0.2;
           for (const s of [-1, 1])
             b.quadFlat(
               [-0.07, s * 0.008, -0.74],
@@ -1198,7 +1195,7 @@ export function pyramidRotor(k) {
               [-w, s * 0.008, 0.68],
               [0, s, 0]
             );
-          k.add('board', b, { color: i & 1 ? '#f1d3a2' : '#dcb583', grain: 2 });
+          k.add('board', b, { color: i & 1 ? '#f1d3a2' : '#e0b98a', grain: 2 });
         });
       });
     ball(k, 'brass', 0, 0.2, 0, 0.11);

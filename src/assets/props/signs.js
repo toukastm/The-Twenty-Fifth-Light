@@ -210,13 +210,11 @@ for (const [name, zh, en, base] of [
 /* ---- hanging shop signs, one emblem each ---- */
 const EMBLEMS = {
   bakery: g => {
+    /* a pretzel is one curve */
     g.lineWidth = 13;
     g.beginPath();
-    g.moveTo(-34, 46);
-    g.bezierCurveTo(30, 20, 66, -40, 34, -52);
-    g.bezierCurveTo(6, -60, 0, -30, 0, -20);
-    g.bezierCurveTo(0, -30, -6, -60, -34, -52);
-    g.bezierCurveTo(-66, -40, -30, 20, 34, 46);
+    for (let t = -4; t <= 4.01; t += 0.1)
+      g.lineTo(17 * (3.3 - 0.4 * t * t) * Math.sin(t), 17 * (2.5 - 0.3 * t * t) * Math.cos(t));
     g.stroke();
   },
   books: g => {
