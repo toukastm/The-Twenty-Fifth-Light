@@ -58,17 +58,21 @@ export function showBubble(n, l) {
 const _bp = new THREE.Vector3();
 let toastBox = null;
 const taken = []; // where this frame's bubbles stand: x, bottom, half width, height, four numbers each
-/* the counters, the goal and the map step aside for nobody, so the bubbles keep clear of them */
-const FIXED = [$('#hudL'), $('#goal'), $('#mini')],
-  fixed = [];
-let fixedT = 0;
+/* the counters, the goal and the map step aside for nobody, so the bubbles keep clear of them: the ones in the corners are
+   passed on the inside, the goal in the middle is one more thing that takes up room */
+const goalEl = $('#goal'),
+  corners = { left: 0, leftEnd: 0, right: 0, rightEnd: 0 };
+let goalBox = null,
+  fixedT = 0,
+  measuredCine = false;
 function measureFixed(cine) {
-  fixed.length = 0;
-  if (cine) return;
-  for (const el of FIXED) {
-    const b = el.getBoundingClientRect();
-    if (b.width) fixed.push(b.x + b.width / 2, b.bottom, b.width / 2, b.height);
-  }
+  const l = $('#hudL').getBoundingClientRect(),
+    r = $('#mini').getBoundingClientRect();
+  corners.left = l.right + 6;
+  corners.leftEnd = cine || !l.width ? 0 : l.bottom + 6;
+  corners.right = r.left - 6;
+  corners.rightEnd = cine || !r.width ? 0 : r.bottom + 6;
+  goalBox = cine ? null : goalEl.getBoundingClientRect();
 }
 /* the next free place for a bubble h high whose tail is at y, looking upwards (-1) or downwards (1); NaN if there is none */
 function settle(x, y, hw, h, top, low, way) {
@@ -99,11 +103,12 @@ export function updateBubbles(dt) {
   }
   const cine = document.body.classList.contains('cine'),
     top = cine ? H * 0.085 + 8 : 10; // below the black bar of a scene
-  if ((fixedT -= dt) <= 0) {
+  if ((fixedT -= dt) <= 0 || cine !== measuredCine) {
     fixedT = 0.4;
+    measuredCine = cine;
     measureFixed(cine);
   }
-  for (const v of fixed) taken.push(v);
+  if (goalBox?.width) taken.push(goalBox.x + goalBox.width / 2, goalBox.bottom, goalBox.width / 2, goalBox.height);
   for (const n of ACTIVE) {
     n.bubT -= dt;
     const el = n.bub;
@@ -122,13 +127,23 @@ export function updateBubbles(dt) {
       n.bubH = el.offsetHeight || 80;
     }
     const hw = n.bubW / 2 + 8;
-    const x = clamp((_bp.x * 0.5 + 0.5) * W, hw, W - hw);
-    const over = clamp((-_bp.y * 0.5 + 0.5) * H, n.bubH + top, H - 10);
-    /* two people close together: the one who spoke later waits above the first, or below where the screen ends */
+    let over = clamp((-_bp.y * 0.5 + 0.5) * H, n.bubH + top, H - 10),
+      from = over - n.bubH < corners.leftEnd ? corners.left + hw : hw,
+      to = over - n.bubH < corners.rightEnd ? corners.right - hw : W - hw;
+    if (from > to) {
+      // a telephone held upright: no way between the corners, so below them
+      over = Math.max(over, corners.leftEnd + n.bubH, corners.rightEnd + n.bubH);
+      from = hw;
+      to = W - hw;
+    }
+    const x = clamp((_bp.x * 0.5 + 0.5) * W, from, to);
+    /* two people close together: the one who spoke later stands above the first, or a little below where the screen ends.
+       Where there is no room the words wait their turn, though not for ever, so that they never cover the people */
     let y = settle(x, over, hw, n.bubH, top, H - 10, -1);
-    if (Number.isNaN(y)) y = settle(x, over, hw, n.bubH, top, H - 10, 1);
+    if (Number.isNaN(y)) y = settle(x, over, hw, n.bubH, top, Math.min(H - 10, over + 90), 1);
     if (Number.isNaN(y)) {
       el.style.opacity = 0;
+      n.bubT += dt * 0.6;
       continue;
     }
     el.style.opacity = '';

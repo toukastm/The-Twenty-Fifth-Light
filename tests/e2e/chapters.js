@@ -245,23 +245,21 @@
       for (let i = 0; i < 12 && !n.met; i++) await b.rest(0.5); // people take turns to speak
       if (!n.met) b.fail(`${n.name[1]} says nothing (${JSON.stringify([n.greetR, n.ready, n.cool, n.focusT])})`);
     }
-    // the show begins on the wall clock, a little after the twentieth
-    for (let i = 0; !T.live.finaleDone; i++) {
-      if (i > 200) b.fail('twenty good wishes and no fireworks');
-      await new Promise(r => setTimeout(r, 50));
-      await b.tick();
-    }
+    // the show, and then the letter, come by themselves a little after the twentieth
+    const comes = async (there, what) => {
+      for (let i = 0; !there(); i++) {
+        if (i > 400) b.fail('twenty good wishes, and no ' + what);
+        await b.tick();
+      }
+    };
+    await comes(() => T.live.finaleDone, 'fireworks');
     await b.rest(6);
     await b.beat('fireworks');
-    for (let i = 0; !$('#letter').classList.contains('on'); i++) {
-      if (i > 240) b.fail('the town does not write');
-      await new Promise(r => setTimeout(r, 50));
-      await b.tick();
-    }
+    await comes(() => $('#letter').classList.contains('on'), 'letter from the town');
     await b.rest(0.5);
     await b.beat('the whole town has signed');
     b.click('#letterClose');
-    while (!$('#letter').hidden) await new Promise(r => setTimeout(r, 50));
+    await comes(() => $('#letter').hidden, 'way to put the letter away');
 
     await b.walk({ x: 0, z: T.cathedral.z + 34 }, { reach: 2, what: 'the steps of the cathedral' });
     await b.walk({ x: 0, z: T.cathedral.z + 18 }, { reach: 1, run: false, stop: () => T.P.dom, what: 'the nave' });

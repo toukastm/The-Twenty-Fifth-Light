@@ -2,7 +2,7 @@
    drags the mouse to look round, clicks the buttons that are on the screen, and decides from what the game shows
    (the goal, the prompt, the dialogue box, the alert, the bells that swing).
 
-   Time belongs to the bot. Every tick moves one clock that the game loop, setTimeout and performance.now all follow, and
+   Time belongs to the bot. Every tick moves one clock that the game loop, timers, frames and performance.now all follow, and
    Math.random is seeded, so a run takes seconds instead of half an hour and goes the same way every time.
 
    It is driven from Node by BOT.start(chapter, options) and BOT.next(), which plays on to the next beat. */
@@ -22,6 +22,7 @@
   const settle = () => new Promise(r => (waiting.push(r), channel.port2.postMessage(0))); // lets every promise run dry
   window.setTimeout = (f, d = 0, ...a) => (timers.push({ id: ++timerId, at: ms + d, f: () => f(...a) }), timerId);
   window.clearTimeout = id => (timers = timers.filter(q => q.id !== id));
+  window.requestAnimationFrame = f => window.setTimeout(() => f(ms), 16); // the laboratory has parked the real ones
   Object.defineProperty(performance, 'now', { value: () => ms, configurable: true });
   let seed = 1;
   Math.random = () => {
