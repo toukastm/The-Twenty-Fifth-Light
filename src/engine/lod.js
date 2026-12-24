@@ -272,11 +272,12 @@ function makeBand(name, parts, limit) {
   bands.push(band);
   return band;
 }
+const PANES = new Set(['inner', 'interior', 'glass', 'window', 'lead']); // flat already, and their light must stay whole
 function housePart(o) {
   const n = o.name.split('·')[0];
   if (!o.geometry.attributes.uv || o.material.isShaderMaterial || !o.name || n === 'ice' || n === 'greens') return null;
   if (n === 'tile' && o.count > 80) return null; // roof decking, ridge and continuous snow remain
-  if (n === 'inner' || n === 'interior' || n === 'glass' || n === 'window' || n === 'lead') return o.geometry;
+  if (PANES.has(n)) return o.geometry;
   return lodGeometry(o.geometry, n === 'snow' ? 0.205 : n === 'iron' || n === 'brass' ? 0.091 : 0.099, true);
 }
 /* a garland across the street: every other tuft, a little larger, each card one flat sheet */
@@ -303,7 +304,8 @@ const housesFar = [],
   lampsFar = [],
   lanterns = [];
 /* the merged parts, kept for the shells that throw the shadows (moonlight.js) */
-export const houseShells = [],
+export const rows = housesFar,
+  houseShells = [],
   lampShells = [],
   streetLamps = lanterns;
 for (let v = 0; v < 5; v++) {
@@ -312,6 +314,10 @@ for (let v = 0; v < 5; v++) {
   h.node.updateMatrixWorld(true);
   houseShells[v] = shellBatches(h.node, housePart);
   housesFar[v] = makeBand('street façades', houseShells[v], HOUSES.length);
+  housesFar[v].forms = houseShells[v].map(([first, g]) => {
+    const n = first.name.split('·')[0];
+    return [g, PANES.has(n) ? g : lodGeometry(g, n === 'snow' ? 0.36 : 0.2)];
+  });
 }
 for (const [i, root] of lampStyles.entries()) {
   root.updateMatrixWorld(true);
@@ -327,27 +333,29 @@ for (const it of CULL.items) {
 export const farDom = new THREE.Group();
 farDom.name = 'cathedral skyline';
 await stage(86, '双塔与花窗 · Spires');
-/* the spires are seen from everywhere: once as they look across their own square, once from the rest of the town (far) */
-const carving = far => o => {
+/* the spires are seen from everywhere: as they look across their own square, from the rest of the town, and from its far end */
+const carving = cells => o => {
   const k = o.name.split('·')[0];
   if (!k || !o.geometry.attributes.uv || o.material.isShaderMaterial || k === 'greens' || k === 'halo') return null;
   if (['carved', 'carvedDry', 'iron', 'brass'].includes(k)) {
     if (o.count > 600) return null;
-    return lodGeometry(o.geometry, far ? 0.28 : k === 'carved' ? 0.19 : 0.14, true);
+    return lodGeometry(o.geometry, k === 'carved' ? cells[0] : cells[1], true);
   }
-  if (['snow', 'ashlar', 'lining', 'paint'].includes(k)) return lodGeometry(o.geometry, far ? 0.27 : 0.16);
+  if (['snow', 'ashlar', 'lining', 'paint'].includes(k)) return lodGeometry(o.geometry, cells[2]);
   return o.geometry;
 };
-export const churchShell = shellBatches(dom, carving(true));
+export const churchShell = shellBatches(dom, carving([0.34, 0.34, 0.32]));
 const spires = [],
-  skyline = new Map(churchShell.map(([first, geo]) => [first.material, geo]));
-for (const [first, geo] of shellBatches(dom, carving(false))) {
+  byMaterial = parts => new Map(parts.map(([first, geo]) => [first.material, geo])),
+  skyline = byMaterial(churchShell),
+  horizon = byMaterial(shellBatches(dom, carving([0.52, 0.52, 0.5])));
+for (const [first, geo] of shellBatches(dom, carving([0.19, 0.14, 0.16]))) {
   const me = new THREE.Mesh(geo, first.material);
   me.name = first.name;
   me.receiveShadow = first.receiveShadow;
   me.renderOrder = first.renderOrder;
   farDom.add(me);
-  spires.push({ o: me, across: geo, away: skyline.get(first.material) || null });
+  spires.push({ o: me, forms: [geo, skyline.get(first.material), horizon.get(first.material)] });
 }
 farDom.position.copy(dom.position);
 scene.add(farDom);
@@ -432,10 +440,12 @@ PINE.traverse(o => {
   let f = g;
   if (n === 'needles') f = leafGeometry(g, 54);
   else if (n === 'bauble' || n === 'baubleSatin' || n === 'bulb') f = lodGeometry(g, 0.75 * g.boundingSphere.radius);
-  else if (['snow', 'gold', 'ribbon', 'barkSpruce', 'cable'].includes(n)) f = lodGeometry(g, n === 'snow' ? 0.16 : 0.12);
+  else if (n === 'cable')
+    f = null; // a centimetre thick
+  else if (['snow', 'gold', 'ribbon', 'barkSpruce'].includes(n)) f = lodGeometry(g, n === 'snow' ? 0.16 : 0.12);
   if (g === f) return;
-  treeNodes.push({ o, g, f });
-  firTops.push([o, f]);
+  treeNodes.push({ o, forms: [g, n === 'snow' || n === 'gold' ? lodGeometry(g, 0.045) : g, f] });
+  if (f) firTops.push([o, f]);
 });
 streetRoot.traverse(o => {
   if (o.name !== 'street') return;
@@ -511,9 +521,10 @@ for (const h of HOUSES) {
   });
   roofs.set(h, list);
 }
-let farChurch = false,
-  farSpires = false,
-  treeDistant = false;
+let plainRows = false, // the weakest machines get the plain houses in every row
+  farChurch = false,
+  farSpires = 0,
+  treeForm = 0;
 export function chooseDetail(indoor) {
   const eye = camera.position,
     full = perf.mode === 2,
@@ -523,6 +534,10 @@ export function chooseDetail(indoor) {
     DC = full ? 1.5 : 1;
   const range = (fast ? 17 : perf.tier ? 20 : 24) * DS;
   for (const b of bands) b.reset();
+  if (fast !== plainRows) {
+    plainRows = fast;
+    for (const b of housesFar) b.meshes.forEach((m, i) => (m.geometry = b.forms[i][+fast]));
+  }
   for (const h of HOUSES) {
     if (!h.node.visible) continue;
     const d = (h.x - eye.x) ** 2 + (h.z - eye.z) ** 2 + (h.H * 0.45 - eye.y) ** 2;
@@ -564,13 +579,11 @@ export function chooseDetail(indoor) {
   farDom.visible = dom.visible && farChurch;
   if (farDom.visible) {
     dom.visible = false;
-    const away = towerD > (fast ? 70 : 100) * DC + (farSpires ? -4 : 4);
-    if (away !== farSpires) {
-      farSpires = away;
-      for (const s of spires) {
-        s.o.visible = !away || !!s.away;
-        s.o.geometry = away && s.away ? s.away : s.across;
-      }
+    const past = (i, d) => towerD > d * DC + (farSpires >= i ? -4 : 4),
+      form = past(2, fast ? 115 : 185) ? 2 : past(1, fast ? 65 : 100) ? 1 : 0;
+    if (form !== farSpires) {
+      farSpires = form;
+      for (const s of spires) if ((s.o.visible = !!s.forms[form])) s.o.geometry = s.forms[form];
     }
   }
   if (dom.visible) {
@@ -589,7 +602,7 @@ export function chooseDetail(indoor) {
     for (const rec of sceneryRoad) {
       if (!rec.o.visible) continue;
       const dist = rec.box.distanceToPoint(eye),
-        level = dist > (fast ? 11 : 17) * DS ? 2 : dist > (fast ? 0 : 4) * DS ? 1 : 0;
+        level = dist > (fast ? 6 : 17) * DS ? 2 : dist > (fast ? 0 : 4) * DS ? 1 : 0;
       if (level === rec.level) continue;
       rec.level = level;
       for (const a of rec.parts) {
@@ -599,10 +612,16 @@ export function chooseDetail(indoor) {
     }
   }
   if (PINE.visible) {
-    const away = Math.sqrt(eye.x ** 2 + (eye.y - 8) ** 2 + eye.z ** 2) > (fast ? 18 : 25) * DS + (treeDistant ? -2 : 2);
-    if (away !== treeDistant) {
-      treeDistant = away;
-      for (const a of treeNodes) a.o.geometry = away ? a.f : a.g;
+    const d = Math.sqrt(eye.x ** 2 + (eye.y - 8) ** 2 + eye.z ** 2),
+      past = (i, r) => d > r * DS + (treeForm >= i ? -2 : 2),
+      form = past(2, fast ? 18 : 25) ? 2 : past(1, 12) ? 1 : 0;
+    if (form !== treeForm) {
+      treeForm = form;
+      // the star's own parts are shown and hidden by the story: leave their visibility alone
+      for (const { o, forms } of treeNodes) {
+        if (forms[form]) o.geometry = forms[form];
+        if (!forms[2]) o.visible = form < 2;
+      }
     }
   }
   for (const w of wood) {

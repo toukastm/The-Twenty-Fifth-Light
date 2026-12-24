@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import './lod.js'; // evaluation order: the loader awaits that module first
 import { scene } from '../world/map.js';
-import { renderer } from './renderer.js';
+import { perf, renderer } from './renderer.js';
 import { A, moonL } from './lighting.js';
 import { DU, dom } from '../world/landmark.js';
 import { MAP, TCFG } from '../core/collision.js';
 import { HOUSES } from '../world/houses.js';
-import { P } from '../player/input.js';
-import { bands, churchShell, farDom, firTops, houseShells, lampShells, parkFirs, streetLamps } from './lod.js';
+import { P, player } from '../player/input.js';
+import { bands, churchShell, farDom, firTops, houseShells, lampShells, parkFirs, rows, streetLamps } from './lod.js';
 
 /* ---------- what stands in the moon's way ----------
    The shadow map is drawn anew whenever she has walked eight metres or a door has opened, in the same frame as a picture.
@@ -72,7 +72,14 @@ function troop(parts, limit) {
     }
   };
 }
+/* close by the beams and sills count, farther off only the roofs */
 const houses = houseShells.map(parts => troop(parts, HOUSES.length)),
+  plain = houseShells.map((parts, v) =>
+    troop(
+      parts.map(([first], i) => [first, rows[v].forms[i][1]]),
+      HOUSES.length
+    )
+  ),
   lamps = lampShells.map(parts => troop(parts, MAP.lampAnchors.length)),
   church = shell(churchShell).map(({ geometry, material }) => {
     const m = new THREE.Mesh(geometry, material);
@@ -81,6 +88,7 @@ const houses = houseShells.map(parts => troop(parts, HOUSES.length)),
     casters.add(m);
     return m;
   });
+const troops = [...houses, ...plain, ...lamps];
 casters.traverse(o => {
   o.updateMatrix();
   o.updateMatrixWorld();
@@ -112,13 +120,15 @@ function muster() {
     // an open house is itself: its roof is off and its door ajar
     if (h === P.active || h.restore || h.doorK > 0.01) continue;
     hide(h.node);
-    if (lit(h.x, h.H * 0.5, h.z, 9)) houses[h.v].add(h.node.matrixWorld);
+    if (!lit(h.x, h.H * 0.5, h.z, 9)) continue;
+    const far = perf.tier === 2 || (h.x - player.x) ** 2 + (h.z - player.z) ** 2 > 19 ** 2;
+    (far ? plain : houses)[h.v].add(h.node.matrixWorld);
   }
   for (const l of streetLamps) {
     hide(l.o);
     if (lit(l.it.x, 2.6, l.it.z, 3)) lamps[l.v].add(l.o.matrixWorld);
   }
-  for (const t of [...houses, ...lamps]) t.commit();
+  for (const t of troops) t.commit();
   const inside = P.dom || DU.interiorGroup.visible;
   for (const m of church) m.visible = !inside;
   if (!inside) hide(dom);
