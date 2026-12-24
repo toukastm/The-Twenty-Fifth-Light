@@ -14,6 +14,10 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.{js,css}\" \"tests/**/*.{js,mjs}\" \"tools/**/*.mjs\"",
+    "test": "node --test tests/unit/*.test.js",
+    "test:e2e": "node tests/e2e/world.mjs && node tests/e2e/playthrough.mjs",
+    "test:card": "npm run build:card && node tests/e2e/card.mjs",
+    "test:size": "node tests/bundle-size.mjs",
     "lab": "node tools/lab/lab.mjs"
   },
   "dependencies": {
