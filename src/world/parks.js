@@ -8,7 +8,7 @@ import { GLOW_MAT } from '../core/glow-points.js';
 import { CULL, chunkedMesh } from '../core/culling.js';
 import { BULBS, LIGHT_COLS, STATIC, scene } from './map.js';
 import { A } from '../engine/lighting.js';
-import { parkTrees, streetRoot } from './streets.js';
+import { parkTrees, pavement, streetRoot } from './streets.js';
 import { pondBank } from './terrain/relief.js';
 import { freezeBranch, sectors } from './forest.js';
 import { pine } from './scenery.js';
@@ -70,23 +70,13 @@ function parkEdge(p, inner) {
   ])
     place('hedge-post', x, z, 0, { y: 0 });
 }
-/* worn setts under thin snow, from a gate towards the middle, stopping short of what stands there; low banks beside it */
+/* worn setts under thin snow, from a gate towards the middle, stopping short of what stands there */
 const pathGeo = [];
 function path(ax, az, bx, bz, inner) {
-  const L = Math.hypot(bx - ax, bz - az) - inner,
-    dx = (bx - ax) / (L + inner),
-    dz = (bz - az) / (L + inner),
-    n = Math.max(1, Math.round(L / 1.5)),
-    ry = Math.atan2(dx, dz);
-  pathGeo.push([ax - dx * 0.5, az - dz * 0.5, dx, dz, L + 0.5]);
-  for (let i = 0; i < n; i++)
-    for (const s of [-1, 1]) {
-      const d = 1.1 + (i + 0.5) * ((L - 1.2) / n);
-      place('path-bank', ax + dx * d - dz * 1.22 * s, az + dz * d + dx * 1.22 * s, ry + (s < 0 ? Math.PI : 0), {
-        y: 0,
-        shade: false
-      });
-    }
+  const D = Math.hypot(bx - ax, bz - az),
+    dx = (bx - ax) / D,
+    dz = (bz - az) / D;
+  pathGeo.push([ax - dx * 0.5, az - dz * 0.5, dx, dz, D - inner + 0.5]);
 }
 function pathMesh() {
   const P = [],
@@ -96,22 +86,23 @@ function pathMesh() {
   for (const [x, z, dx, dz, L] of pathGeo) {
     const n = Math.max(2, Math.round(L)),
       w = 1.12;
-    for (let i = 0; i < n; i++)
+    for (let i = 0; i < n * 3; i++)
       for (const [t, s] of [
-        [i, -1],
-        [i, 1],
-        [i + 1, 1],
-        [i, -1],
-        [i + 1, 1],
-        [i + 1, -1]
+        [0, 1],
+        [0, -1],
+        [1, 1],
+        [1, 1],
+        [0, -1],
+        [1, -1]
       ]) {
-        const d = (t / n) * L,
-          px = x + dx * d + dz * w * s,
-          pz = z + dz * d - dx * w * s;
-        P.push(px, 0.022, pz);
+        const strip = ((i % 3) + (s + 1) / 2) / 1.5 - 1,
+          d = ((Math.floor(i / 3) + t) / n) * L,
+          px = x + dx * d + dz * w * strip,
+          pz = z + dz * d - dx * w * strip;
+        P.push(px, pavement(px, pz) + 0.02, pz); // the snow around it heaves; the setts lie on whatever is there
         N.push(0, 1, 0);
         U.push(px / 1.6, pz / 1.6);
-        A_.push(s * 0.92, d);
+        A_.push(strip * 0.92, d);
       }
   }
   const g = new THREE.BufferGeometry();
@@ -141,10 +132,10 @@ function pathMesh() {
       radius: POND.r + 0.4,
       ring: {
         radius: POND.r + 1.2,
-        height: 1.38,
-        sag: 0.7,
+        height: 1.4,
+        sag: 0.31,
         spans: 10,
-        bulbs: 6,
+        bulbs: 7,
         colours: LIGHT_COLS,
         on: GLOW_MAT.uniforms.uOn
       }
@@ -197,7 +188,7 @@ function pathMesh() {
           1.4 - 0.34 * 4 * u * (1 - u) * 0.9,
           lerp(z, z2, u),
           0.34,
-          k % 3 ? 0xffc068 : 0xff7a4a,
+          LIGHT_COLS[k % LIGHT_COLS.length], // the ice mirrors them in this order
           k % 2 > 0
         );
       }

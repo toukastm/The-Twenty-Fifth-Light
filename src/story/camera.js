@@ -106,6 +106,23 @@ function room(x, z, ux, uz, d, h = 1.7) {
     if (camHit(x + ux * q, P.baseShow + h, z + uz * q) || blocked(x + ux * q, z + uz * q, 0.25)) return q - 0.4;
   return d;
 }
+/* how many people who have a place in the scene, and so cannot simply be left out of the picture, stand between a lens at
+   (px, pz) and the two it is meant for, or right up against it */
+function crowding(px, pz, x, z, a, b) {
+  const L = Math.hypot(x - px, z - pz) || 1,
+    ux = (x - px) / L,
+    uz = (z - pz) / L;
+  let n = 0;
+  for (const q of NPCS) {
+    const c = q.c;
+    if (!(q.staged || q.quiet) || c === a || c === b || q.house !== P.house) continue;
+    const dx = c.x - px,
+      dz = c.z - pz,
+      along = dx * ux + dz * uz;
+    if (Math.hypot(dx, dz) < 1.7 || (along > 0 && along < L - 0.3 && Math.abs(dx * uz - dz * ux) < 0.75)) n++;
+  }
+  return n;
+}
 /* a conversation seen from the side that has room for the camera */
 export function twoShot(a, b, o = {}) {
   const mx = (a.x + b.x) / 2,
@@ -117,9 +134,9 @@ export function twoShot(a, b, o = {}) {
   const narrow = innerWidth < innerHeight,
     d = (o.d || 3.6) * (narrow ? 1.35 : 1);
   let best = null,
-    bs = -1;
+    bs = -Infinity;
   for (const s of [1, -1])
-    for (const k of [0.35, 0.75, 0, 1.15]) {
+    for (const k of [0.35, 0.75, 0, 1.15, -0.5, -0.95]) {
       const nx = (-dz / L) * s,
         nz = (dx / L) * s,
         bx = (-dx / L) * k,
@@ -128,7 +145,11 @@ export function twoShot(a, b, o = {}) {
         ux = (nx + bx) / m,
         uz = (nz + bz) / m;
       const r = room(mx, mz, ux, uz, d);
-      const sc = r - k * 0.22 - (s < 0 ? 0.05 : 0);
+      const sc =
+        r -
+        (k < 0 ? 0.45 - k * 0.3 : k * 0.22) -
+        (s < 0 ? 0.05 : 0) -
+        1.3 * crowding(mx + ux * r, mz + uz * r, mx, mz, a, b);
       if (sc > bs) {
         bs = sc;
         best = { ux, uz, r };
@@ -150,8 +171,9 @@ export function closeShot(who, other, o = {}) {
   for (const s of [0.9, -0.9, 0.75, -0.75, 1.1, -1.1]) {
     const ux = Math.sin(a + s),
       uz = Math.cos(a + s),
-      r = room(who.x, who.z, ux, uz, d, 1.5);
-    if (!best || r > best.r + 0.2) best = { ux, uz, r };
+      r = room(who.x, who.z, ux, uz, d, 1.5),
+      sc = r - 1.3 * crowding(who.x + ux * r, who.z + uz * r, who.x, who.z, who, other);
+    if (!best || sc > best.sc + 0.2) best = { ux, uz, r, sc };
   }
   const y = P.baseShow,
     k = (who.scale || 1) * (o.k || 1);

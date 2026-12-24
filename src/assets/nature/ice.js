@@ -152,7 +152,7 @@ function createPondIce({ radius = 7, ring } = {}) {
              things draw them. No second picture of the town is needed for it */
           vec3 N = inverseTransformDirection(normal,viewMatrix), M = reflect(gLook,normalize(mix(vec3(0.0,1.0,0.0),N,.35))); M.y = max(M.y,.004); float F = .03+.97*pow(1.0-max(dot(-gLook,vec3(0.0,1.0,0.0)),0.0),4.0), clean = (1.0-gMatt)*(1.0-.5*gFine); vec3 seen = vec3(0.0);
           vec2 d = normalize(M.xz); float b = dot(P,d), W = ${ring.radius.toFixed(3)}, reach = -b+sqrt(max(0.0,b*b-dot(P,P)+W*W)); vec2 hit = P+d*reach; float y = M.y/length(M.xz)*reach;
-          float turn = fract(atan(hit.y,hit.x)/6.28318)*${ring.spans.toFixed(1)}, span = fract(turn)*${ring.bulbs.toFixed(1)}, k = floor(span+.5), lamp = mod(k,${ring.colours.length.toFixed(1)}); vec3 hue = vec3(0.0); for (int i = 0; i < ${ring.colours.length}; i++) if (abs(float(i)-lamp) < .5) hue = uBulbs[i];
+          float turn = fract(atan(hit.y,hit.x)/6.28318)*${ring.spans.toFixed(1)}, span = fract(turn)*${ring.bulbs.toFixed(1)}, k = floor(span)+.5, lamp = mod(floor(span),${ring.colours.length.toFixed(1)}); vec3 hue = vec3(0.0); for (int i = 0; i < ${ring.colours.length}; i++) if (abs(float(i)-lamp) < .5) hue = uBulbs[i];
           vec2 off = vec2((span-k)*6.28318*W/${(ring.spans * ring.bulbs).toFixed(1)}, y-(${ring.height.toFixed(2)}-${ring.sag.toFixed(2)}*sin(k/${ring.bulbs.toFixed(1)}*3.14159))); float soft = 1.0+reach*.12;
           seen += hue*uBulbOn*(1.9*exp(-dot(off*vec2(13.0,2.7)/soft,off*vec2(13.0,2.7)/soft))+.2*exp(-dot(off*vec2(3.4,.95)/soft,off*vec2(3.4,.95)/soft)))/soft;
           /* beyond them the great tree, and lit windows low along the streets */

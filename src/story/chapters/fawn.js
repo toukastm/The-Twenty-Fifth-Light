@@ -320,13 +320,11 @@ export function fawnStep(dt, t) {
       const a = player.yaw,
         x = player.x - Math.sin(a) * 1.7 + Math.cos(a) * 1.1,
         z = player.z - Math.cos(a) * 1.7 - Math.sin(a) * 1.1;
-      if (d > 34 && !P.house) {
-        F.x = x;
-        F.z = z;
-      } else if (!P.house && (d > 2.6 || F.spd > 0.6)) {
+      if (d > 34 && !P.house) Object.assign(F, freeSpot(x, z, 0.6));
+      else if (!P.house && (d > 2.6 || F.spd > 0.6)) {
         go(x, z, Math.max(2, player.speed * 1.12 + 0.6));
         const p = { x: F.x, z: F.z };
-        resolve(p, 0.36);
+        resolve(p, 0.55); // it is longer than it is wide
         F.x = p.x;
         F.z = p.z;
       } else F.spd = damp(F.spd, 0, 7, dt);

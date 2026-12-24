@@ -56,9 +56,16 @@ export function showBubble(n, l) {
   }
 }
 const _bp = new THREE.Vector3();
+let toastBox = null;
+const taken = []; // where this frame's bubbles stand: x, bottom, half width, height, four numbers each
 export function updateBubbles(dt) {
   const W = innerWidth,
     H = innerHeight;
+  taken.length = 0;
+  if (live.toastT > 0) {
+    if (!toastBox) toastBox = $('#toast').getBoundingClientRect();
+    taken.push(W / 2, toastBox.bottom, toastBox.width / 2, toastBox.height);
+  } else toastBox = null;
   for (const n of ACTIVE) {
     n.bubT -= dt;
     const el = n.bub;
@@ -73,10 +80,18 @@ export function updateBubbles(dt) {
       continue;
     }
     el.style.opacity = '';
-    if (!n.bubW) n.bubW = el.offsetWidth || 200;
+    if (!n.bubW) {
+      n.bubW = el.offsetWidth || 200;
+      n.bubH = el.offsetHeight || 80;
+    }
     const hw = n.bubW / 2 + 8;
-    const x = clamp((_bp.x * 0.5 + 0.5) * W, hw, W - hw),
-      y = clamp((-_bp.y * 0.5 + 0.5) * H, 90, H - 10);
+    const x = clamp((_bp.x * 0.5 + 0.5) * W, hw, W - hw);
+    let y = clamp((-_bp.y * 0.5 + 0.5) * H, n.bubH + 10, H - 10);
+    /* two people close together: the one who spoke later waits above the first, or below where the screen ends */
+    for (let i = 0; i < taken.length; i += 4)
+      if (Math.abs(x - taken[i]) < hw + taken[i + 2] && y > taken[i + 1] - taken[i + 3] && y - n.bubH < taken[i + 1])
+        y = taken[i + 1] - taken[i + 3] - n.bubH > 8 ? taken[i + 1] - taken[i + 3] - 6 : taken[i + 1] + n.bubH + 6;
+    taken.push(x, y, hw, n.bubH);
     el.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
   }
 }
@@ -85,6 +100,7 @@ export function toast(html, ms) {
   const t = $('#toast');
   t.innerHTML = html;
   t.classList.add('on');
+  toastBox = null;
   live.toastT = (ms || 2600) / 1000;
 }
 const wEl = $('#wcount'),

@@ -623,12 +623,6 @@ export function defineLandmarks(F) {
     },
     { near: 28, far: 60, still: true, foot: [] }
   );
-  F.define('path-bank', k => k.add('snow', ridge(1.6, 0.62, 0.24, 6, 6), { m: placeAt(0, -0.03, 0, { ry: PI / 2 }) }), {
-    near: 40,
-    far: 90,
-    still: true,
-    foot: []
-  });
   F.define('gate-south', k => townGate(k, 'gate-south'), {
     near: 38,
     far: 190,
