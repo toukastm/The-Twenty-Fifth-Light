@@ -7,7 +7,7 @@
      … perf.mjs programs  every compiled shader program, grouped, with what tells it from its neighbours
      … perf.mjs soak [minutes]   what grows during a long evening in town
 
-   step and load rebuild dist/ without minifying, to be able to name functions; `lab.mjs reload` puts the real build back.
+   Several can be asked for at once. step and load rebuild dist/ without minifying, to be able to name functions; `lab.mjs reload` puts the real build back.
    Numbers of record are kept in docs/PERFORMANCE.md. */
 import { readFileSync, readdirSync } from 'node:fs';
 import { SourceMap } from 'node:module';
@@ -22,7 +22,8 @@ const pad = (v, n) => String(v).padStart(n);
 const mb = b => (b / 1048576).toFixed(1);
 
 /* ---------- views ---------- */
-/* Runs in the page: draws one view through the real pipeline and keeps the books on every draw call. */
+/* Runs in the page: draws one view through the real pipeline and keeps the books on every draw call. The shadow map is
+   redrawn only when she has walked 8 m or a door has opened; its cost is listed apart, on top of the picture. */
 function account([p, l, quality]) {
   const T = window.__T,
     { renderer, scene } = T,
@@ -62,13 +63,9 @@ function account([p, l, quality]) {
   T.late.storyRender();
   delete renderer.renderBufferDirect;
   renderer.renderBufferDirect = draw;
-  const { calls, triangles } = renderer.info.render,
-    list = [...by].map(([name, e]) => ({ name, calls: e.calls, triangles: Math.round(e.triangles) }));
+  const list = [...by].map(([name, e]) => ({ name, calls: e.calls, triangles: Math.round(e.triangles) }));
   return {
-    calls,
-    triangles,
-    shadowCalls: pass.shadow.calls,
-    shadowTriangles: Math.round(pass.shadow.triangles),
+    ...pass,
     used: used.size,
     programs: renderer.info.programs.length,
     textures: renderer.info.memory.textures,
@@ -108,9 +105,10 @@ async function views(page, args) {
   for (const name of names.length ? names : Object.keys(VIEWS)) {
     const r = await page.evaluate(account, [...VIEWS[name], QUALITY[mode]]);
     rows[name] = {
-      calls: r.calls,
-      triangles: r.triangles,
-      'of which shadow': r.shadowCalls + ' / ' + (r.shadowTriangles / 1e6).toFixed(2) + ' M',
+      calls: r.picture.calls,
+      'M triangles': +(r.picture.triangles / 1e6).toFixed(2),
+      '+ shadow calls': r.shadow.calls,
+      '+ shadow M': +(r.shadow.triangles / 1e6).toFixed(2),
       'programs in view': r.used,
       'programs so far': r.programs,
       textures: r.textures,
@@ -340,9 +338,13 @@ async function soak(page, args) {
   console.table(rows);
 }
 
+const REPORTS = { views, programs, step, load: loading, soak };
 export default async function ({ page, args }) {
-  const [what = 'views', ...rest] = args;
-  const run = { views, programs, step, load: loading, soak }[what];
-  if (!run) throw new Error('there is no report called ' + what);
-  await run(page, rest);
+  // several reports in one go: `views full programs step` is views(full), programs(), step()
+  const jobs = [];
+  for (const a of args) REPORTS[a] ? jobs.push([a]) : jobs.length ? jobs.at(-1).push(a) : jobs.push(['views', a]);
+  for (const [name, ...rest] of jobs.length ? jobs : [['views']]) {
+    console.log(`\n===== ${name} ${rest.join(' ')}`);
+    await REPORTS[name](page, rest);
+  }
 }

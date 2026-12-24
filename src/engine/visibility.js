@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { late, provide } from '../core/late.js';
+import { provide } from '../core/late.js';
 import { TCFG } from '../core/collision.js';
 import { camera } from './renderer.js';
 import { dom } from '../world/landmark.js';
