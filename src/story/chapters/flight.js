@@ -30,7 +30,7 @@ import { letters } from '../world/name.js';
 import { SKY, W as LIGHT } from '../world/air.js';
 import { LIGHTMAP } from '../world/light.js';
 import { buildLand, farCountries, makeGround } from '../world/land.js';
-import { EXT, HOME, HOUSE, TREE, buildPanes, buildSmoke } from '../world/homes.js';
+import { EXT, buildHomes, buildPanes, buildSmoke } from '../world/homes.js';
 import { buildWeather, weatherStep } from '../world/weather.js';
 import { Motes } from '../world/motes.js';
 
@@ -48,6 +48,7 @@ export const WORLD = (() => {
     X0 = 0,
     lands = [],
     lit = 0,
+    homes,
     panes,
     smoke,
     sparks,
@@ -88,7 +89,7 @@ export const WORLD = (() => {
     S = new THREE.Scene();
     cam = altCam(FOV.scene, 0.5, 4200);
     SKY.build(S);
-    glowW = new THREE.PointLight(0xffb868, 30, 17, 1.4);
+    glowW = new THREE.PointLight(0xffd2a0, 4.5, 15, 1.4);
     S.add(glowW);
     /* houses: a loose hand-scattered fill of every stroke */
     const cell = new Map(),
@@ -157,62 +158,7 @@ export const WORLD = (() => {
     const map = { lands, landOf, near, W, DZ, HW };
     ground = map.ground = makeGround(map);
     const typeOf = h => lands[h.land].type;
-    const m = new THREE.Matrix4(),
-      q = new THREE.Quaternion(),
-      s3 = new Vec(),
-      p3 = new Vec();
-    for (let i = 0; i < lands.length; i++) {
-      const gs = HOUSE[lands[i].type]();
-      gs.forEach((g, v) => {
-        const list = houses.filter(h => h.land === i && h.v === v);
-        if (!list.length) return;
-        const at = new THREE.InstancedBufferAttribute(new Float32Array(list.length), 1).setUsage(
-          THREE.DynamicDrawUsage
-        );
-        g.setAttribute('aLit', at);
-        const im = new THREE.InstancedMesh(g, HOME, list.length);
-        list.forEach((h, j) => {
-          const s = 0.92 + r() * 0.3;
-          h.y = ground(h.x, h.z);
-          im.setMatrixAt(
-            j,
-            m.compose(
-              p3.set(h.x, h.y - 0.3, h.z),
-              q.setFromAxisAngle(_fy, h.ry),
-              s3.set(s, s * (lands[i].type === 4 ? 0.7 + r() * 0.8 : 1), s)
-            )
-          );
-          h.at = at;
-          h.j = j;
-          h.s = s;
-          h.im = im;
-        });
-        im.computeBoundingSphere();
-        S.add(im);
-        
-      });
-      const tg = TREE[lands[i].type](),
-        tl = [],
-        a = lands[i].x0 - 60,
-        b = lands[i].x1 + 60;
-      for (let k = 0; k < 700 && tl.length < (IS_SMALL ? 110 : 230); k++) {
-        const x = lerp(a, b, r()),
-          z = lerp(-340 - DZ, 340 + DZ, r());
-        if (landOf(x) !== i || near(x, z) < 0.75) continue;
-        const y = ground(x, z);
-        if (y < -1.4 || y > 60) continue;
-        tl.push([x, y, z]);
-      }
-      if (tl.length) {
-        const im = new THREE.InstancedMesh(tg, HOME, tl.length);
-        tl.forEach(([x, y, z], j) => {
-          const s = 1 + r() * 1.1;
-          im.setMatrixAt(j, m.compose(p3.set(x, y - 0.2, z), q.setFromAxisAngle(_fy, r() * 6), s3.set(s, s, s)));
-        });
-        im.computeBoundingSphere();
-        S.add(im);
-      }
-    }
+    homes = buildHomes(S, map, houses, r);
     /* the pools of light know how large each house stands */
     LIGHTMAP.build(L, houses, h => EXT[typeOf(h)].map(e => e * h.s));
     buildLand(S, map);
@@ -542,14 +488,52 @@ export const WORLD = (() => {
     g.visible = false;
     S.add(g);
     const k = new Batch();
-    k.add(G.box, 0, 1.28, -0.02, 1.62, 2.66, 0.2, 0x4b2f20);
+    k.add(G.box, 0, 1.28, -0.2, 1.62, 2.66, 0.56, 0x4b2f20);
     k.add(G.box, 0, 0.09, 0.5, 2.1, 0.18, 1, 0xdbe2f0);
     k.add(G.box, 0, 2.72, 0.34, 2.1, 0.14, 0.9, 0x5c3b2c);
     k.add(G.box, 0, 2.84, 0.36, 2.2, 0.12, 0.96, 0xf1f5ff);
     const fr = k.mesh(MAT);
     fr.matrixAutoUpdate = true;
     g.add(fr);
-    V.inn = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 2.3), new THREE.MeshBasicMaterial({ color: 0xffcf86 }));
+    /* what can be seen of the room: a fire somewhere to the left, a shelf, the corner of a tree */
+    V.inn = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.24, 2.3),
+      new THREE.MeshBasicMaterial({
+        map: canvasTex(96, 178, (c, w, h) => {
+          const q = c.createRadialGradient(w * 0.2, h * 0.72, 4, w * 0.3, h * 0.6, h * 0.75);
+          q.addColorStop(0, '#fff0c4');
+          q.addColorStop(0.3, '#ffcf80');
+          q.addColorStop(1, '#a8602c');
+          c.fillStyle = q;
+          c.fillRect(0, 0, w, h);
+          c.fillStyle = 'rgba(92,46,22,.55)';
+          c.fillRect(0, h * 0.86, w, h * 0.14);
+          c.fillRect(w * 0.08, h * 0.3, w * 0.36, 3);
+          for (const [x, t] of [
+            [0.12, 12],
+            [0.2, 8],
+            [0.27, 14],
+            [0.36, 9]
+          ])
+            c.fillRect(w * x, h * 0.3 - t, 6, t);
+          c.fillStyle = 'rgba(34,66,44,.9)';
+          for (let i = 0; i < 4; i++) {
+            c.beginPath();
+            c.moveTo(w * 0.8, h * (0.34 + i * 0.1));
+            c.lineTo(w * (0.62 - i * 0.045), h * (0.52 + i * 0.12));
+            c.lineTo(w * (0.98 + i * 0.045), h * (0.52 + i * 0.12));
+            c.fill();
+          }
+          for (let i = 0; i < 9; i++) {
+            c.fillStyle = ['#ffd878', '#ff8a5c', '#fff2c8'][i % 3];
+            c.beginPath();
+            c.arc(w * (0.66 + 0.3 * ((i * 0.37) % 1)), h * (0.5 + i * 0.042), 2.4, 0, TAU);
+            c.fill();
+          }
+        })
+      })
+    );
+    V.inn.material.color.setScalar(1.7);
     V.inn.position.set(0, 1.28, 0.09);
     g.add(V.inn);
     V.leaf = new THREE.Group();
@@ -579,9 +563,9 @@ export const WORLD = (() => {
     V.steps = new THREE.InstancedMesh(
       new THREE.CircleGeometry(0.17, 10).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({
-        color: 0x4c5f9a,
+        color: 0x18224a,
         transparent: true,
-        opacity: 0.62,
+        opacity: 0.5,
         depthWrite: false,
         polygonOffset: true,
         polygonOffsetFactor: -4,
@@ -641,7 +625,7 @@ export const WORLD = (() => {
       const a = h.ry + (k * Math.PI) / 2,
         nx = Math.sin(a),
         nz = Math.cos(a),
-        off = (k % 2 ? e[0] : e[1]) * s + 0.06,
+        off = (k % 2 ? e[0] : e[1]) * s + 0.34, // clear of a window sill, should there be one
         dx = h.x + nx * off,
         dz = h.z + nz * off;
       for (const q of [0, 0.35, -0.35, 0.7, -0.7, 1, -1])
@@ -1288,7 +1272,7 @@ export const WORLD = (() => {
       cam.position.z = damp(cam.position.z, _gv.z, 3.4, dt);
       /* the horizon leans with the sleigh, only a little: enough for the stomach to notice */
       cam.up.set(0, 1, -feel.bank * 0.24 * k);
-      cam.lookAt(sx + 22, sy - 6.4, lerp(cam.position.z, sz + vz * 0.12, 0.6));
+      cam.lookAt(sx + 22, sy - 4.8, lerp(cam.position.z, sz + vz * 0.12, 0.6));
     }
     if (camFrom) {
       camFrom.t += dt;
@@ -1303,6 +1287,7 @@ export const WORLD = (() => {
     SKY.step(dt, cam, S, lit / houses.length, STORY.phase === 'last' || !running ? 0.79 : -Math.PI / 2, ease(top), innerWidth < innerHeight);
     weatherStep(SLEIGH.root.position, feel.rush, calm());
     LIGHTMAP.draw();
+    homes.step(cam.position);
   }
   /* ---------- how it flies ----------
     The path is the player's. What is added here is only what a sleigh does on its way along it: it leans into a turn
@@ -1329,7 +1314,7 @@ export const WORLD = (() => {
       yaw = Math.PI / 2 - vz * 0.011;
     sleighPose(
       sx,
-      sy + Math.sin(clk * 1.1) * 0.5 + shiver * 4 * Math.sin(clk * 5.3) * Math.sin(clk * 1.9),
+      sy + Math.sin(clk * 1.1) * 0.5 + shiver * 2 * Math.sin(clk * 4.1) * Math.sin(clk * 1.9),
       sz,
       yaw,
       vy * 0.018 + shiver * Math.sin(clk * 3.1 + 1),
@@ -1364,7 +1349,7 @@ export const WORLD = (() => {
     for (let k = 0; k < 2; k++) {
       _sv.copy(RUNNER_TIPS[k]).applyMatrix4(SLEIGH.root.matrixWorld);
       trails[k].m.visible = true;
-      ribbonStep(trails[k], _sv, _sd, 0.3, 1, k ? EMBER : ROSE);
+      ribbonStep(trails[k], _sv, _sd, 0.62, 1, k ? EMBER : ROSE);
       for (let n = Math.floor(feel.due / 2); n > 0; n--)
         spark(
           _sv.x - Math.random() * now() * dt,
@@ -1374,7 +1359,7 @@ export const WORLD = (() => {
           rnd(-0.7, 0.5),
           rnd(-0.75, 0.75),
           rnd(0.7, 2.6),
-          rnd(0.1, 0.42) * (Math.random() < 0.08 ? 1.8 : 1),
+          rnd(0.05, 0.2) * (Math.random() < 0.06 ? 2.2 : 1),
           Math.random() < 0.8 ? GOLD : PALE,
           0.05
         );
@@ -1437,7 +1422,7 @@ export const WORLD = (() => {
     S.add(SLEIGH.root, player.root);
     SLEIGH.root.visible = SLEIGH.load.visible = true;
     S.environment = scene.environment;
-    S.environmentIntensity = 0.5;
+    S.environmentIntensity = 0.8;
     SKY.enter();
     for (const t of trails) t.hist.length = 0;
     const L0 = from === 'voyage' ? clamp(F().land | 0, 0, lands.length - 1) : 0;

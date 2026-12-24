@@ -50,17 +50,19 @@ export const OUT_GLSL = '\n#include <tonemapping_fragment>\n#include <colorspace
 
 /* ---------- the sky ---------- */
 const NIGHT = {
-  top: '#060b2b',
-  mid: '#142358',
-  hor: '#4a5a9c',
-  town: '#2a2a4a',
+  top: '#040823',
+  mid: '#0d1a4a',
+  hor: '#34437f',
+  town: '#1c1c38',
   sunC: '#bccff8'
 };
 /* low over the sea and a little to the left of the way the sleigh is going */
-const MOON_AT = new THREE.Vector3(Math.cos(-0.5) * Math.cos(0.16), Math.sin(0.16), Math.sin(-0.5) * Math.cos(0.16));
-const NUMBERS = { stars: 1, moon: 1, phase: 0.8, cloud: 0.34, day: 0 };
+const MOON_AT = new THREE.Vector3(Math.cos(-0.46) * Math.cos(0.115), Math.sin(0.115), Math.sin(-0.46) * Math.cos(0.115));
+const NUMBERS = { stars: 1, moon: 1, phase: 0.8, cloud: 0.26, day: 0 };
 const kept = {};
-export const HAZE = 0.00092;
+export const HAZE = 0.00086;
+const HEMI = 0.74,
+  SUN = 1.35;
 
 export const SKY = {
   mesh: null,
@@ -71,14 +73,14 @@ export const SKY = {
   level: 0,
   build(scene) {
     scene.background = new THREE.Color(0x0a1436);
-    scene.fog = new THREE.FogExp2(0x2f3f7c, HAZE);
+    scene.fog = new THREE.FogExp2(0x1d2a5e, HAZE);
     this.mesh = A.createWinterSky(1900);
     this.lights = this.mesh.children.find(o => o.name === 'aurora');
     /* made for a street between houses, where it stands high. Out here it may come down to the sea */
     this.lights.scale.y = 0.42;
     scene.add(this.mesh);
-    this.hemi = new THREE.HemisphereLight(0x8fa4f0, 0x55508a, 1.05);
-    this.sun = new THREE.DirectionalLight(0xc3d3ff, 2.1);
+    this.hemi = new THREE.HemisphereLight(0x6f86e0, 0x3c3870, HEMI);
+    this.sun = new THREE.DirectionalLight(0xb4c6ff, SUN);
     this.sun.position.copy(W.uMoon.value);
     scene.add(this.hemi, this.sun);
   },
@@ -115,8 +117,8 @@ export const SKY = {
     if (away && this.level < 0.02) this.turn = heading;
     this.lights.rotation.y = this.turn;
     S.aurora.value = this.level;
-    this.hemi.intensity = lerp(1.05, dim ? 0.34 : 0.42, high);
-    this.sun.intensity = lerp(2.1, dim ? 0.5 : 0.7, high);
+    this.hemi.intensity = lerp(HEMI, dim ? 0.2 : 0.24, high);
+    this.sun.intensity = lerp(SUN, dim ? 0.34 : 0.46, high);
     W.uHigh.value = high;
     W.uFogD.value = scene.fog.density;
     W.uMoonC.value.copy(this.sun.color).multiplyScalar(this.sun.intensity / Math.PI);

@@ -22,9 +22,9 @@ const RIBBON_MAT = new THREE.ShaderMaterial({
   /* the tints are given as they should look on the screen: squared, they are light */
   fragmentShader: `uniform float uTime; varying vec4 vC; varying vec2 vU;
     void main(){ float x = abs(vU.x), k = vU.y, thread = exp(-x*x*70.0), veil = pow(1.0-x,2.2);
-      float shimmer = .72+.28*sin(k*46.0-uTime*7.0+sin(k*17.0+uTime*2.0)*1.6);
+      float shimmer = .62+.38*sin(k*46.0-uTime*7.0+sin(k*17.0+uTime*2.0)*1.6+x*2.0);
       vec3 c = mix(vec3(1.0,.80,.42),vC.rgb*vC.rgb,smoothstep(.0,.55,k));
-      gl_FragColor = vec4(c*(thread*(1.0-k)*.95+veil*.17)*shimmer*vC.a,1.0);
+      gl_FragColor = vec4(c*(thread*(1.0-k)*.5+veil*(.40-.2*k))*shimmer*vC.a,1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`

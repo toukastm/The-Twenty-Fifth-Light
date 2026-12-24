@@ -20,7 +20,7 @@ let clouds, ice, wind;
 
 function buildClouds(scene, { W: width, HW, ground }) {
   const r = mulberry32(77),
-    n = Math.round(Math.min(230, 90 + width * 0.07)),
+    n = Math.round(Math.min(150, 54 + width * 0.05)),
     at = new Float32Array(n * 4),
     size = new Float32Array(n * 3),
     g = new THREE.InstancedBufferGeometry(),
@@ -28,16 +28,16 @@ function buildClouds(scene, { W: width, HW, ground }) {
   g.index = q.index;
   g.setAttribute('position', q.attributes.position);
   for (let i = 0; i < n; i++) {
-    const low = r() < 0.58,
+    const low = r() < 0.7,
       s = r() < 0.5 ? -1 : 1,
       x = (r() - 0.5) * (width + 900),
       over = Math.abs(x) > width / 2 + 60;
     if (low) {
       /* banks over the water and along the feet of the hills, never in front of a window */
       const z = over ? (r() - 0.5) * HW * 3 : s * (HW + 75 + r() * r() * 420),
-        w = 90 + r() * 150;
+        w = 110 + r() * 230;
       at.set([x, Math.max(ground(x, z), 0) + 9 + r() * 16, z, r()], i * 4);
-      size.set([w, w * (0.15 + 0.08 * r()), 0.62 + 0.3 * r()], i * 3);
+      size.set([w, w * (0.13 + 0.1 * r()), 0.45 + 0.35 * r()], i * 3);
     } else {
       const w = 34 + r() * 60;
       at.set([x, 38 + r() * 50, s * (18 + r() * (HW + 120)), r()], i * 4);
@@ -64,7 +64,7 @@ function buildClouds(scene, { W: width, HW, ground }) {
       fragmentShader: `varying vec2 vU; varying vec4 vK; varying vec3 vP; varying float vWarm; uniform sampler2D uNoise; uniform float uTime; uniform vec3 uMoon,uMoonC,uSkyC,uLampC; ${AIR_GLSL}
         void main(){ vec2 p = vU*2.0, q = vec2(vU.x*vK.z,vU.y)*.085+vK.x*vec2(3.7,9.1); float t = uTime*.0022;
           float n = texture2D(uNoise,q+vec2(t,0.0)).r*.55+texture2D(uNoise,q*2.7-vec2(t,t)).g*.3+texture2D(uNoise,q*6.1+t).b*.18;
-          float body = 1.0-smoothstep(.15,1.0,length(vec2(p.x,p.y*(p.y < 0.0 ? 1.5 : 1.0)))), a = smoothstep(.22,.85,body*.95+(n-.5)*1.25)*smoothstep(0.0,.18,body)*vK.y;
+          float body = 1.0-smoothstep(.15,1.0,length(vec2(p.x,p.y*(p.y < 0.0 ? 1.5 : 1.0)))), a = smoothstep(.30,1.05,body*.8+(n-.5)*2.3+.12)*smoothstep(0.0,.3,body)*vK.y;
           vec3 v = normalize(vP-cameraPosition); float top = smoothstep(-.7,.8,p.y+(n-.5)*1.8), back = pow(max(dot(v,sunD),0.0),5.0);
           vec3 c = uSkyC*(.75+.5*top)*.95+uMoonC*(.22+.75*top)*.62+sunC*back*(1.0-a)*.45+uLampC*vWarm*(1.0-top)*.42;
           gl_FragColor = vec4(haze(c,vP),a*.8); ${OUT_GLSL} }`

@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import '../../engine/lod.js'; // evaluation order: the loader awaits that module first
-import { Batch, G, TAU } from '../../core/kit.js';
+import { Batch, G, IS_SMALL, TAU } from '../../core/kit.js';
+import { perf } from '../../engine/renderer.js';
 import { SOFT_MAT } from '../../fx/particles.js';
 import { AIR_GLSL, LAMP_GLSL, OUT_GLSL, W } from './air.js';
 
 /* ---------- toy houses ----------
    One material for everything built or grown down there. `glow` marks what shines, `aLit` says whether somebody is home
    and awake: a pane is dark glass first and warm afterwards. */
-export const HOME = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false });
+const HOME = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false });
 HOME.onBeforeCompile = s => {
   for (const k of ['uNoise', 'uTime', 'uLampC', 'tLight', 'uMap', 'uFogD', 'uHigh']) s.uniforms[k] = W[k];
   for (const k of ['top', 'mid', 'hor', 'town', 'sunC', 'sunD', 'fogC', 'moon', 'phase', 'day']) s.uniforms[k] = W[k];
@@ -72,6 +73,22 @@ function bulbs(b, x0, x1, y, z, n, sag = 0.18) {
     });
   }
 }
+/* a gable roof one metre each way: the ridge runs along x */
+const ROOF = (() => {
+  const A = [-0.5, 0, -0.5],
+    B = [-0.5, 0, 0.5],
+    C = [-0.5, 1, 0],
+    D = [0.5, 0, -0.5],
+    E = [0.5, 0, 0.5],
+    F = [0.5, 1, 0],
+    g = new THREE.BufferGeometry();
+  g.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute([A, B, C, D, F, E, A, E, B, A, D, E, B, F, C, B, E, F, A, F, D, A, C, F].flat(), 3)
+  );
+  g.computeVertexNormals();
+  return g;
+})();
 /* half the width and depth of each kind of house, walls only */
 export const EXT = [
   [3.2, 2.7],
@@ -85,7 +102,7 @@ export const EXT = [
 export const CHIMNEY = [[2, 8.7, -1], [-2.4, 6.4, 0], null, [1.7, 7.6, -0.9], null, [0, 6, 0]];
 const both = f => () => [0, 1].map(v => f(new Batch(), v).geo());
 /* one set of houses per land: [near variant, other variant] */
-export const HOUSE = [
+const HOUSE = [
   /* the snow country: log cabins */
   both((b, v) => {
     const log = v ? 0x7d5238 : 0x93643f;
@@ -94,8 +111,8 @@ export const HOUSE = [
       for (const z of [-2.6, 2.6]) b.add(G.box, 0, y, z, 6.7, 0.42, 0.24, y % 1.2 < 0.6 ? 0x8a5c3a : log);
     for (const x of [-3.1, 3.1]) for (let y = 1.5; y < 4.2; y += 0.6) b.add(G.box, x, y, 0, 0.24, 0.42, 5.7, log);
     b.add(G.box, 0, 0.5, 0, 6.8, 1, 5.8, 0x7e808e);
-    b.add(G.prism, 0, 4.1, 0, 8.4, 3.6, 7, 0x4c3026);
-    b.add(G.prism, 0, 4.5, 0, 8.9, 3.72, 7.3, 0xf1f5ff);
+    b.add(ROOF, 0, 4.1, 0, 8.4, 3.6, 7, 0x4c3026);
+    b.add(ROOF, 0, 4.5, 0, 8.9, 3.72, 7.3, 0xf1f5ff);
     b.add(G.box, 0, 7.98, 0, 9, 0.34, 0.7, 0xf7f9ff);
     for (const z of [-2.78, 2.78]) for (const x of [-1.9, 1.9]) win(b, x, 2.35, z, 1.15, 1.25, z > 0 ? 0 : 2);
     win(b, 0, 2.35, -2.78, 1.15, 1.25, 2);
@@ -116,7 +133,7 @@ export const HOUSE = [
     const L = v ? 8.4 : 6.6;
     b.add(G.box, 0, 2, 0, L, 4, 5, 0xe0dfd6);
     b.add(G.box, 0, 0.35, 0, L + 0.8, 0.7, 5.8, 0x5f656c);
-    b.add(G.prism, 0, 3.9, 0, L + 1.6, 2.1, 7, 0x2a2f3a);
+    b.add(ROOF, 0, 3.9, 0, L + 1.6, 2.1, 7, 0x2a2f3a);
     for (const s of [-1, 1]) {
       b.add(G.box, s * (L / 2 + 0.65), 4.5, 3.2, 0.5, 0.5, 1, 0x2a2f3a, { rx: -0.5 });
       b.add(G.box, s * (L / 2 + 0.65), 4.5, -3.2, 0.5, 0.5, 1, 0x2a2f3a, { rx: 0.5 });
@@ -124,7 +141,7 @@ export const HOUSE = [
       b.add(G.cylL, s * (L / 2 - 0.2), 2, 2.9, 0.16, 4, 0.16, 0x7a2f28);
     }
     for (let x = -L / 2 + 0.4; x < L / 2; x += 1.1) b.add(G.box, x, 4.95, 0, 0.16, 1.75, 5.7, 0x353b48, { rx: 0 });
-    b.add(G.prism, 0, 4.42, 0, L + 0.5, 1.72, 5.2, 0xdce4f2);
+    b.add(ROOF, 0, 4.42, 0, L + 0.5, 1.72, 5.2, 0xdce4f2);
     b.add(G.box, 0, 6.12, 0, L + 1.2, 0.3, 0.44, 0x2a2f3a);
     for (const x of [-2, 2]) win(b, x, 2, 2.56, 1.4, 1.7, 0, 0xffbd70, 0x5a3a2c, 1.35);
     b.add(G.box, 0, 1.75, 2.54, 1.4, 2.3, 0.1, 0x6a2f28);
@@ -175,15 +192,15 @@ export const HOUSE = [
       b.add(G.cyl, 0, 10.8, 0, 1.15, 1.4, 1.15, 0xffdf92, { glow: 2.6 });
       b.add(G.cone, 0, 12.2, 0, 1.8, 1.5, 1.8, 0x7c2422);
       b.add(G.box, 2.6, 1.3, 0, 3, 2.6, 3.4, 0xa9342c);
-      b.add(G.prism, 2.6, 2.6, 0, 3.8, 1.6, 4, 0xf0f4fb);
+      b.add(ROOF, 2.6, 2.6, 0, 3.8, 1.6, 4, 0xf0f4fb);
       win(b, 2.6, 1.4, 1.75, 1.1, 1.1);
     } else {
       b.add(G.box, 0, 2.2, 0, 6.2, 3.2, 5, 0xa9342c);
       for (const x of [-3.02, 3.02]) for (const z of [-2.42, 2.42]) b.add(G.box, x, 2.2, z, 0.3, 3.2, 0.3, 0xefece4);
       for (const x of [-2.6, 2.6]) for (const z of [-2, 2]) b.add(G.cylL, x, 0.2, z, 0.18, 1.8, 0.18, 0x4c3a2e);
       b.add(G.box, 0, 0.58, 3.2, 5.6, 0.16, 1.5, 0x6a5444); // the landing stage
-      b.add(G.prism, 0, 3.75, 0, 7.6, 2.9, 6.2, 0x2c323d);
-      b.add(G.prism, 0, 4.12, 0, 7.9, 2.86, 6.4, 0xeef3fc);
+      b.add(ROOF, 0, 3.75, 0, 7.6, 2.9, 6.2, 0x2c323d);
+      b.add(ROOF, 0, 4.12, 0, 7.9, 2.86, 6.4, 0xeef3fc);
       b.add(G.box, 1.7, 6.4, -0.9, 0.8, 2, 0.8, 0x7a4a42);
       b.add(G.box, 1.7, 7.5, -0.9, 1, 0.26, 1, 0xf4f7ff);
       for (const x of [-1.9, 1.9]) for (const z of [-2.55, 2.55]) win(b, x, 2.4, z, 1.1, 1.2, z > 0 ? 0 : 2, 0xffbe62, 0xf1eee6);
@@ -266,13 +283,20 @@ function lightTree(b, x, z) {
 }
 
 /* what grows (or lies) in each land */
-export const TREE = [
+const TREE = [
   b => {
     b.add(G.cylL, 0, 1, 0, 0.35, 2, 0.35, 0x4b3326);
     for (let k = 0; k < 4; k++) {
-      b.add(G.coneL, 0, 2.7 + k * 1.75, 0, 2.6 - k * 0.55, 2.9, 2.6 - k * 0.55, 0x1f4538, { ry: k });
-      b.add(G.coneL, 0, 3.15 + k * 1.75, 0, 2.2 - k * 0.5, 2.2, 2.2 - k * 0.5, 0xdfe8fb, { ry: k });
+      const w = 2.45 - k * 0.52,
+        y = 2.7 + k * 1.7;
+      b.add(G.coneL, 0, y, 0, w, 3, w, k % 2 ? 0x2b5747 : 0x244c3f, { ry: k * 0.7, rz: 0.05 * (k % 2 ? 1 : -1) });
+      /* snow lies in armfuls on the boughs, not in rings */
+      for (let i = 0; i < 3; i++) {
+        const q = k * 1.3 + i * 2.09;
+        b.add(G.sphXL, Math.cos(q) * w * 0.46, y - 0.5 + (i % 2) * 0.35, Math.sin(q) * w * 0.46, w * 0.42, 0.34 + w * 0.09, w * 0.42, 0xcbd7f1, { rz: -Math.cos(q) * 0.6, rx: Math.sin(q) * 0.6 });
+      }
     }
+    b.add(G.coneL, 0, 9, 0, 0.42, 1.2, 0.42, 0xd6e0f6);
   },
   b => {
     b.add(G.cylL, 0, 2, 0, 0.3, 4, 0.3, 0x4a3c30, { rz: 0.1 });
@@ -314,6 +338,166 @@ export const TREE = [
   f(b);
   return b.geo();
 });
+
+/* The same houses and trees from three streets away: walls, roof, and one bar of light put right through the house for
+   every pair of windows that face each other */
+const bar = (b, x, y, w, h, deep, col = 0xffbe62) => b.add(G.box, x, y, 0, w, h, deep, col, { glow: 1.5 });
+const PLAIN = [
+  (b, v) => {
+    b.add(G.box, 0, 2.1, 0, 6.4, 4.2, 5.4, v ? 0x7d5238 : 0x93643f);
+    b.add(ROOF, 0, 4.5, 0, 8.9, 3.72, 7.3, 0xf1f5ff);
+    for (const x of [-1.9, 1.9]) bar(b, x, 2.35, 1.15, 1.25, 5.66);
+    bar(b, 0, 2.35, 6.72, 1.2, 1.5);
+  },
+  (b, v) => {
+    const L = v ? 8.4 : 6.6;
+    b.add(G.box, 0, 2, 0, L, 4, 5, 0xe0dfd6);
+    b.add(ROOF, 0, 3.9, 0, L + 1.6, 2.1, 7, 0x2a2f3a);
+    b.add(ROOF, 0, 4.42, 0, L + 0.5, 1.72, 5.2, 0xdce4f2);
+    for (const x of [-2, 2]) bar(b, x, 2, 1.4, 1.7, 5.2, 0xffbd70);
+  },
+  (b, v) => {
+    b.add(G.box, 0, 2.1, 0, 6.6, 4.4, 6.2, 0xd2a970);
+    if (v) b.add(G.box, 1.4, 5.5, 1, 3, 2.6, 3.2, 0xdcb880);
+    else b.add(G.sphXL, 0, 5, 0, 2.5, 2.6, 2.5, 0x3d8a8a);
+    for (const x of [-1.9, 1.9]) bar(b, x, 2.05, 0.9, 1.9, 6.4, 0xffb050);
+    bar(b, 0, 2, 6.8, 1.4, 1.6, 0xffb050);
+  },
+  (b, v) => {
+    if (v) {
+      b.add(G.cylL, 0, 5, 0, 1.8, 10, 1.8, 0xd8a49c);
+      b.add(G.box, 0, 10.8, 0, 1.9, 1.4, 1.9, 0xffdf92, { glow: 2.6 });
+      b.add(ROOF, 2.6, 1.3, 0, 3.8, 3, 4, 0xf0f4fb);
+      return;
+    }
+    b.add(G.box, 0, 2.2, 0, 6.2, 3.2, 5, 0xa9342c);
+    b.add(ROOF, 0, 4.05, 0, 7.9, 2.9, 6.4, 0xeef3fc);
+    for (const x of [-1.9, 1.9]) bar(b, x, 2.4, 1.1, 1.2, 5.2);
+    bar(b, 0, 2.4, 6.4, 1.1, 1.4);
+  },
+  (b, v) => {
+    const h = v ? 13 : 21,
+      w = v ? 7.4 : 6;
+    b.add(G.box, 0, h / 2, 0, w, h, w, v ? 0x6a5560 : 0x4b5474);
+    b.add(G.box, 0, h + 0.4, 0, w + 0.4, 0.5, w + 0.4, 0xe8eefa);
+    if (!v) b.add(G.box, 0, h + 2, 0, w * 0.6, 3, w * 0.6, 0x4b5474);
+    for (let y = 2; y < h - 1; y += 2.3) {
+      const x = ((Math.round(y) % 3) - 1) * (w / 3.2);
+      bar(b, x, y, 1.05, 1.3, w + 0.12, 0xffc478);
+      b.add(G.box, 0, y, -x, w + 0.12, 1.3, 1.05, 0xffc478, { glow: 1.4 });
+    }
+  },
+  (b, v) => {
+    const r = v ? 2.5 : 3.2;
+    b.add(G.cylL, 0, 1.5, 0, r, 3, r, 0x9c613c);
+    b.add(G.coneL, 0, 4.4, 0, r * 1.5, 3.4, r * 1.5, 0xb99a55);
+    bar(b, 0, 1.5, 1.2, 1.8, r * 2 + 0.2, 0xffa048);
+    b.add(G.coneL, r + 1.8, 0.85, 2, 0.4, 1.1, 0.4, 0xff7a26, { glow: 2.4 });
+  }
+];
+const BUSH = [
+  b => {
+    b.add(G.coneL, 0, 3.6, 0, 2.4, 5, 2.4, 0x264f42);
+    b.add(G.coneL, 0, 6.6, 0, 1.6, 5, 1.6, 0x5a7a80);
+  },
+  b => {
+    b.add(G.sphXL, 0, 4.4, 0, 2.5, 1.4, 2.5, 0x2f5a4a);
+    b.add(G.sphXL, 0, 5.4, 0, 1.8, 0.8, 1.8, 0xe2eafa);
+  },
+  b => {
+    b.add(G.cylL, 0.3, 2.8, 0, 0.26, 5.8, 0.26, 0x8a6a45, { rz: -0.1 });
+    b.add(G.sphXL, 0.6, 5.3, 0, 2.7, 0.5, 2.7, 0x4a7446);
+  },
+  b => {
+    b.add(G.sphXL, 0, 0.6, 0, 2, 1.4, 1.7, 0x5c6672);
+    b.add(G.sphXL, 0, 1.5, 0, 1.7, 0.6, 1.4, 0xeaf0fa);
+  },
+  b => {
+    b.add(G.sphXL, 0, 3.8, 0, 1.5, 2, 1.5, 0x2f5a4a);
+    b.add(G.sphXL, 0, 5.2, 0, 1.2, 0.6, 1.2, 0xe4ecfa);
+  },
+  b => {
+    b.add(G.cylL, 0, 1.8, 0, 0.24, 3.6, 0.24, 0x6b4a30, { rz: 0.12 });
+    b.add(G.sphXL, 0, 4.2, 0, 3.1, 0.7, 3.1, 0x5f7a3a);
+  }
+];
+const simple = (f, v) => {
+  const b = new Batch();
+  f(b, v);
+  return b.geo();
+};
+
+/** every house and tree, land by land, each land once in full and once plain. Fills in y, s and the handles of a house */
+export function buildHomes(scene, map, houses, rand) {
+  const { lands, landOf, near, ground, DZ } = map,
+    m = new THREE.Matrix4(),
+    q = new THREE.Quaternion(),
+    s3 = new THREE.Vector3(),
+    p3 = new THREE.Vector3(),
+    up = new THREE.Vector3(0, 1, 0),
+    blocks = [];
+  function pair(land, full, plain, n, at) {
+    const a = new THREE.InstancedMesh(full, HOME, n),
+      b = new THREE.InstancedMesh(plain, HOME, n);
+    b.instanceMatrix = a.instanceMatrix;
+    if (at) {
+      full.setAttribute('aLit', at);
+      plain.setAttribute('aLit', at);
+    }
+    b.visible = false;
+    scene.add(a, b);
+    blocks.push({ land, a, b });
+    return a;
+  }
+  lands.forEach((land, i) => {
+    HOUSE[land.type]().forEach((g, v) => {
+      const list = houses.filter(h => h.land === i && h.v === v);
+      if (!list.length) return;
+      const at = new THREE.InstancedBufferAttribute(new Float32Array(list.length), 1).setUsage(THREE.DynamicDrawUsage),
+        im = pair(land, g, simple(PLAIN[land.type], v), list.length, at);
+      list.forEach((h, j) => {
+        const s = 0.92 + rand() * 0.3;
+        h.y = ground(h.x, h.z);
+        p3.set(h.x, h.y - 0.3, h.z);
+        s3.set(s, s * (land.type === 4 ? 0.7 + rand() * 0.8 : 1), s);
+        im.setMatrixAt(j, m.compose(p3, q.setFromAxisAngle(up, h.ry), s3));
+        Object.assign(h, { at, j, s, im });
+      });
+    });
+    const a = land.x0 - 60,
+      b = land.x1 + 60,
+      most = Math.round((land.type === 3 ? 90 : IS_SMALL ? 110 : 230) * Math.min(1, (b - a) / 380)),
+      list = [];
+    for (let k = 0; k < most * 3 && list.length < most; k++) {
+      const x = a + (b - a) * rand(),
+        z = (rand() * 2 - 1) * (340 + DZ);
+      if (landOf(x) !== i || near(x, z) < 0.75) continue;
+      const y = ground(x, z);
+      if (y > -1.4 && y < 60) list.push([x, y, z]);
+    }
+    if (!list.length) return;
+    const im = pair(land, TREE[land.type](), simple(BUSH[land.type]), list.length);
+    list.forEach(([x, y, z], j) => {
+      const s = 1 + rand() * 1.1;
+      im.setMatrixAt(j, m.compose(p3.set(x, y - 0.2, z), q.setFromAxisAngle(up, rand() * 6), s3.setScalar(s)));
+    });
+  });
+  for (const { a, b } of blocks) {
+    a.computeBoundingSphere();
+    b.boundingSphere = a.boundingSphere;
+  }
+  return {
+    step(eye) {
+      const far = perf.tier ? 110 : 180;
+      for (const { land, a, b } of blocks) {
+        const full = eye.y < 150 && eye.x > land.x0 - far && eye.x < land.x1 + far * 0.8;
+        if (a.visible === full) continue;
+        a.visible = full;
+        b.visible = !full;
+      }
+    }
+  };
+}
 
 /* ---------- seen from far away ----------
    A house at half a mile is a handful of lit panes. Four points stand in for them, each never smaller than a pixel and

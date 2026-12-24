@@ -38,8 +38,11 @@ export function makeGround({ lands, landOf, near, W: width, DZ }) {
       s = z < 0 ? 0 : 40;
     let zr = 372 + 190 * (n3(x * 0.0052 + s, 2.7 + s) - 0.5) + 60 * (n3(x * 0.021 + s, 7.1) - 0.5);
     for (let i = 0; i < lands.length - 1; i++) {
-      const q = (x - edge(i) - 26 * Math.sin(z * 0.011 + i)) / (34 + Math.max(0, az - 170) * 0.13);
-      if (Math.abs(q) < 3) zr = lerp(zr, 176, Math.exp(-q * q));
+      /* no two inlets are alike: how deep, how wide, and where they bend */
+      const u = Math.abs(Math.sin(i * 7.7 + s + 1)),
+        bend = 30 * Math.sin(z * 0.011 + i) + 84 * (n3(z * 0.016 + i * 5, s) - 0.5),
+        q = (x - edge(i) - bend) / (26 + 34 * u);
+      if (Math.abs(q) < 3) zr = lerp(zr, 178 + 110 * u * u, Math.exp(-q * q * (0.7 + 0.3 * q * q)));
     }
     const xr = width / 2 + 118 + 120 * (n3(z * 0.0064, 11.3 + s) - 0.5) - Math.abs(x);
     const a = zr - az,
@@ -62,11 +65,13 @@ export function makeGround({ lands, landOf, near, W: width, DZ }) {
     return m * (n * 7 + f * 2) + smooth(0.02, 0.12, n) * smooth(185, 250, az) * 34;
   }
   return (x, z) => {
-    const az = Math.max(0, Math.abs(z) - DZ),
-      l = landOf(x),
+    const l = landOf(x),
       m = near(x, z),
       n = n3(x * 0.012, z * 0.012) - 0.5,
-      f = n3(x * 0.045 + 9, z * 0.045) - 0.5;
+      f = n3(x * 0.045 + 9, z * 0.045) - 0.5,
+      flat = Math.max(0, Math.abs(z) - DZ),
+      /* the hills do not begin along a line */
+      az = flat + smooth(150, 200, flat) * 150 * (n3(x * 0.0085 + (z < 0 ? 31 : 0), 4.4) - 0.55);
     let h = shape(lands[l].type, x, z, az, m, n, f);
     /* one land runs into the next */
     for (const o of [l - 1, l + 1])
@@ -101,11 +106,12 @@ const LAND = () =>
         vec3 V = normalize(cameraPosition-vP), c = alb*(uMoonC*day+mix(uGndC,uSkyC,N.y*.5+.5));
         /* snow lets some light through where a crest stands against the moon */
         c += alb*uMoonC*vec3(.55,.75,1.1)*vK.x*.22*pow(max(dot(-V,uMoon),0.0),3.0)*(1.0-N.y*.5);
-        vec2 s = floor(vP.xz*7.0); float spark = fract(sin(dot(s,vec2(12.9898,78.233)))*43758.5453); c += uMoonC*vK.x*exp(-d*.045)*step(.988,spark)*pow(max(0.0,sin(spark*4000.0+dot(V,vec3(31.0,17.0,23.0)))),6.0)*1.6;
+        vec2 s = floor(vP.xz*21.0); float spark = fract(sin(dot(s,vec2(12.9898,78.233)))*43758.5453); c += uMoonC*vK.x*exp(-d*.06)*step(.994,spark)*step(length(fract(vP.xz*21.0)-.5),.34)*pow(max(0.0,sin(spark*4000.0+dot(V,vec3(31.0,17.0,23.0)))),6.0)*1.6;
         c *= 1.0-marks.r*.72;
         vec2 l = lampAt(vP.xz)*step(0.0,uv.x)*step(uv.x,1.0)*step(0.0,uv.y)*step(uv.y,1.0);
         /* lamplight comes in low from the walls, so every hollow in the snow shows in it */
-        float low = clamp(.8+1.6*(g.x+g.y)+.5*(b.x-.5),.3,1.5); c += alb*uLampC*(l.r*l.r*1.5+l.r*.42)*low+alb*uLampC*vec3(1.0,.86,.9)*l.g*l.g*mix(.24,.3,uHigh);
+        float low = clamp(.8+1.6*(g.x+g.y)+.5*(b.x-.5),.3,1.5); vec3 la = mix(alb, vec3(.62,.60,.62), uHigh*.72); /* from high up every street shines alike, whatever it is made of */
+        c += la*uLampC*(l.r*l.r*1.5+l.r*.42)*low+la*uLampC*vec3(1.0,.86,.9)*l.g*l.g*mix(.24,.5,uHigh);
         vec3 D = uDoor.xyz-vP; float r2 = dot(D,D); c += alb*vec3(1.0,.52,.19)*uDoor.w*max(dot(N,normalize(D))*.8+.2,0.0)/(1.0+r2*.24)*smoothstep(400.0,60.0,r2);
         gl_FragColor = vec4(haze(c,vP),1.0); ${OUT_GLSL} }`
   });
@@ -189,7 +195,7 @@ function buildSea(scene, tShore, tw, td) {
           vec3 N = normalize(vec3(-g.x*.9,1.0,-g.y*.9)), R = reflect(v,N); R.y = abs(R.y);
           float F = .02+.98*pow(1.0-max(dot(-v,N),0.0),5.0), up = texture2D(tShore,(vP.xz-uShore.xy)*uShore.zw).r*28.0-14.0, deep = ${SEA.toFixed(1)}-up;
           vec2 q = (vP.xz-uShore.xy)*uShore.zw; if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) deep = 12.0;
-          vec3 body = mix(vec3(.030,.085,.115), vec3(.0065,.018,.046), smoothstep(0.0,7.0,deep))*(.6+.8*max(uSkyC.b*4.0,.0));
+          vec3 body = mix(vec3(.014,.046,.074), vec3(.0045,.012,.034), smoothstep(-.4,6.0,deep))*(.6+.8*max(uSkyC.b*4.0,.0));
           vec3 c = mix(body, skyBase(R), F*.92);
           /* the road under the moon: broad where the water is rough, broken into flakes close by */
           vec3 h = normalize(vec3(R.x,R.y*.62,R.z)), m = normalize(vec3(sunD.x,sunD.y*.62,sunD.z)); float s = max(dot(h,m),0.0);
@@ -197,9 +203,9 @@ function buildSea(scene, tShore, tw, td) {
           /* lamps on the shore, drawn out towards the eye by the ripples */
           vec2 dir = normalize(v.xz+1e-4), side = vec2(-dir.y,dir.x)*(g.x+g.y)*26.0, lamp = vec2(0.0);
           for (int i = 0; i < 5; i++) { float r = float(i)*float(i)*2.6+3.0; vec2 p = vP.xz+dir*r+side*(.3+float(i)*.35), u = onMap(p); lamp += lampAt(p)*step(0.0,u.x)*step(u.x,1.0)*step(0.0,u.y)*step(u.y,1.0)*(1.0-float(i)*.16); }
-          c += uLampC*(lamp.r*.30+lamp.g*lamp.g*.05)*(.35+.65*smoothstep(-.02,.05,g.x*.7+g.y))*(1.0-.55*uHigh);
+          c += uLampC*(lamp.r*.26+lamp.g*lamp.g*.04)*(.45+.55*smoothstep(-.05,.08,g.x*.7+g.y))*(1.0-.92*uHigh);
           /* a thin line of foam that breathes */
-          float edge = smoothstep(1.15,.1,deep+.45*sin(t*.5+vP.x*.05+vP.z*.04)+(texture2D(uNoise,vP.xz*.06).g-.5)*2.4); c += vec3(.55,.68,.95)*uSkyC*1.7*edge*smoothstep(-.3,.25,deep);
+          float edge = smoothstep(.55,.0,abs(deep-.25-.22*sin(t*.5+vP.x*.05+vP.z*.04))+(texture2D(uNoise,vP.xz*.06).g-.5)*.8); c += vec3(.7,.8,1.0)*uSkyC*.6*edge*smoothstep(.0035,.03,fwidth(deep)/(length(fwidth(vP.xz))+1e-4));
           gl_FragColor = vec4(haze(c,vP),1.0); ${OUT_GLSL} }`
     })
   );

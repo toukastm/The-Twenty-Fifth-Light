@@ -266,7 +266,7 @@ const HALO = canvasTex(64, 64, g => {
 });
 /** how bright the nose is; the halo is only the breath of light around it. k: 1 at rest */
 export function noseGlow(d, k, fade = 1) {
-  d.nose.material.emissiveIntensity = 3.4 * k;
+  d.nose.material.emissiveIntensity = 0.6 * k;
   d.glow.material.opacity = 0.55 * k * fade;
   d.glow.scale.setScalar(0.34 + 0.1 * k);
 }
@@ -312,11 +312,11 @@ export function makeDeer({ lead = false, young = false, mat = toyMaterial() } = 
   }
   /* a white scut, and the thick pale fur at the chest */
   body.add(loft([[0, 1.24, -0.72, 0.05, 0.05], [0, 1.34, -0.84, 0.1, 0.08], [0, 1.46, -0.86, 0.07, 0.05], [0, 1.52, -0.82, 0.01, 0.01]], 10), COAT.sock, FUR);
-  for (let i = 0; i < 17; i++) {
-    const u = (i % 6) / 5 - 0.5,
-      row = Math.floor(i / 6),
-      x = u * 0.36 * (1 - row * 0.16);
-    body.add(G.coneL, row ? COAT.pale : COAT.sock, FUR, x, 1.3 - row * 0.14, 0.66 - Math.abs(u) * 0.24 - row * 0.02, 0.08, 0.27, 0.07, 2.75, 0, -u * 0.7);
+  body.add(BALL, COAT.pale, FUR, 0, 1.2, 0.5, 0.2, 0.27, 0.23);
+  for (let i = 0; i < 13; i++) {
+    const u = (i % 7) / 6 - 0.5,
+      low = i > 6;
+    body.add(BEAD, i % 2 ? COAT.sock : COAT.pale, FUR, u * (low ? 0.24 : 0.34), low ? 0.98 : 1.09, (low ? 0.6 : 0.64) - Math.abs(u) * 0.22, 0.045, 0.12, 0.045, 0.3, 0, u * 0.9);
   }
   bod.add(body.mesh(mat));
 
@@ -339,8 +339,7 @@ export function makeDeer({ lead = false, young = false, mat = toyMaterial() } = 
     (x, y, z) => blendHex(COAT.side, z > 0 ? COAT.pale : COAT.back, Math.abs(z) * 5 - 0.1),
     FUR
   );
-  for (let i = 0; i < 12; i++)
-    nk.add(G.coneL, COAT.sock, FUR, ((i % 4) - 1.5) * 0.075, 0.3 - Math.floor(i / 4) * 0.13, 0.16 + Math.floor(i / 4) * 0.035, 0.06, 0.22, 0.05, 2.7, 0, 0);
+  nk.add(BALL, COAT.pale, FUR, 0, 0.26, 0.09, 0.12, 0.3, 0.1);
   neck.position.set(0, 1.26, 0.42);
   neck.add(nk.mesh(mat));
   bod.add(neck);
@@ -376,7 +375,7 @@ export function makeDeer({ lead = false, young = false, mat = toyMaterial() } = 
     hd.add(BEAD, 0xffffff, [0.3, 0, 0.55, 0], s * 0.212, 0.082, ez + 0.03 + er * 0.72, er * 0.27);
     hd.add(BEAD, 0xcfe0ff, [0.3, 0, 0.2, 0], s * 0.236, 0.03, ez + 0.03 + er * 0.56, er * 0.14);
     /* lid and lashes */
-    hd.add(ring(0.16, Math.PI), COAT.dark, CLOTH, s * 0.196, 0.052, ez + 0.03, er * 1.06, er * 1.22, er * 1.02, 0.1, s * 0.98);
+    hd.add(ring(0.1, Math.PI), COAT.dark, CLOTH, s * 0.196, 0.052, ez + 0.03, er * 1.06, er * 1.22, er * 1.02, 0.1, s * 0.98);
     hd.add(BEAD, 0xe08a72, FUR, s * 0.152, -0.05, 0.22 * short, 0.045, 0.032, 0.03);
     hd.add(
       loft([[0, 0, 0, 0.03, 0.02], [s * 0.1, 0.05, -0.01, 0.075, 0.03], [s * 0.22, 0.08, -0.02, 0.07, 0.025], [s * 0.33, 0.06, -0.02, 0.012, 0.01]], 12, 4, [0, 0.3, 1]),
@@ -412,7 +411,7 @@ export function makeDeer({ lead = false, young = false, mat = toyMaterial() } = 
   if (lead) {
     nose = new THREE.Mesh(
       BALL,
-      new THREE.MeshStandardMaterial({ color: 0xc01808, emissive: new THREE.Color(1, 0.075, 0.022), roughness: 0.3 })
+      new THREE.MeshStandardMaterial({ color: 0x900a04, emissive: new THREE.Color(1, 0.02, 0.006), roughness: 0.3 })
     );
     nose.position.set(0, -0.035, 0.52 * short);
     nose.scale.set(0.074, 0.068, 0.066);
@@ -420,7 +419,7 @@ export function makeDeer({ lead = false, young = false, mat = toyMaterial() } = 
     glow = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: HALO,
-        color: new THREE.Color(1, 0.13, 0.05),
+        color: new THREE.Color(1, 0.05, 0.02),
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         transparent: true
@@ -432,7 +431,7 @@ export function makeDeer({ lead = false, young = false, mat = toyMaterial() } = 
 
   /* what they wear: a red cloth with a gilt hem, a collar of bells, a bridle */
   const tk = new Toy(),
-    cloth = (x, y, z) => (Math.abs(z) > 0.29 || y < 1.13 ? 0xd9a441 : (Math.round(x * 9) + Math.round(z * 9)) % 4 === 0 ? 0xe0c07a : 0x9c1c20);
+    cloth = (x, y, z) => (Math.abs(z + 0.05) > 0.3 || Math.abs(x) > 0.36 ? 0xd9a441 : 0x961a1f);
   tk.add(saddleCloth(), cloth, [0.8, 0, 0, 0.5]);
   tk.add(ring(0.05), 0x8e1a1e, PAINT, 0, 1.1, 0.0, 0.4, 0.4, 1.1, 0, 0, 0);
   tk.add(ring(0.2), 0xb0262a, CLOTH, 0, 1.33, 0.49, 0.235, 0.25, 0.26, -0.98 + Math.PI / 2 - 0.55);
@@ -499,13 +498,13 @@ const LEG = (() => {
 function saddleCloth() {
   const p = [],
     ix = [],
-    N = 16,
-    M = 8;
+    N = 28,
+    M = 16;
   for (let i = 0; i <= N; i++)
     for (let j = 0; j <= M; j++) {
       const a = (i / N - 0.5) * 2.5,
         z = (j / M - 0.5) * 0.66 - 0.05,
-        q = 1 + 0.02 * Math.sin(j * 1.9 + i);
+        q = 1 + 0.012 * Math.sin(j * 0.9 + i * 0.6);
       p.push(Math.sin(a) * 0.415 * q, 1.06 + Math.cos(a) * 0.405 * q, z);
       if (i < N && j < M) {
         const k = i * (M + 1) + j;
@@ -598,11 +597,11 @@ export const SLEIGH = (() => {
   for (const z of [-1.25, 0.95]) t.add(G.cylL, 0x6a3a22, [0.5, 0, 0, 0], 0, 0.24, z, 0.035, 1.56, 0.035, 0, 0, Math.PI / 2);
   /* two benches, buttoned */
   const DEEP = 0x5e0f1e;
-  t.add(cushion(1.52, 0.2, 0.62), DEEP, VELVET, 0, 0.98, 0.42);
+  t.add(cushion(1.52, 0.2, 0.52), DEEP, VELVET, 0, 0.98, 0.36);
   t.add(cushion(1.56, 0.56, 0.16), DEEP, VELVET, 0, 1.28, 0.03, 1, 1, 1, -0.14);
   t.add(cushion(1.54, 0.22, 0.66), DEEP, VELVET, 0, 1.12, -0.8);
   t.add(cushion(1.56, 0.74, 0.18), DEEP, VELVET, 0, 1.52, -1.36, 1, 1, 1, -0.16);
-  t.add(G.box, 0x3a0c14, VELVET, 0, 0.8, 0.42, 1.6, 0.3, 0.5);
+  t.add(G.box, 0x3a0c14, VELVET, 0, 0.8, 0.3, 1.6, 0.3, 0.4);
   t.add(G.box, 0x3a0c14, VELVET, 0, 0.84, -0.82, 1.6, 0.42, 0.5);
   for (let i = 0; i < 5; i++) {
     t.add(BEAD, 0xf0c050, GILT, (i - 2) * 0.3, 1.32, 0.125, 0.026);
