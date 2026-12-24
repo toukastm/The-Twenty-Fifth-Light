@@ -8,10 +8,11 @@ import { HOUSE_ROOT, archetypes } from '../world/houses.js';
 import { CAM, P, player } from '../player/input.js';
 import { TOUR } from '../spectacle/spectacle.js';
 
+/* the round opening in walls that stand between the camera and someone indoors: x, y, depth, radius in pixels */
 const wideClip = { value: new THREE.Vector4() },
-  veil = { value: new THREE.Vector4() };
+  point = new Vec();
 export function cutout() {
-  const point = new Vec(player.x, player.y + P.baseShow + 1.04, player.z).applyMatrix4(camera.matrixWorldInverse);
+  point.set(player.x, player.y + P.baseShow + 1.04, player.z).applyMatrix4(camera.matrixWorldInverse);
   const depth = -point.z;
   point.applyMatrix4(camera.projectionMatrix);
   const W = canvas.width,

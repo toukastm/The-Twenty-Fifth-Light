@@ -30,17 +30,14 @@ export const uniforms = {
 };
 export const materialLibrary = {};
 
+/* Soot, rain streaks and settled snow. How much of each is a set of numbers per material, handed over as uniforms, so that
+   every wall in town shares one shader program; only a shuffled tile or the ground needs different code. */
 export function weathered(mat, o = {}) {
-  const shuf = o.shuffle;
-  const grime = o.grime ?? 0.35,
-    streak = o.streak ?? 0.3,
-    snow = o.snow ?? 1,
-    lo = (o.lo ?? 0.5).toFixed(3),
-    hi = (o.hi ?? 0.82).toFixed(3),
-    sc = (o.macro ?? 0.07).toFixed(4);
+  const shuf = o.shuffle,
+    age = { value: new THREE.Vector4(o.grime ?? 0.35, o.streak ?? 0.3, o.snow ?? 1, o.macro ?? 0.07) },
+    cling = { value: new THREE.Vector3(o.lo ?? 0.5, o.hi ?? 0.82, o.vary ?? 1) };
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uSnow = uniforms.uSnow;
-    sh.uniforms.uNoise = uniforms.uNoise;
+    Object.assign(sh.uniforms, { uSnow: uniforms.uSnow, uNoise: uniforms.uNoise, uAge: age, uCling: cling });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;')
       .replace(
@@ -73,19 +70,19 @@ export function weathered(mat, o = {}) {
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 vWP; varying vec3 vWN; uniform float uSnow; uniform sampler2D uNoise; float gSnow;'
+        '#include <common>\nvarying vec3 vWP; varying vec3 vWN; uniform float uSnow; uniform vec4 uAge; uniform vec3 uCling; uniform sampler2D uNoise; float gSnow;'
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         { vec3 an = abs(normalize(vWN)); vec2 q = an.x > an.z ? vWP.zy : vWP.xy; if (an.y > .75) q = vWP.xz;
-          vec4 m1 = texture2D(uNoise, q*${sc}), m2 = texture2D(uNoise, q*vec2(.31,.028)+.37), m3 = texture2D(uNoise, vWP.xz*.43 + vWP.y*.11);
+          vec4 m1 = texture2D(uNoise, q*uAge.w), m2 = texture2D(uNoise, q*vec2(.31,.028)+.37), m3 = texture2D(uNoise, vWP.xz*.43 + vWP.y*.11);
           float g = smoothstep(.35,.75, m1.r), s = smoothstep(.48,.8, m2.g)*(1.0-an.y);
-          diffuseColor.rgb *= mix(1.0, .48, g*${grime.toFixed(3)}) * mix(1.0, .5, s*${streak.toFixed(3)});
-          diffuseColor.rgb *= mix(.8, 1.12, m1.b*${(o.vary ?? 1).toFixed(2)} + ${(0.5 * (1 - (o.vary ?? 1))).toFixed(2)});
+          diffuseColor.rgb *= mix(1.0, .48, g*uAge.x) * mix(1.0, .5, s*uAge.y);
+          diffuseColor.rgb *= mix(.8, 1.12, mix(.5, m1.b, uCling.z));
           float up = normalize(vWN).y + (m3.b-.5)*.42 + (m3.r-.5)*.2;
           ${o.ground ? 'up = .62 + (texture2D(uNoise, vWP.xz*.021).r-.5)*1.1 + (texture2D(uNoise, vWP.xz*.083+.3).b-.5)*.7 + (m3.g-.5)*.3 + (1.0-texture2D(aoMap, vMapUv).r)*.75;' : ''}
-          gSnow = smoothstep(${lo}, ${hi}, up) * smoothstep(0.02,.45,uSnow) * ${snow.toFixed(2)} * (gl_FrontFacing ? 1.0 : 0.0);
+          gSnow = smoothstep(uCling.x, uCling.y, up) * smoothstep(0.02,.45,uSnow) * uAge.z * (gl_FrontFacing ? 1.0 : 0.0);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86,.9,.97), gSnow); }`
       )
       .replace(
@@ -107,7 +104,7 @@ export function weathered(mat, o = {}) {
           : '#include <normal_fragment_maps>') + '\n normal = normalize(mix(normal, nonPerturbedNormal, gSnow*.8));'
       );
   };
-  mat.customProgramCacheKey = () => 'weather' + [grime, streak, snow, lo, hi, sc, o.vary, shuf, o.ground].join();
+  mat.customProgramCacheKey = () => 'weather' + [shuf, !!o.ground].join();
   return mat;
 }
 
@@ -165,7 +162,7 @@ export function indoorPatch(m, base, key) {
         `#include <emissivemap_fragment>\n { vec3 wn = inverseTransformDirection(normal, viewMatrix); totalEmissiveRadiance += diffuseColor.rgb*vec3(1.0,.74,.5)*uIndoor*(.17+.05*wn.y+.04*wn.x+.025*wn.z); }`
       );
   };
-  m.customProgramCacheKey = () => 'indoor' + key;
+  m.customProgramCacheKey = () => 'indoor' + (base ? key : ''); // without a base the code is always the same
   return m;
 }
 const EMITTERS = new Set([
@@ -192,27 +189,36 @@ export function indoorMat(k) {
   const m = d.mat.clone();
   m.alphaToCoverage = d.mat.alphaToCoverage;
   m.allowOverride = d.mat.allowOverride;
-  return (d.indoor = indoorPatch(m, d.mat.onBeforeCompile, k + d.mat.customProgramCacheKey()));
+  return (d.indoor = indoorPatch(m, d.mat.onBeforeCompile, d.mat.customProgramCacheKey()));
 }
 
 /** light-emitting glass: uGlow (night factor) × a slow candle flicker that differs per window */
 export const windowGlow = (mat, amt, flick) => {
+  const pane = { value: new THREE.Vector2(amt, flick) };
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { uGlow: uniforms.uGlow, uTime: uniforms.uTime, uFlicker: uniforms.uFlicker });
+    Object.assign(sh.uniforms, {
+      uGlow: uniforms.uGlow,
+      uTime: uniforms.uTime,
+      uFlicker: uniforms.uFlicker,
+      uPane: pane
+    });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
         vP = floor((modelMatrix * vec4(position,1.0)).xyz*.5);`
     );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vP; uniform float uGlow,uTime,uFlicker;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vP; uniform float uGlow,uTime,uFlicker; uniform vec2 uPane;'
+      )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        { float ph = dot(vP, vec3(1.7,2.9,4.3)); float f = 1.0 + uFlicker*${flick.toFixed(3)}*(sin(uTime*2.1+ph)+.6*sin(uTime*5.3+ph*1.7)+.4*sin(uTime*11.0+ph*.6)); totalEmissiveRadiance *= uGlow*f*${amt.toFixed(2)}; }`
+        { float ph = dot(vP, vec3(1.7,2.9,4.3)); float f = 1.0 + uFlicker*uPane.y*(sin(uTime*2.1+ph)+.6*sin(uTime*5.3+ph*1.7)+.4*sin(uTime*11.0+ph*.6)); totalEmissiveRadiance *= uGlow*f*uPane.x; }`
       );
   };
-  mat.customProgramCacheKey = () => 'glow' + amt + flick;
+  mat.customProgramCacheKey = () => 'glow';
   return mat;
 };
 
