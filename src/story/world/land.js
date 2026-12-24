@@ -28,6 +28,9 @@ const COVER = [
   [0.12, 0.35]
 ];
 
+/* borders and coasts wander; nobody drew them with a ruler */
+const wander = (x, z) => x + 130 * (n3(x * 0.012 + 4, z * 0.017) - 0.5);
+
 /** the shape of the country. `near(x, z)` is 0 beside a house and 1 in the open */
 export function makeGround({ lands, landOf, near, W: width, DZ }) {
   const edge = i => (lands[i].x1 + lands[i + 1].x0) / 2;
@@ -65,18 +68,19 @@ export function makeGround({ lands, landOf, near, W: width, DZ }) {
     return m * (n * 7 + f * 2) + smooth(0.02, 0.12, n) * smooth(185, 250, az) * 34;
   }
   return (x, z) => {
-    const l = landOf(x),
+    const bx = wander(x, z),
+      l = landOf(bx),
       m = near(x, z),
       n = n3(x * 0.012, z * 0.012) - 0.5,
       f = n3(x * 0.045 + 9, z * 0.045) - 0.5,
       flat = Math.max(0, Math.abs(z) - DZ),
       /* the hills do not begin along a line */
-      az = flat + smooth(150, 200, flat) * 150 * (n3(x * 0.0085 + (z < 0 ? 31 : 0), 4.4) - 0.55);
+      az = flat + smooth(80, 170, flat) * 170 * (n3(x * 0.0125 + (z < 0 ? 31 : 0), 4.4) - 0.56);
     let h = shape(lands[l].type, x, z, az, m, n, f);
     /* one land runs into the next */
     for (const o of [l - 1, l + 1])
       if (lands[o]) {
-        const q = clamp(0.5 - Math.abs(x - edge(Math.min(l, o))) / 52, 0, 0.5);
+        const q = clamp(0.5 - Math.abs(bx - edge(Math.min(l, o))) / 52, 0, 0.5);
         if (q > 0) h = lerp(h, shape(lands[o].type, x, z, az, m, n, f), q);
       }
     const c = shore(x, z);
@@ -111,6 +115,7 @@ const LAND = () =>
         vec2 l = lampAt(vP.xz)*step(0.0,uv.x)*step(uv.x,1.0)*step(0.0,uv.y)*step(uv.y,1.0);
         /* lamplight comes in low from the walls, so every hollow in the snow shows in it */
         float low = clamp(.8+1.6*(g.x+g.y)+.5*(b.x-.5),.3,1.5); vec3 la = mix(alb, vec3(.62,.60,.62), uHigh*.72); /* from high up every street shines alike, whatever it is made of */
+        c *= 1.0-.8*uHigh*min(1.0,l.r+l.g*1.5);
         c += la*uLampC*(l.r*l.r*1.5+l.r*.42)*low+la*uLampC*vec3(1.0,.86,.9)*l.g*l.g*mix(.24,.5,uHigh);
         vec3 D = uDoor.xyz-vP; float r2 = dot(D,D); c += alb*vec3(1.0,.52,.19)*uDoor.w*max(dot(N,normalize(D))*.8+.2,0.0)/(1.0+r2*.24)*smoothstep(400.0,60.0,r2);
         gl_FragColor = vec4(haze(c,vP),1.0); ${OUT_GLSL} }`
@@ -137,8 +142,7 @@ export function buildLand(scene, map) {
       z = P.getZ(i),
       y = ground(x, z);
     P.setY(i, y);
-    /* the border wanders, it was not drawn with a ruler */
-    const bx = x + 46 * (n3(x * 0.017 + 4, z * 0.017) - 0.5) * 2,
+    const bx = wander(x, z),
       l = landOf(bx),
       t = lands[l].type,
       k = clamp(n3(x * 0.03, z * 0.03) * 1.6 - 0.3, 0, 1);

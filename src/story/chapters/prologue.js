@@ -374,6 +374,7 @@ export function placeSleigh() {
   for (const d of SLEIGH.team) d.g.visible = false;
   SLEIGH.drv.root.visible = false;
   SLEIGH.reins.visible = false;
+  SLEIGH.load.visible = false; // nothing in it yet, not even a sack
   for (const l of SLEIGH.lamps) l.visible = false;
   if (!SLEIGH.snow) {
     SLEIGH.snow = prop(

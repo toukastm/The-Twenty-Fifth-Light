@@ -140,8 +140,10 @@ const HOUSE = [
       b.add(G.box, s * L * 0.5, 3.2, 0, 0.3, 3.6, 5.2, 0xdad9d0);
       b.add(G.cylL, s * (L / 2 - 0.2), 2, 2.9, 0.16, 4, 0.16, 0x7a2f28);
     }
-    for (let x = -L / 2 + 0.4; x < L / 2; x += 1.1) b.add(G.box, x, 4.95, 0, 0.16, 1.75, 5.7, 0x353b48, { rx: 0 });
     b.add(ROOF, 0, 4.42, 0, L + 0.5, 1.72, 5.2, 0xdce4f2);
+    /* rows of round tiles showing through the snow */
+    for (let x = -L / 2; x <= L / 2 + 0.01; x += L / 6)
+      for (const s of [-1, 1]) b.add(G.box, x, 5.08, s * 1.72, 0.2, 0.2, 3.9, 0x353b48, { rx: s * 0.54 });
     b.add(G.box, 0, 6.12, 0, L + 1.2, 0.3, 0.44, 0x2a2f3a);
     for (const x of [-2, 2]) win(b, x, 2, 2.56, 1.4, 1.7, 0, 0xffbd70, 0x5a3a2c, 1.35);
     b.add(G.box, 0, 1.75, 2.54, 1.4, 2.3, 0.1, 0x6a2f28);

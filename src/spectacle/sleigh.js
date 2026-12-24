@@ -223,19 +223,19 @@ function loft(rings, seg = 16, steps = 4, up = [0, 1, 0]) {
   return g.toNonIndexed();
 }
 /* a round, tapering twig through some points */
-const twig = (pts, r0, r1, seg = 7, up = [0, 0, 1]) =>
+const twig = (pts, r0, r1, seg = 6, up = [0, 0, 1]) =>
   loft(
     pts.map((q, i) => {
       const r = lerp(r0, r1, i / (pts.length - 1));
       return [...q, r, r];
     }),
     seg,
-    4,
+    3,
     up
   );
 /* a stuffed box: flat in the middle, round at every edge */
-function cushion(w, h, d, round = 0.42) {
-  const g = new THREE.BoxGeometry(2, 2, 2, 8, 8, 8),
+function cushion(w, h, d, round = 0.42, n = 7) {
+  const g = new THREE.BoxGeometry(2, 2, 2, n, n, n),
     P = g.attributes.position;
   for (let i = 0; i < P.count; i++) {
     _p.fromBufferAttribute(P, i);
@@ -246,9 +246,9 @@ function cushion(w, h, d, round = 0.42) {
   g.computeVertexNormals();
   return NI(g);
 }
-const BALL = NI(new THREE.SphereGeometry(1, 18, 14)),
-  BEAD = NI(new THREE.SphereGeometry(1, 10, 8)),
-  ring = (tube, arc = TAU) => NI(new THREE.TorusGeometry(1, tube, 8, 22, arc));
+const BALL = NI(new THREE.SphereGeometry(1, 16, 11)),
+  BEAD = NI(new THREE.SphereGeometry(1, 9, 6)),
+  ring = (tube, arc = TAU) => NI(new THREE.TorusGeometry(1, tube, 6, 20, arc));
 
 /* ---------- a reindeer ----------
    `young` is the fawn: a big head on a small neck, long lashes, buds where the antlers will be, last summer's spots still on
@@ -267,8 +267,8 @@ const HALO = canvasTex(64, 64, g => {
 /** how bright the nose is; the halo is only the breath of light around it. k: 1 at rest */
 export function noseGlow(d, k, fade = 1) {
   d.nose.material.emissiveIntensity = 0.6 * k;
-  d.glow.material.opacity = 0.55 * k * fade;
-  d.glow.scale.setScalar(0.34 + 0.1 * k);
+  d.glow.material.opacity = 0.5 * k * fade;
+  d.glow.scale.setScalar(0.42 + 0.2 * k);
 }
 export function makeDeer({ lead = false, young = false, mat = toyMaterial() } = {}) {
   const g = new THREE.Group(),
@@ -437,7 +437,7 @@ export function makeDeer({ lead = false, young = false, mat = toyMaterial() } = 
   tk.add(ring(0.2), 0xb0262a, CLOTH, 0, 1.33, 0.49, 0.235, 0.25, 0.26, -0.98 + Math.PI / 2 - 0.55);
   for (let i = 0; i < 7; i++) {
     const a = (i - 3) * 0.44;
-    tk.add(BALL, 0xf0c050, GILT, Math.sin(a) * 0.27, 1.27 - Math.cos(a) * 0.06, 0.5 + Math.cos(a) * 0.22, 0.05);
+    tk.add(BEAD, 0xf0c050, GILT, Math.sin(a) * 0.27, 1.27 - Math.cos(a) * 0.06, 0.5 + Math.cos(a) * 0.22, 0.05);
   }
   for (const s of [-1, 1]) tk.add(twig([[s * 0.36, 1.1, 0.1], [s * 0.42, 1.06, -0.4], [s * 0.34, 1.05, -0.9]], 0.018, 0.018, 6, [0, 1, 0]), 0x5a2a1c, PAINT);
   const harness = tk.mesh(mat);
@@ -491,7 +491,7 @@ const LEG = (() => {
     (x, y) => blendHex(COAT.dark, COAT.sock, -y * 5 - 0.7),
     FUR
   );
-  for (const x of [-0.034, 0.034]) s.add(cushion(0.068, 0.1, 0.15), 0x2a1c18, [0.35, 0, 0, 0], x, -0.42, 0.03);
+  for (const x of [-0.034, 0.034]) s.add(cushion(0.068, 0.1, 0.15, 0.42, 2), 0x2a1c18, [0.35, 0, 0, 0], x, -0.42, 0.03);
   return { fore: upper(0.92), hind: upper(1.12), shin: s.mesh() };
 })();
 /* a cloth laid over the back */
@@ -608,7 +608,7 @@ export const SLEIGH = (() => {
     for (const y of [1.44, 1.66]) t.add(BEAD, 0xf0c050, GILT, (i - 2) * 0.3, y, -1.27 - (y - 1.44) * 0.16, 0.026);
   }
   /* a thick rug of white fur over the edge of the dash */
-  for (let i = 0; i < 15; i++) t.add(BALL, 0xf0ece4, FUR, (i / 14 - 0.5) * 1.72, 1.6 + 0.015 * (i % 2), 1.5, 0.085, 0.075, 0.095);
+  for (let i = 0; i < 15; i++) t.add(BEAD, 0xf0ece4, FUR, (i / 14 - 0.5) * 1.72, 1.6 + 0.015 * (i % 2), 1.5, 0.085, 0.075, 0.095);
   t.add(BALL, 0xf0c050, GILT, 0, 1.72, 1.56, 0.08);
   /* a spruce garland along the back, with berries */
   for (let i = 0; i < 13; i++) {
@@ -622,7 +622,6 @@ export const SLEIGH = (() => {
     const x = s * 0.98;
     tube([[s * 0.92, 1.3, 1.6], [x + s * 0.06, 1.42, 1.72], [x, 1.62, 1.7]], 0.02);
     t.add(G.cylL, 0xe6b455, GILT, x, 1.66, 1.7, 0.09, 0.04, 0.09);
-    t.add(G.cylL, 0xffc870, [0.4, 0, 3.4, 0], x, 1.79, 1.7, 0.062, 0.2, 0.062);
     for (let i = 0; i < 4; i++) t.add(G.cylL, 0xe6b455, GILT, x + Math.cos((i * TAU) / 4) * 0.075, 1.79, 1.7 + Math.sin((i * TAU) / 4) * 0.075, 0.01, 0.22, 0.01);
     t.add(G.coneL, 0xe6b455, GILT, x, 1.95, 1.7, 0.12, 0.12, 0.12);
     t.add(BEAD, 0xe6b455, GILT, x, 2.03, 1.7, 0.028);
@@ -666,11 +665,14 @@ export const SLEIGH = (() => {
         opacity: 0.5
       })
     );
-    q.position.set(s * 0.98, 1.79, 1.7);
     q.scale.setScalar(1.1);
-    root.add(q);
+    /* flame and halo go out together, and leave an empty lantern */
+    const lamp = new Toy().add(G.cylL, 0xffc870, [0.4, 0, 3.4, 0], 0, 0, 0, 0.062, 0.2, 0.062).mesh(toy);
+    lamp.position.set(s * 0.98, 1.79, 1.7);
+    lamp.add(q);
+    root.add(lamp);
     mats.push(q.material);
-    lamps.push(q);
+    lamps.push(lamp);
   }
 
   /* two pairs, and in front of them the fawn that lights the way */
