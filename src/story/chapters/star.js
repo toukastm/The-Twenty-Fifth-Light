@@ -152,7 +152,7 @@ async function ascend() {
   hold();
   setGoal('');
   await walkTo(0, 8.2, 2.4, Math.PI);
-  shot(new Vec(5.4, 2.1, 12.6), new Vec(0, 2.1, 6.4), 1.8);
+  shot(new Vec(2.4, 1.75, 12.5), new Vec(0, 2, 7.2), 1.8);
   GL.at = new Vec(0.1, 1.95, 7.5);
   await wait(1.2);
   await say('glim', '树顶上缺的那颗星星。……好像就是我。', 'The star that’s missing from the tree. …I think it’s me.');
@@ -177,7 +177,8 @@ async function ascend() {
         [1, 0.86, 0.5]
       );
   });
-  await wait(0.9);
+  shot(new Vec(1.5, 0.46, 10.1), new Vec(0, 0.44, 8.1), 1.1, { sway: 0.012 });
+  await wait(1.1);
   await say('glim', '你低头看看。你的脚，早就不沾雪了。', 'Look down. Your feet left the snow a moment ago.');
   music('s-hope');
   let u = 0,

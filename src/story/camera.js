@@ -141,13 +141,13 @@ export function twoShot(a, b, o = {}) {
   };
 }
 
-/* over one shoulder, into the other face: for the moment somebody says what they came to say */
+/* one face, seen from beside the listener, who is out of the picture: for the moment somebody says what they came to say */
 export function closeShot(who, other, o = {}) {
   const a = Math.atan2(other.x - who.x, other.z - who.z),
     narrow = innerWidth < innerHeight,
-    d = (o.d || 2.7) * (narrow ? 1.3 : 1);
+    d = (o.d || 2.5) * (narrow ? 1.3 : 1);
   let best = null;
-  for (const s of [0.5, -0.5, 0.75, -0.75, 1, -1]) {
+  for (const s of [0.9, -0.9, 0.75, -0.75, 1.1, -1.1]) {
     const ux = Math.sin(a + s),
       uz = Math.cos(a + s),
       r = room(who.x, who.z, ux, uz, d, 1.5);

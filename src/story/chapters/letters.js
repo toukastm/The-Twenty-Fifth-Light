@@ -212,6 +212,7 @@ async function giveLetter(n) {
   /* they stop for you: a walker stands still, a skater glides to a halt */
   const was = { role: n.role, baseYaw: n.baseYaw };
   n.role = 'static';
+  n.staged = true; // part of the picture, so the camera does not clear them out of it
   n.c.speed = 0;
   n.c.pose = null;
   if (P.house) {
@@ -222,6 +223,7 @@ async function giveLetter(n) {
   } else converse(n, 0.9);
   const done = () => {
     n.role = was.role;
+    n.staged = false;
     n.baseYaw = was.baseYaw;
     n.c.pose = n.pose || null;
     n.focusT = 0.6;
