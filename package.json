@@ -1,0 +1,34 @@
+{
+  "name": "the-twenty-fifth-light",
+  "version": "3.0.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "description": "第二十五盏灯 · a playable, fully procedural 3D Christmas story in the browser",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:card": "vite build --mode card",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "format": "prettier --write \"src/**/*.{js,css}\" \"tests/**/*.{js,mjs}\" \"tools/**/*.mjs\"",
+    "test": "node --test tests/unit/*.test.js",
+    "test:e2e": "node tests/e2e/world.mjs && node tests/e2e/playthrough.mjs",
+    "test:card": "npm run build:card && node tests/e2e/card.mjs",
+    "test:size": "node tests/bundle-size.mjs",
+    "lab": "node tools/lab/lab.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "vite": "^8.4.5",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
