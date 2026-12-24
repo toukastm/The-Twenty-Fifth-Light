@@ -23,7 +23,8 @@ export const CULL = {
     this.cx = cx;
     this.cz = cz;
     for (const it of this.items) {
-      const on = !it.hold && !it.lod && Math.hypot(it.x - cx, it.z - cz) - it.r < it.far;
+      // what is shown stays shown a little farther out, so a swaying camera on the limit cannot make it blink
+      const on = !it.hold && Math.hypot(it.x - cx, it.z - cz) - it.r < it.far + (it.on ? 3 : 0);
       if (on !== it.on || force) {
         it.on = on;
         it.obj.visible = on;
