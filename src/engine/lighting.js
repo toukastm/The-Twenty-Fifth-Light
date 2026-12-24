@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ChristmasAssets, ChristmasAnimals } from '../assets/index.js';
+import { dismissHelpers, give } from '../assets/workshop/foreman.js';
 import { late } from '../core/late.js';
 import { live } from '../core/live.js';
 import { $, IS_SMALL, damp, hyp } from '../core/kit.js';
@@ -27,7 +28,10 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 commitSize();
 await stage(1, '冬夜初雪 · Winter light');
-await A.prepare(renderer, (s, k) => progress(2 + 32 * k, '绘制纹理 · ' + s));
+const painted = A.prepare(renderer, (s, k) => progress(2 + 32 * k, '绘制纹理 · ' + s));
+/* the animals are drawn beside the page while it builds the town, and are ready long before anybody walks a dog */
+export const combed = Zoo.order([...Zoo.DOG_BREEDS, ...Zoo.CAT_BREEDS], 'high', give).then(dismissHelpers);
+await painted;
 const look = A.applySkyPreset('night', { snow: 0.92, phase: 0.86, cloud: 0.32, wet: 0.58, wind: 0.6, twinkle: 0.94 });
 export const sky = A.createWinterSky(1140);
 scene.add(sky);

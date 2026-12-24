@@ -762,7 +762,7 @@ class VertexAccumulator {
     return g;
   }
 }
-export const scratchColor = new THREE.Color();
+export const scratchColor = /* @__PURE__ */ new THREE.Color();
 const colorCache = new Map();
 export const toLinearRgb = c => {
   if (c === undefined) return [1, 1, 1];

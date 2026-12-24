@@ -10,7 +10,7 @@ import './materials/nature.js';
 import './materials/street.js';
 import './materials/cathedral.js';
 import './materials/decor.js';
-import './textures/interior.js';
+import './materials/interior.js';
 import './materials/cathedral-interior.js';
 import './core/runtime.js';
 import './core/api.js';

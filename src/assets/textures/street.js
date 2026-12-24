@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { TAU, clamp, fbm3, hash2, lerp, noise3, phoneScreen, rng, smooth } from '../core/geometry.js';
 import { makeCanvas, mixTexel, noiseFields, sampleNoise, setTexel, surface, texOf, textures } from './masonry.js';
 import { atlasFrom, painter, strokes } from './nature.js';
@@ -304,5 +303,5 @@ export function texMoon() {
     }
   g.putImageData(im, 0, 0);
   textures.moon = { map: texOf(c) };
-  textures.moon.map.wrapS = textures.moon.map.wrapT = THREE.ClampToEdgeWrapping;
+  textures.moon.map.clamp = true;
 }

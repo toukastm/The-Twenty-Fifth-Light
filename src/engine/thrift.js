@@ -119,24 +119,30 @@ scene.traverse(o => {
 });
 
 /* ---------- pictures ---------- */
+/* A phone never sees the finest step of a big picture. Needles and paving are painted to its measure in the first place */
+const PHONE = IS_SMALL && IS_TOUCH,
+  FITTED = new Set(['needles', 'foliage', 'greens', 'twigs', 'fan', 'fanPlaza', 'setts']);
+const painted = image => image instanceof HTMLCanvasElement || image instanceof ImageData;
+const empty = image => {
+  if (image instanceof HTMLCanvasElement) image.width = image.height = 0;
+};
 export const pictures = new Set();
 const waiting = new Map(); // how many textures still have to send the same picture
 export function thinPictures(root) {
   root.traverse(o => {
     for (const m of [].concat(o.material || []))
       for (const v of [...Object.values(m), ...Object.values(m.uniforms || {}).map(u => u?.value)]) {
-        if (!v?.isTexture || pictures.has(v) || !(v.image instanceof HTMLCanvasElement) || v.userData.redrawn) continue;
+        if (!v?.isTexture || pictures.has(v) || !painted(v.image) || v.userData.redrawn) continue;
         pictures.add(v);
         const s = v.source;
         waiting.set(s, (waiting.get(s) || 0) + 1);
-        // a phone never sees the finest step of a big picture
-        if (IS_SMALL && IS_TOUCH && v.image.width >= 1024) s.data = halved(v.image);
+        if (PHONE && v.image.width >= 1024 && !FITTED.has(m.name)) s.data = halved(v.image);
         v.onUpdate = () => {
           v.onUpdate = null;
           waiting.set(s, waiting.get(s) - 1);
           if (waiting.get(s)) return;
           const { width, height } = s.data;
-          s.data.width = s.data.height = 0;
+          empty(s.data);
           s.data = { width, height };
         };
       }
@@ -147,9 +153,16 @@ function halved(from) {
   c.width = from.width / 2;
   c.height = from.height / 2;
   const g = c.getContext('2d');
+  let source = from;
+  if (from instanceof ImageData) {
+    source = document.createElement('canvas');
+    source.width = from.width;
+    source.height = from.height;
+    source.getContext('2d').putImageData(from, 0, 0);
+  }
   g.imageSmoothingQuality = 'high';
-  g.drawImage(from, 0, 0, c.width, c.height);
-  from.width = from.height = 0;
+  g.drawImage(source, 0, 0, c.width, c.height);
+  empty(source);
   return c;
 }
 thinPictures(scene);

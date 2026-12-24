@@ -1,6 +1,6 @@
 import { TAU, clamp, hash2, lerp, rng, smooth } from '../core/geometry.js';
 import { makeCanvas, mixTexel, noiseFields, sampleNoise, setTexel, surface, texOf, textures } from './masonry.js';
-const { PI, sin, cos, min, floor } = Math;
+const { PI, sin, cos, abs, min, max, floor } = Math;
 
 /* ---------- Procedural textures: limestone, carving, stained glass ---------- */
 
@@ -275,4 +275,30 @@ export function texStained() {
   dot(0, 0, 36, GLASS.white[1], 5);
   for (let i = 0; i < 6; i++) dot((i * TAU) / 6, 20, 8, GLASS.gold[1], 2);
   textures.rose = { map: texOf(day(o, S, S), true), emissiveMap: texOf(o, true) };
+}
+
+/** polished limestone & slate pavement, 2.4 m tile: lozenges inside a slate border, centuries of foot polish */
+export function texPave() {
+  surface('pave', 1024, 5, (x, y, o) => {
+    const u = (x / 1024) * 4,
+      v = (y / 1024) * 4,
+      i = floor(u),
+      j = floor(v),
+      a = u - i - 0.5,
+      b = v - j - 0.5,
+      d = abs(a) + abs(b),
+      e = 0.5 - max(abs(a), abs(b)),
+      n = sampleNoise(noiseFields.soft, x, y),
+      g = sampleNoise(noiseFields.fine, x, y),
+      vein = smooth(0.04, 0.0, abs(sampleNoise(noiseFields.mid, x * 0.7, y * 0.7 + n * 40) - 0.5)),
+      in1 = d < 0.36,
+      joint = min(e, abs(d - 0.36) * 0.72) < 0.009;
+    if (in1) setTexel(o, (i + j) & 1 ? [92, 88, 92] : [112, 70, 58], 0.82 + hash2(i, j) * 0.2 + (n - 0.5) * 0.3);
+    else setTexel(o, [206, 194, 172], 0.84 + hash2(i + (a > 0 ? 7 : 0), j + (b > 0 ? 9 : 0)) * 0.16 + (n - 0.5) * 0.16);
+    mixTexel(o, [232, 224, 208], vein * 0.35);
+    if (joint) setTexel(o, [96, 86, 74]);
+    o.h = joint ? 0 : 0.55 + (n - 0.5) * 0.16 + g * 0.05;
+    o.q = joint ? 0.9 : 0.2 + n * 0.24;
+    o.ao = joint ? 0.6 : 1;
+  });
 }

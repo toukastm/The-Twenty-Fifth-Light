@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { textures } from '../textures/masonry.js';
-import { texFan, texGranite, texMoon, texSetts, texTwigs } from '../textures/street.js';
 import { GLINT_GLSL, materialLibrary, pbrMaterial, standardMaterial, uniforms, weathered } from './building.js';
 import { emitter, foliageMat } from './nature.js';
 
@@ -163,10 +162,3 @@ export function makeStreetMaterials() {
     { cast: false, receive: false, order: 9, noAO: true }
   );
 }
-export const STREET_TEXTURE_JOBS = [
-  ['Frosting twigs', texTwigs],
-  ['Laying fan setts', texFan],
-  ['Laying staggered setts', texSetts],
-  ['Quarrying granite', texGranite],
-  ['Cratering the moon', texMoon]
-];
