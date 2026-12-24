@@ -24,8 +24,13 @@ function cardPatch(m, rim) {
       .replace('#include <common>', '#include <common>\nuniform vec3 uRim,uKeyD,uKeyC;')
       .replace(
         '#include <dithering_fragment>',
-        `float rimF=pow(1.-clamp(abs(dot(normalize(normal),normalize(vViewPosition))),0.,1.),2.6);gl_FragColor.rgb+=uRim*rimF*${rim.toFixed(2)};
-         gl_FragColor.rgb+=diffuseColor.rgb*uKeyC*max(dot(normalize(normal),uKeyD),0.);
+        `/* tuned as display colour; in the light buffer the same numbers would be far too strong */
+         float lay=1.;
+         #ifndef TONE_MAPPING
+         lay=.4;
+         #endif
+         float rimF=pow(1.-clamp(abs(dot(normalize(normal),normalize(vViewPosition))),0.,1.),2.6);gl_FragColor.rgb+=uRim*rimF*lay*${rim.toFixed(2)};
+         gl_FragColor.rgb+=diffuseColor.rgb*uKeyC*lay*max(dot(normalize(normal),uKeyD),0.);
          #include <dithering_fragment>`
       );
   };

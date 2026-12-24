@@ -10,6 +10,12 @@
      node tools/lab/lab.mjs log    --port 9500                    console errors since the last load
      node tools/lab/lab.mjs down   --port 9500
 
+   shot, tour and eval draw through the full pipeline (src/engine/post) at tier 0, although a software renderer would
+   normally get the direct path: window.__TEST = 'lab' overrides that check. To see what others see, add
+     --tier 0|1|2   the pipeline as a medium or weak graphics card runs it
+     --direct       no pipeline: what a machine without half-float buffers, or with software rendering, gets
+   Switching to --direct and back recompiles every visible material, so the first picture after it is slow.
+
    Rendering is software-only here and uses every core, so all commands take turns through one machine-wide lock. A loaded
    town also takes about 2.7 GB, so at most four stay open across all checkouts: opening a fifth closes the one that has
    been idle longest, and a command sent to a closed lab reopens it first (page state from earlier evals is then gone).
@@ -231,12 +237,18 @@ async function ready(page) {
   });
   console.log('ready in', ((Date.now() - t) / 1000).toFixed(1) + 's');
 }
+/* each look at the town says how it wants it drawn; the choice does not outlive the command */
+const drawAs = page => page.evaluate(direct => window.__T.postPath(!direct), !!flags.direct);
 async function save(page, name) {
   mkdirSync(path.join(LAB, 'shots'), { recursive: true });
-  const url = await page.evaluate(() => {
-    window.__T.late.storyRender();
-    return document.getElementById('c').toDataURL('image/jpeg', 0.92);
-  });
+  const url = await page.evaluate(
+    tier => {
+      if (tier !== null) window.__T.perf.tier = tier;
+      window.__T.late.storyRender();
+      return document.getElementById('c').toDataURL('image/jpeg', 0.92);
+    },
+    flags.tier === undefined ? null : Number(flags.tier)
+  );
   const file = path.join(LAB, 'shots', name + '.jpg');
   writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'));
   return file;
@@ -271,6 +283,7 @@ else {
     const tag = args[0] || 'tour';
     await lock();
     const page = await connect();
+    await drawAs(page);
     const files = [];
     const stats = {};
     for (const [name, [p, l]] of Object.entries(VIEWS)) {
@@ -287,6 +300,7 @@ else {
   } else if (command === 'shot') {
     await lock();
     const page = await connect();
+    await drawAs(page);
     const v = s => s.split(',').map(Number);
     if (flags.mood)
       await page.evaluate(m => {
@@ -303,6 +317,7 @@ else {
     const file = pathToFileURL(path.resolve(args[0])).href;
     await lock();
     const page = await connect();
+    await drawAs(page);
     const out = await (
       await import(file)
     ).default({ page, args: args.slice(1), save: n => save(page, n), view: (p, l, o) => view(page, p, l, o) });

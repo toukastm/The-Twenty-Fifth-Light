@@ -230,5 +230,6 @@ export function roomView(h, who, seat, y, more = []) {
 }
 /* reached from modules that load before this one */
 provide({
+  SC,
   storyCam
 });
