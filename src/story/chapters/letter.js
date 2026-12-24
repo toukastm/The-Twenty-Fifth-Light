@@ -11,19 +11,21 @@ import { sparkle } from '../../fx/particles.js';
 import { cardBus, cel, chime, ok, wishSound } from '../../audio/sound.js';
 import { NOTE } from '../../audio/music.js';
 import { toast, updateHUD } from '../../ui/hud.js';
+import { layer } from '../../ui/layers.js';
 import { SANTA } from '../../spectacle/route.js';
 import { SLEIGH } from '../../spectacle/sleigh.js';
 import { TOUR } from '../../spectacle/spectacle.js';
 import { STORY, esc, until, wait } from '../clock.js';
-import { shot, twoShot } from '../camera.js';
-import { bars, cap, choose, fade, fadeEl, ffEl, hold, release, say } from '../dialogue.js';
+import { shot } from '../camera.js';
+import { bars, cap, choose, fade, fadeEl, hold, release, say, skipUI } from '../dialogue.js';
 import { setGoal, spot, unspot } from '../goals.js';
-import { putPlayer } from '../blocking.js';
+import { converse, putPlayer } from '../blocking.js';
 import { save } from '../save.js';
 import { NOTES, WISHES } from '../script-lines.js';
 import { music } from '../score.js';
 import { GL } from '../glim.js';
-import { CAST } from '../cast.js';
+import { CAST, castHome } from '../cast.js';
+import { atBook, bookMake, bookShot } from './prologue.js';
 import { HOLDING, holdEl, holdUI } from './star.js';
 import { WORLD } from './flight.js';
 
@@ -212,9 +214,7 @@ export async function lastGift(from = 'lit') {
     await fade(0, 1.6);
   }
   bars(false);
-  ffEl.hidden = true;
-  STORY.fast = false;
-  ffEl.classList.remove('on');
+  skipUI(false);
   if (from !== 'reading') {
     save('envelope');
     const e = $('#envelope');
@@ -271,8 +271,7 @@ function letterHTML() {
     own = String(L.own || ''),
     b = (L.bless || []).map(i => WISHES.find(w => w.id === i)).filter(Boolean),
     p = [],
-    add = (zh, en, c = '') =>
-      p.push('<p class="zh kai ' + c + '">' + zh + '</p><p class="en ' + c + '">' + en + '</p>');
+    add = (zh, en, c = '') => p.push('<p class="zh ' + c + '">' + zh + '</p><p class="en ' + c + '">' + en + '</p>');
   add(
     '如果可以为一个人造一个宇宙，只是为了说一声圣诞快乐，它该是什么样子？',
     'If you could make a whole universe for one person, just to say Merry Christmas, what would it be like?'
@@ -304,7 +303,7 @@ function letterHTML() {
       'You wrote a line for the whole world. The card has kept those words for you:',
       'pre'
     );
-    p.push('<p class="zh kai own">' + esc(own) + '</p>');
+    p.push('<p class="zh own">' + esc(own) + '</p>');
   }
   if (L.laughed > 4)
     add(
@@ -313,7 +312,7 @@ function letterHTML() {
     );
   if (MEMORY_ZH.trim() || MEMORY_EN.trim())
     p.push(
-      (MEMORY_ZH.trim() ? '<p class="zh kai own">' + esc(MEMORY_ZH.trim()) + '</p>' : '') +
+      (MEMORY_ZH.trim() ? '<p class="zh own">' + esc(MEMORY_ZH.trim()) + '</p>' : '') +
         (MEMORY_EN.trim() ? '<p class="en own">' + esc(MEMORY_EN.trim()) + '</p>' : '')
     );
   if (n >= NOTES.length)
@@ -347,24 +346,25 @@ function letterHTML() {
       'P.S. Since then, ' + q + ' more ' + (q > 1 ? 'people have' : 'person has') + ' laughed because of you.'
     ]);
   return (
-    '<h2 class="kai">' +
+    '<h2>' +
     esc(WHO_NAME()) +
     '：</h2>' +
     p.join('') +
-    '<p class="zh kai big">圣诞快乐。</p><p class="en">Merry Christmas.</p>' +
-    (SENDER.trim() ? '<p class="sign kai">' + esc(SENDER.trim()) + '</p>' : '') +
+    '<p class="zh big">圣诞快乐。</p><p class="en">Merry Christmas.</p>' +
+    (SENDER.trim() ? '<p class="sign">' + esc(SENDER.trim()) + '</p>' : '') +
     (ps.length
       ? '<div class="ps">' +
-        ps.map(([z, e]) => '<p class="zh kai">' + z + '</p><p class="en">' + e + '</p>').join('') +
+        ps.map(([z, e]) => '<p class="zh">' + z + '</p><p class="en">' + e + '</p>').join('') +
         '</div>'
       : '')
   );
 }
 const letter2 = $('#letter2');
+layer(letter2, { z: 26, read: true, close: () => letter2.querySelector('button').click() });
 export function openLetter(first) {
   const made = !STORY.letter;
   letter2.innerHTML =
-    '<div class="paper">' +
+    '<div class="paper" tabindex="-1">' +
     letterHTML() +
     '<button type="button">' +
     (first ? '回到小镇 · Back to the town' : '收好 · Put it away') +
@@ -487,20 +487,22 @@ export function wishStep() {
     lastWish();
 }
 /* page one of the guest book: the first entry is older than the town, and tonight's line is signed by whoever is playing */
+const guestEl = $('#guest');
+layer(guestEl, { z: 26 }); // the pen is in your hand: it is signed before it is closed
 async function guestPage() {
-  const el = $('#guest'),
+  const el = guestEl,
     d = new Date(),
     zh = d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日',
     en = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   let done = false;
   el.innerHTML =
-    '<div class="paper"><h3 class="kai">来客登记簿<small>Guest Book · 1</small></h3><dl class="kai"><dt>姓名<small>Name</small></dt><dd class="nm">' +
+    '<div class="paper"><h3>来客登记簿<small>Guest Book · 1</small></h3><dl><dt>姓名<small>Name</small></dt><dd class="nm">' +
     esc(WHO_NAME()) +
-    '</dd><dt>什么时候来<small>Arriving</small></dt><dd>还没来。先把位置留着。<small>Not here yet. Keeping the place.</small></dd><dt>为什么来<small>Reason for visit</small></dt><dd>来收一份礼物。<small>To be given something.</small></dd></dl><div class="line"><span class="kai">' +
+    '</dd><dt>什么时候来<small>Arriving</small></dt><dd>还没来。先把位置留着。<small>Not here yet. Keeping the place.</small></dd><dt>为什么来<small>Reason for visit</small></dt><dd>来收一份礼物。<small>To be given something.</small></dd></dl><div class="line"><span>' +
     zh +
     '<small>' +
     en +
-    '</small></span><b class="kai">来了。<small>Here.</small></b></div><button type="button">签在今天 · Sign for today</button></div>';
+    '</small></span><b>来了。<small>Here.</small></b></div><button type="button">签在今天 · Sign for today</button></div>';
   el.hidden = false;
   void el.offsetWidth;
   el.classList.add('on');
@@ -519,14 +521,7 @@ async function guestPage() {
     e.stopPropagation();
     go();
   };
-  STORY.mode = {
-    key: ev => {
-      if (['Space', 'Enter', 'KeyE'].includes(ev.code) && !ev.repeat) {
-        go();
-        return true;
-      }
-    }
-  };
+  STORY.mode = {}; // the evening waits for the pen; the keys belong to the page itself (ui/layers.js)
   await until(() => done);
   STORY.mode = null;
   el.classList.remove('on', 'signed');
@@ -534,6 +529,7 @@ async function guestPage() {
 }
 export function epilogue() {
   const z = CAST.zhou;
+  bookMake();
   if (STORY.done.book) return setGoal('');
   setGoal('有空的话，去南门看看守门人的登记簿', 'When you feel like it, visit the gatekeeper’s guest book', z);
   z.sp = spot({
@@ -545,21 +541,23 @@ export function epilogue() {
     fn: async () => {
       unspot(z.sp);
       hold();
-      z.focusT = 9;
-      const s = twoShot(player, z.c);
-      shot(s.p, s.l, 1.2);
+      await atBook();
+      converse(z, 1.2, { d: 3.4 });
       await wait(0.8);
       await say('zhou', '你来啦！那一行，我还给你空着呢。', 'There you are! I’ve kept that line empty for you.');
       await say('zhou', '来，笔给你。……咦？', 'Here’s the pen. …Hm?');
+      bookShot(1.8);
       await say(
         'zhou',
         '你看，第一页上早就有字了。墨都旧了。',
         'Look at this. There’s already something on the very first page. The ink is old.'
       );
       await guestPage();
+      converse(z, 1.4, { d: 3.4 });
       await say('zhou', '原来这本登记簿，是从你开始的。', 'So this whole book began with you.');
       await say('zhou', '那就不说欢迎光临了。……欢迎回家。', 'Then I won’t say “welcome to our town”. …Welcome home.');
       STORY.done.book = true;
+      castHome();
       save();
       release();
       setGoal('');

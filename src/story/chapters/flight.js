@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { late, provide } from '../../core/late.js';
 import { RECIPIENT } from '../../config/card.js';
 import '../../engine/lod.js'; // evaluation order: the loader awaits that module first
-import { $, Batch, G, IS_SMALL, IS_TOUCH, MAT, TAU, angWrap, clamp, damp, lerp, mulberry32 } from '../../core/kit.js';
+import { $, Batch, G, IS_SMALL, MAT, TAU, angWrap, clamp, damp, lerp, mulberry32 } from '../../core/kit.js';
 import { scene } from '../../world/map.js';
-import { canvas, graphicsMode, perf, renderer } from '../../engine/renderer.js';
+import { canvas, renderer } from '../../engine/renderer.js';
 import { A, Vec } from '../../engine/lighting.js';
 import { canvasTex } from '../../world/christmas-tree.js';
 import { CHARS, Char } from '../../characters/character.js';
@@ -14,6 +14,7 @@ import { cardBus, cel, jingle, noise, ok, sfxBus, tone } from '../../audio/sound
 import { NOTE, musicUI, toggleMute } from '../../audio/music.js';
 import { RUNNER_TIPS, SLEIGH } from '../../spectacle/sleigh.js';
 import { _sq, _sv, gallop, reinsUpdate, seatWorld, sleighPose } from '../../spectacle/spectacle.js';
+import { byDevice, glyph, onDevice } from '../../ui/device.js';
 import { STORY, ease, esc, marks, tween, until, wait } from '../clock.js';
 import { altCam, setAlt } from '../stage.js';
 import { bars, cap, capEl, fade, ffEl } from '../dialogue.js';
@@ -35,7 +36,6 @@ export const WORLD = (() => {
     DZ = 0,
     W = 0,
     X0 = 0,
-    chars = [],
     lands = [],
     litA = [],
     lit = 0,
@@ -54,14 +54,11 @@ export const WORLD = (() => {
     vy = 0,
     speed = 14,
     tunei = 0,
-    thrown = 0,
     cool = 0,
     spV,
     spI = 0,
-    top = 0,
-    end = 0;
-  const H = 300,
-    SP = 13.6;
+    top = 0;
+  const SP = 13.6;
   const MATW = new THREE.MeshLambertMaterial({ vertexColors: true });
   MATW.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader
@@ -776,7 +773,7 @@ export const WORLD = (() => {
     seq++;
     f.g.visible = true;
     f.g.scale.setScalar(mine ? 1 : 0.72);
-    if (mine) F().throws++;
+    if (mine && ++F().throws > 3) document.body.classList.add('flown'); // you know how by now
     f.n = F().throws;
     if (mine) {
       idleT = 0;
@@ -1467,7 +1464,6 @@ export const WORLD = (() => {
       mouse.on = true;
     }
   });
-  const downs = new Map();
   canvas.addEventListener('pointerdown', e => {
     if (!running) return;
     if (e.pointerType === 'mouse' || e.clientX > innerWidth * 0.45) toss();
@@ -1481,10 +1477,19 @@ export const WORLD = (() => {
     e.stopPropagation();
     toggleMute();
   };
-  $('#fQ').onclick = e => {
-    e.stopPropagation();
-    graphicsMode((perf.mode + 1) % 3);
-  };
+  function keysUI() {
+    hud.querySelector('.keys').innerHTML = byDevice({
+      keys: 'WASD 或移动鼠标转向 · 点击或空格投下礼物 · H 请小光帮忙<small>WASD or the mouse to steer, click or Space to drop gifts, H for Glim’s help</small>',
+      touch: '左边拖动转向 · 点右边投下礼物<small>Drag left to steer, tap right to drop gifts</small>',
+      pad:
+        '左摇杆转向 · ' +
+        glyph('go') +
+        ' 投下礼物 · ' +
+        glyph('help') +
+        ' 请小光帮忙<small>Left stick to steer, then drop gifts, or ask Glim to help</small>'
+    });
+  }
+  onDevice(keysUI);
   let camMode = null;
   function step(dt) {
     clk += dt;
@@ -1766,9 +1771,8 @@ export const WORLD = (() => {
     bars(false);
     ffEl.hidden = false;
     hud.querySelector('.tot').textContent = houses.length;
-    hud.querySelector('.keys').innerHTML = IS_TOUCH
-      ? '左边拖动转向 · 点右边投下礼物<small>Drag left to steer, tap right to drop gifts</small>'
-      : 'WASD 或移动鼠标转向 · 点击或空格投下礼物 · H 请小光帮忙<small>WASD or the mouse to steer, click or Space to drop gifts, H for Glim’s help</small>';
+    keysUI();
+    document.body.classList.toggle('flown', F().throws > 3);
     hud.hidden = false;
     document.body.classList.add('fly');
     running = true;
@@ -1838,7 +1842,6 @@ export const WORLD = (() => {
     /* come round in front: a face, and behind it everything that is lit */
     {
       let k = again ? 0.6 : 0;
-      const z0 = sz;
       camMode = dt => {
         k = Math.min(1, k + dt / 4.2);
         const e = ease(k),

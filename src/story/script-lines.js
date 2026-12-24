@@ -1,4 +1,4 @@
-import { late, provide } from '../core/late.js';
+import { provide } from '../core/late.js';
 import '../engine/lod.js'; // evaluation order: the loader awaits that module first
 
 /* ---------- the twenty-four paper stars: one advent note each, in order of the days.
@@ -134,6 +134,9 @@ export const NOTES = [
   ],
   [3.4, -19.6, '十二月二十四日。都好了。就差你了。', 'December 24. Everything is ready. All that’s missing is you.']
 ];
+/* A line in a street: [what they say, subtitle, second subtitle]. Chinese and English carry each other; French, German and
+   Danish carry both. `until` marks a line that stops being true once that piece of the story is back in place. */
+const until = (flag, line) => Object.assign(line, { until: flag });
 /* what the town says while the clock is stopped */
 export const DARK_LINES = {
   zh: [
@@ -146,7 +149,7 @@ export const DARK_LINES = {
     ],
     ['再等等吧，他从来没迟到过。', 'Let’s wait a little longer. He has never been late.'],
     ['十一点五十九分。刚才也是。', '11:59. It was 11:59 before, too.'],
-    ['你的手好凉。快去暖暖。', 'Your hands are so cold. Go and warm up.']
+    until('warm', ['你的手好凉。快去暖暖。', 'Your hands are so cold. Go and warm up.'])
   ],
   en: [
     ['Have you seen him? Red coat, you can’t miss him.', '你看见他了吗？红衣服的，不会认错。'],
@@ -160,23 +163,48 @@ export const DARK_LINES = {
   fr: [
     [
       'La neige s’est arrêtée en l’air. C’est beau, et c’est triste.',
-      'The snow has stopped in mid-air. It’s beautiful, and sad.'
+      'The snow has stopped in mid-air. It’s beautiful, and sad.',
+      '雪停在半空里。真美，也真叫人难过。'
     ],
-    ['On se connaît ? Votre visage me dit quelque chose.', 'Do we know each other? Your face reminds me of something.'],
-    ['Encore une minute… toujours la même.', 'One more minute… always the same one.']
+    [
+      'On se connaît ? Votre visage me dit quelque chose.',
+      'Do we know each other? Your face reminds me of something.',
+      '我们认识吗？您的脸让我想起点什么。'
+    ],
+    ['Encore une minute… toujours la même.', 'One more minute… always the same one.', '还差一分钟……总是这一分钟。']
   ],
   de: [
-    ['Ohne den Stern finde ich nicht einmal nach Hause.', 'Without the star I can’t even find my way home.'],
-    ['Kennen wir uns? Irgendwie ist mir warm geworden.', 'Do we know each other? I suddenly feel a bit warmer.'],
-    ['Die Glocken schweigen. Das haben sie noch nie getan.', 'The bells are silent. They have never done that before.']
+    [
+      'Ohne den Stern finde ich nicht einmal nach Hause.',
+      'Without the star I can’t even find my way home.',
+      '没有那颗星星，我连回家的路都找不到。'
+    ],
+    [
+      'Kennen wir uns? Irgendwie ist mir warm geworden.',
+      'Do we know each other? I suddenly feel a bit warmer.',
+      '我们认识吗？不知怎么，忽然暖和了一点。'
+    ],
+    until('voice', [
+      'Die Glocken schweigen. Das haben sie noch nie getan.',
+      'The bells are silent. They have never done that before.',
+      '钟都不响了。从来没有过这样的事。'
+    ])
   ],
   da: [
-    ['Er det dig, vi venter på?', 'Are you the one we’re waiting for?'],
-    ['Klokken er gået i stå, og sneen med den.', 'The clock has stopped, and the snow with it.'],
-    ['Jeg lader lyset stå i vinduet alligevel.', 'I’ll leave the candle in the window anyway.']
+    ['Er det dig, vi venter på?', 'Are you the one we’re waiting for?', '我们在等的，是你吗？'],
+    [
+      'Klokken er gået i stå, og sneen med den.',
+      'The clock has stopped, and the snow with it.',
+      '钟停了，雪也跟着停了。'
+    ],
+    [
+      'Jeg lader lyset stå i vinduet alligevel.',
+      'I’ll leave the candle in the window anyway.',
+      '我还是把蜡烛留在窗台上。'
+    ]
   ]
 };
-/* after two memories are back, people start to notice; once the clock runs again, they talk about nothing else */
+/* after two wishes have been heard, people start to notice; once the clock runs again, they talk about nothing else */
 export const HOPE_LINES = {
   zh: [
     [
@@ -198,16 +226,24 @@ export const HOPE_LINES = {
     ['Whatever you’re doing, love, keep doing it.', '不管你在做什么，继续做下去吧。']
   ],
   fr: [
-    ['Une fenêtre s’est rallumée, là-bas. Vous avez vu ?', 'A window has come back on over there. Did you see?'],
-    ['J’ai moins froid depuis que vous êtes passé par ici.', 'I’ve felt warmer since you came by.']
+    [
+      'Une fenêtre s’est rallumée, là-bas. Vous avez vu ?',
+      'A window has come back on over there. Did you see?',
+      '那边有扇窗又亮了。您看见了吗？'
+    ],
+    ['J’ai moins froid depuis votre passage.', 'I’ve felt warmer since you came by.', '您走过以后，我没那么冷了。']
   ],
   de: [
-    ['Da drüben brennt wieder ein Licht!', 'There’s a light burning over there again!'],
-    ['Irgendetwas kommt zurück. Ich spüre es.', 'Something is coming back. I can feel it.']
+    ['Da drüben brennt wieder ein Licht!', 'There’s a light burning over there again!', '那边又有一盏灯亮着！'],
+    [
+      'Irgendetwas kommt zurück. Ich spüre es.',
+      'Something is coming back. I can feel it.',
+      '有什么东西正在回来。我感觉得到。'
+    ]
   ],
   da: [
-    ['Se, der er lys i vinduet igen!', 'Look, there’s light in the window again!'],
-    ['Jeg tror, det bliver jul alligevel.', 'I think it will be Christmas after all.']
+    ['Se, der er lys i vinduet igen!', 'Look, there’s light in the window again!', '看，窗户里又有光了！'],
+    ['Jeg tror, det bliver jul alligevel.', 'I think it will be Christmas after all.', '我想，圣诞节还是会来的。']
   ]
 };
 export const SNOW_LINES = {
@@ -223,16 +259,313 @@ export const SNOW_LINES = {
     ['I could kiss that clock.', '我真想亲一口那座钟。']
   ],
   fr: [
-    ['Il neige ! Il neige pour de vrai !', 'It’s snowing! Really snowing!'],
-    ['Tout le monde est sous le grand sapin. Venez !', 'Everyone is under the great tree. Come along!']
+    ['Il neige ! Il neige pour de vrai !', 'It’s snowing! Really snowing!', '下雪了！真的下雪了！'],
+    [
+      'Tout le monde est sous le grand sapin. Venez !',
+      'Everyone is under the great tree. Come along!',
+      '大家都在大树下。快来！'
+    ]
   ],
   de: [
-    ['Es schneit wieder! Schau doch!', 'It’s snowing again! Look!'],
-    ['Mitternacht! Alle sind am großen Baum.', 'Midnight! Everyone is at the great tree.']
+    ['Es schneit wieder! Schau doch!', 'It’s snowing again! Look!', '又下雪了！你看呀！'],
+    [
+      'Mitternacht! Alle sind am großen Baum.',
+      'Midnight! Everyone is at the great tree.',
+      '十二点了！大家都在大树那儿。'
+    ]
   ],
   da: [
-    ['Det sner igen! Se!', 'It’s snowing again! Look!'],
-    ['Klokken er tolv! Kom, alle står ved træet.', 'It’s twelve o’clock! Come, everyone is by the tree.']
+    ['Det sner igen! Se!', 'It’s snowing again! Look!', '又下雪了！看！'],
+    [
+      'Klokken er tolv! Kom, alle står ved træet.',
+      'It’s twelve o’clock! Come, everyone is by the tree.',
+      '十二点了！来吧，大家都在树下。'
+    ]
+  ]
+};
+/* children wait differently */
+export const KID_DARK = {
+  zh: [
+    ['妈妈说，睡着了他才会来。可是我睡不着。', 'Mum says he only comes once I’m asleep. But I can’t sleep.'],
+    ['我数到六十，数了好多遍。还是没到。', 'I counted to sixty, lots of times. It still isn’t midnight.']
+  ],
+  en: [
+    ['I’m staying up till midnight. It’s taking for ever.', '我要撑到十二点。今天怎么这么久都不到。'],
+    ['My stocking is still empty. I checked.', '我的袜子还是空的。我看过了。']
+  ],
+  fr: [
+    [
+      'Il va venir, hein ? J’ai mis mes chaussons.',
+      'He’s coming, isn’t he? I put my slippers out.',
+      '他会来的，对吧？我把拖鞋都摆好了。'
+    ]
+  ],
+  de: [
+    [
+      'Ich bin gar nicht müde. Nur ein bisschen.',
+      'I’m not tired at all. Only a little bit.',
+      '我一点也不困。就一点点。'
+    ]
+  ],
+  da: [['Er det ikke snart jul?', 'Isn’t it nearly Christmas?', '还没到圣诞节吗？']]
+};
+export const KID_SNOW = {
+  zh: [['下雪啦！我就说他会来的！', 'It’s snowing! I told you he’d come!']],
+  en: [['Snow! Real falling snow!', '下雪啦！真的在下的雪！']],
+  fr: [['Il neige ! On peut sortir ?', 'It’s snowing! Can we go out?', '下雪了！我们能出去吗？']],
+  de: [['Schnee! Ganz echter Schnee!', 'Snow! Really real snow!', '雪！真真正正的雪！']],
+  da: [['Det sner! Må jeg komme med ud?', 'It’s snowing! Can I come out too?', '下雪了！我也能出去吗？']]
+};
+/* The people the story is about never forget what has happened to them. For each: [flag, lines], and the last flag that is
+   set speaks ('' is the beginning, 'free' the evening after). A line is { zh, en, nat }, nat being their own language. */
+export const CAST_LINES = {
+  zhou: [
+    [
+      'gate',
+      [
+        { zh: '名字不急。那一行，我给你空着。', en: 'No hurry about the name. I’m keeping that line open for you.' },
+        { zh: '广场就在前面，沿着大道一直走。', en: 'The square is straight ahead, all the way up the avenue.' }
+      ]
+    ],
+    ['free', [{ zh: '你来啦。登记簿我还摊开着呢。', en: 'There you are. I’ve left the guest book open.' }]],
+    [
+      'book',
+      [
+        { zh: '欢迎回家。', en: 'Welcome home.' },
+        { zh: '这本子我会好好收着。第一页是你的。', en: 'I’ll take good care of this book. The first page is yours.' }
+      ]
+    ]
+  ],
+  bei: [
+    [
+      'letters',
+      [{ zh: '剩下的我来捡。那三封，拜托你了。', en: 'I’ll pick up the rest. I’m counting on you for those three.' }]
+    ],
+    [
+      'hear',
+      [
+        {
+          zh: '奇怪，我现在好像也能猜到一点了。念慢一点就行。',
+          en: 'Funny. I think I can almost tell, now. You just have to read slowly.'
+        },
+        { zh: '你去吧。这些信我守着。', en: 'You go on. I’ll look after the letters.' }
+      ]
+    ],
+    [
+      'free',
+      [
+        { zh: '信都送到了。一封也没退回来。', en: 'Every letter got there. Not one of them came back.' },
+        { zh: '我不辞职了。今年不，明年也不。', en: 'I’m not quitting. Not this year, and not next year.' }
+      ]
+    ]
+  ],
+  ella: [
+    ['', [{ zh: '想哼首歌，可是一个音也想不起来。', en: 'I wanted to hum a carol, and I can’t find a single note.' }]],
+    [
+      'voice',
+      [
+        { zh: '你听，他们唱起来了。', en: 'Listen. They’re singing again.' },
+        { zh: '刚才是你在笑吗？真好听。', en: 'Was that you laughing just now? What a lovely sound.' }
+      ]
+    ],
+    [
+      'free',
+      [
+        {
+          zh: '第一排还有一个位子。谁想唱，都可以来。',
+          en: 'There’s a place in the front row. Anyone who wants to sing may have it.'
+        }
+      ]
+    ]
+  ],
+  kid: [
+    [
+      '',
+      [
+        {
+          zh: '我在堆雪人。今晚的雪可乖了，一动也不动。',
+          en: 'I’m making a snowman. The snow is being very good tonight. It doesn’t move at all.'
+        }
+      ]
+    ],
+    ['fawnSeen', [{ zh: '嘘。你一动，它就看见你了。', en: 'Shh. If you move, it’ll see you.' }]],
+    [
+      'brave',
+      [
+        { zh: '你走慢一点，它腿短。', en: 'Walk slowly. Its legs are short.' },
+        {
+          zh: '雪人先生的鼻子是我挑的。信也是我写的。你别告诉他。',
+          en: 'I picked Mr. Snowman’s nose. I wrote him the letter, too. Don’t tell him.'
+        }
+      ]
+    ],
+    [
+      'free',
+      [{ zh: '雪人先生今天笑得鼻子都歪了。', en: 'Mr. Snowman laughed so hard today that his nose went crooked.' }]
+    ]
+  ],
+  lady: [
+    [
+      '',
+      [
+        {
+          zh: '我们每年都来。今年……好像少了点什么。',
+          en: 'We come every year. This year… something seems to be missing.',
+          nat: 'On vient chaque année. Cette année… il manque quelque chose.'
+        }
+      ]
+    ],
+    [
+      'warm',
+      [
+        {
+          zh: '五盏都亮着。我们再坐一会儿。',
+          en: 'All five are lit. We’ll sit here a little longer.',
+          nat: 'Les cinq sont allumées. On reste encore un peu.'
+        }
+      ]
+    ],
+    [
+      'free',
+      [
+        {
+          zh: '明年的平安夜，你也来坐坐。',
+          en: 'Come and sit with us next Christmas Eve, too.',
+          nat: 'Venez vous asseoir avec nous l’année prochaine aussi.'
+        }
+      ]
+    ]
+  ],
+  man: [
+    [
+      '',
+      [
+        {
+          zh: '不急。今晚好像什么都不急。',
+          en: 'No hurry. Nothing seems to be in a hurry tonight.',
+          nat: 'Rien ne presse. Ce soir, rien ne semble pressé.'
+        }
+      ]
+    ],
+    [
+      'warm',
+      [{ zh: '你的手暖了。那就好。', en: 'Your hands are warm now. Good.', nat: 'Vos mains sont chaudes. Tant mieux.' }]
+    ],
+    [
+      'free',
+      [
+        {
+          zh: '谢谢你。二十年了，总算能当面说一声。',
+          en: 'Thank you. Twenty years, and at last I can say it to your face.',
+          nat: 'Merci. Vingt ans, et je peux enfin vous le dire en face.'
+        }
+      ]
+    ]
+  ],
+  chen: [
+    [
+      '',
+      [
+        { zh: '那把椅子有人坐的。……没事，你暖和你的。', en: 'That chair is taken. …Never mind. Warm yourself.' },
+        { zh: '外面怎么样了？……不，先别告诉我。', en: 'What is it like outside? …No. Don’t tell me yet.' }
+      ]
+    ],
+    ['night', [{ zh: '还在下呢。', en: 'It’s still coming down.' }]],
+    [
+      'free',
+      [
+        { zh: '我替她多看一会儿。……真好看。', en: 'I’m watching it a little longer, for her. …It’s beautiful.' },
+        { zh: '我又做了一只鸭子。这回会走了。', en: 'I’ve made another duck. This one can walk.' }
+      ]
+    ]
+  ],
+  baker: [
+    [
+      '',
+      [
+        {
+          zh: '我得忙到天亮。整条街，就剩我这盏灯了。',
+          en: 'I’ll be working till morning. Mine is the last light on the street.'
+        }
+      ]
+    ],
+    [
+      'L_baker',
+      [{ zh: '灯芯我换了根新的。今晚要亮很久。', en: 'I’ve put in a new wick. It has a long night ahead of it.' }]
+    ],
+    [
+      'free',
+      [
+        {
+          zh: '窗台上的牛奶喝完了，饼干也少了一块。……是你吧？',
+          en: 'The milk on the sill is gone, and there’s a biscuit missing. …That was you, wasn’t it?'
+        },
+        {
+          zh: '有个老是晚归的人，今天进来坐了坐。',
+          en: 'Someone who always comes home late stopped in today, and sat down for a while.'
+        }
+      ]
+    ]
+  ],
+  skater: [
+    [
+      '',
+      [
+        {
+          zh: '冰上黑，慢点滑。你要是摔倒了，我会接住你。',
+          en: 'It’s dark out here, so go slowly. If you fall, I’ll catch you.',
+          nat: 'Det er mørkt på isen, så kør langsomt. Falder du, griber jeg dig.'
+        }
+      ]
+    ],
+    [
+      'L_skater',
+      [
+        {
+          zh: '她要是摔第十二次，我也会接住她。',
+          en: 'If she falls a twelfth time, I’ll catch her then, too.',
+          nat: 'Falder hun en tolvte gang, griber jeg hende også.'
+        }
+      ]
+    ],
+    [
+      'free',
+      [
+        {
+          zh: '她今天来了。摔了一次。我接住了。',
+          en: 'She came today. She fell once. I caught her.',
+          nat: 'Hun kom i dag. Hun faldt én gang. Jeg greb hende.'
+        }
+      ]
+    ]
+  ],
+  snowman: [
+    [
+      '',
+      [
+        { zh: '胡萝卜鼻子是我最骄傲的地方。', en: 'My carrot nose is my pride and joy.' },
+        { zh: '灯灭了也没关系，我反正一直在笑。', en: 'I don’t mind the dark. I’d be smiling either way.' }
+      ]
+    ],
+    [
+      'L_snowman',
+      [
+        {
+          zh: '信我藏在围巾里了。那儿最凉，字不会洇。',
+          en: 'I keep the letter inside my scarf. It’s coldest there, so the ink won’t run.'
+        }
+      ]
+    ],
+    [
+      'free',
+      [
+        { zh: '我算过了，我大概能撑到三月。', en: 'I’ve done the sums. I should last until March.' },
+        {
+          zh: '有人说我鼻子有点歪。我觉得正好。',
+          en: 'Someone says my nose is a little crooked. I think it’s just right.'
+        }
+      ]
+    ]
   ]
 };
 /* what Santa can wish the world; `scene` is what happens at the first door it reaches, `first` is how the letter recalls that,

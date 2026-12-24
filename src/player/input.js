@@ -50,10 +50,6 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyM' && !e.repeat) late.toggleMute();
   if (e.code === 'KeyH' && !e.repeat) late.toggleHelp();
   if (e.code === 'KeyV' && !e.repeat) late.toggleView();
-  if (e.code === 'Escape') {
-    late.toggleBgm(false);
-    if (!$('#help').hidden) late.toggleHelp();
-  }
 });
 addEventListener('keyup', e => {
   keys[e.code] = false;
@@ -131,6 +127,7 @@ canvas.addEventListener('pointermove', e => {
     }
     joy.x = dx / R0;
     joy.y = dy / R0;
+    if (l > R0 / 2) document.body.classList.add('walked'); // the hint has done its work
     knobEl.style.transform = `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;
     return;
   }
@@ -246,7 +243,10 @@ export const btn = (id, fn) => {
     e.stopPropagation();
     fn();
   });
-  el.addEventListener('click', e => e.preventDefault());
+  el.addEventListener('click', e => {
+    e.preventDefault();
+    if (!e.detail) fn(); // pressed with the keyboard: there was no pointer to go down
+  });
   return el;
 };
 btn('#bJump', () => {

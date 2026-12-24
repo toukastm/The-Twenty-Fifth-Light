@@ -1,0 +1,475 @@
+/* ===== the story telling itself: talk, narration, the frame around a scene ===== */
+#bars {
+  position: fixed;
+  inset: 0;
+  z-index: 14;
+  pointer-events: none;
+}
+#bars::before,
+#bars::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8.5vh;
+  background: #04060d;
+  transform: scaleY(0);
+  transition: transform 0.9s cubic-bezier(0.3, 0.1, 0.2, 1);
+}
+#bars::before {
+  top: 0;
+  transform-origin: top;
+}
+#bars::after {
+  bottom: 0;
+  transform-origin: bottom;
+}
+#bars.on::before,
+#bars.on::after {
+  transform: none;
+}
+#fade {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  background: var(--night-0);
+  opacity: 0;
+  pointer-events: none;
+}
+/* a memory is seen by the light of a candle */
+#vig {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1s;
+  background: radial-gradient(
+    ellipse at 50% 46%,
+    rgb(255 186 98 / 0.12),
+    rgb(255 170 90 / 0.05) 40%,
+    rgb(8 8 22 / 0.88)
+  );
+}
+body.mem #vig {
+  opacity: 1;
+}
+
+/* ----- talk ----- */
+#dlg {
+  position: fixed;
+  z-index: 18;
+  left: 50%;
+  bottom: calc(var(--sb) + 3.5vh);
+  transform: translateX(-50%);
+  width: min(calc(700px + (var(--sub) - 1) * 260px), calc(100vw - 28px));
+  padding: 23px 34px 20px 28px;
+  border-radius: var(--r-m);
+  background: linear-gradient(165deg, rgb(15 30 58 / 0.94), rgb(7 14 31 / 0.96));
+  border: 1px solid var(--hair);
+  outline: 1px solid var(--hair-2);
+  outline-offset: -6px;
+  box-shadow: var(--drop);
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: rise var(--mid) var(--ease);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    margin-bottom: -10px;
+  }
+}
+#dWho {
+  position: absolute;
+  left: 22px;
+  top: -16px;
+  padding: 4px 15px 5px;
+  border-radius: var(--pill);
+  border: 1px solid var(--who, var(--gilt));
+  background: var(--night-1);
+  color: var(--who, var(--gilt-hi));
+  font-weight: 600;
+  line-height: 1.4;
+}
+#dWho:empty {
+  display: none;
+}
+#dWho small {
+  display: inline;
+  margin-left: 8px;
+  font-size: var(--t-small);
+  opacity: 0.86;
+}
+#dNat {
+  margin: 0 0 5px;
+  font: italic calc(var(--t-body) * var(--sub)) / 1.45 var(--latin);
+  color: #c4d5f5;
+}
+#dZh {
+  margin: 0;
+  min-height: 1.7em;
+  font: 400 calc(var(--t-voice) * var(--sub)) / 1.7 var(--serif);
+  letter-spacing: 0.02em;
+  line-break: strict;
+}
+#dEn {
+  margin: 4px 0 0;
+  min-height: 1.5em;
+  font: italic calc(var(--t-body) * var(--sub)) / 1.5 var(--latin);
+  color: var(--moon);
+}
+#dlg::after {
+  content: '';
+  position: absolute;
+  right: 22px;
+  bottom: 19px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--gilt);
+  border-bottom: 2px solid var(--gilt);
+  transform: rotate(45deg);
+  opacity: 0;
+  transition: opacity var(--fast);
+}
+#dlg.full::after {
+  opacity: 1;
+  animation: nod 1.3s infinite ease-in-out;
+}
+#dlg:has(#dPick:not([hidden]))::after {
+  display: none;
+}
+@keyframes nod {
+  50% {
+    transform: translateY(3px) rotate(45deg);
+  }
+}
+#dPick {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+#dZh:not([hidden]) ~ #dPick {
+  margin-top: 14px;
+}
+#dPick.two {
+  grid-template-columns: 1fr 1fr;
+}
+#dPick button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  min-height: 48px;
+  padding: 10px 16px;
+  border-radius: var(--r-s);
+  border: 1px solid var(--hair);
+  background: rgb(255 240 208 / 0.05);
+  color: var(--cream);
+  font-size: calc(var(--t-lead) * var(--sub));
+  line-height: 1.5;
+  text-align: left;
+  transition:
+    background var(--fast),
+    color var(--fast);
+}
+#dPick small {
+  display: inline;
+  font-size: calc(var(--t-small) * var(--sub));
+  color: var(--moon);
+}
+#dPick .sel {
+  background: var(--gilt-plate);
+  border-color: var(--gilt-hi);
+  color: var(--on-gilt);
+}
+#dPick .sel small {
+  color: #5d4527;
+}
+
+/* ----- narration ----- */
+#cap {
+  position: fixed;
+  z-index: 19;
+  left: 50%;
+  bottom: 12.5vh;
+  width: min(860px, 90vw);
+  transform: translate(-50%, 10px);
+  color: #fff9ec;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow:
+    0 0 2px rgb(2 6 18 / 0.95),
+    0 1px 5px rgb(2 6 18 / 0.9),
+    0 2px 18px rgb(2 6 18 / 0.85);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.55s,
+    transform 0.55s var(--ease);
+}
+#cap::before {
+  content: '';
+  position: absolute;
+  inset: -52px -90px;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(3 8 22 / 0.78), rgb(3 8 22 / 0.5) 55%, transparent);
+}
+#cap.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+#cap span {
+  display: block;
+  font: 400 calc(clamp(20px, 2.4vw, 27px) * var(--sub)) / 1.65 var(--serif);
+  letter-spacing: 0.05em;
+}
+#cap.big::before {
+  display: none;
+}
+#cap small {
+  margin-top: 6px;
+  font-size: calc(clamp(14.5px, 1.4vw, 17px) * var(--sub));
+  line-height: 1.5;
+}
+#cap.high {
+  bottom: auto;
+  top: 24vh;
+}
+#cap.big {
+  bottom: auto;
+  top: 40vh;
+}
+#cap.big span {
+  font-size: clamp(38px, 6.4vw, 76px);
+  color: #ffeabb;
+  text-shadow:
+    0 0 40px rgb(255 185 90 / 0.65),
+    0 2px 18px rgb(2 6 18 / 0.7);
+}
+#cap.big small {
+  font-size: clamp(18px, 2.2vw, 26px);
+}
+#cap.low.big {
+  top: auto;
+  bottom: 11vh;
+}
+#cap.low.big span {
+  font-size: clamp(30px, 4.6vw, 54px);
+}
+#cap .wish,
+#cap .own {
+  display: block;
+  color: var(--gilt-hi);
+}
+#cap .wish {
+  margin-bottom: 3px;
+  font: 600 calc(clamp(15px, 1.7vw, 19px) * var(--sub)) / 1.5 var(--serif);
+}
+#cap .own {
+  margin-top: 4px;
+  font-style: normal;
+  overflow-wrap: anywhere;
+}
+
+/* ----- hurry along ----- */
+#ff {
+  position: fixed;
+  z-index: 32;
+  right: var(--sr);
+  top: calc(8.5vh + 12px);
+  min-height: var(--tap);
+  padding: 0 18px;
+  border-radius: var(--pill);
+  border: 1px solid rgb(255 255 255 / 0.26);
+  background: rgb(8 18 38 / 0.64);
+  color: var(--cream);
+  font-size: var(--t-small);
+}
+#ff.on {
+  background: var(--gilt-plate);
+  color: var(--on-gilt);
+}
+body.reveal #ff {
+  top: max(4px, calc((8.5vh - var(--tap)) / 2));
+  transition: top 0.6s;
+}
+
+/* ----- a page of the diary, found under a paper star ----- */
+#note {
+  position: fixed;
+  z-index: 11;
+  left: 50%;
+  bottom: calc(var(--sb) + 70px);
+  width: min(460px, calc(100vw - 32px));
+  transform: translate(-50%, 16px) rotate(-0.6deg);
+  padding: 18px 26px 18px 88px;
+  border-radius: 4px;
+  background: var(--paper) repeating-linear-gradient(transparent 0 27px, var(--rule) 27px 28px);
+  color: var(--ink);
+  box-shadow: var(--drop);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.5s,
+    transform 0.5s var(--ease);
+}
+#note.on {
+  opacity: 1;
+  transform: translate(-50%, 0) rotate(-0.6deg);
+}
+#note em {
+  position: absolute;
+  left: 20px;
+  top: 20px;
+  color: var(--seal);
+  font: italic 600 21px/1.3 var(--latin);
+}
+#note p {
+  margin: 0;
+  font: 400 calc(18px * var(--sub)) / 1.6 var(--serif);
+}
+#note small {
+  margin-top: 4px;
+  font-size: calc(14px * var(--sub));
+  color: var(--ink-2);
+}
+body.touch #note {
+  bottom: calc(var(--sb) + 150px);
+}
+
+/* ----- something of yours comes back ----- */
+#gain {
+  position: fixed;
+  inset: 0;
+  z-index: 21;
+  width: min(440px, calc(100vw - 40px));
+  height: max-content;
+  margin: auto;
+  padding: 30px 34px 28px;
+  border-radius: var(--r-l);
+  text-align: center;
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.95);
+  transition:
+    opacity 0.45s,
+    transform 0.45s var(--ease);
+  box-shadow:
+    0 0 110px rgb(255 190 90 / 0.3),
+    var(--drop-far);
+}
+#gain.on {
+  opacity: 1;
+  transform: none;
+}
+#gain svg {
+  width: 58px;
+  height: 58px;
+  fill: none;
+  stroke: #ffd27a;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 10px rgb(255 185 90 / 0.6));
+}
+#gain h3 {
+  margin: 8px 0 12px;
+  color: #ffeabb;
+  font: 600 var(--t-scene) / 1.35 var(--serif);
+  letter-spacing: 0.12em;
+  text-indent: 0.12em;
+}
+#gain h3 small {
+  font-size: 17px;
+  text-indent: 0;
+}
+#gain p {
+  margin: 0;
+  font-size: calc(16px * var(--sub));
+  line-height: 1.7;
+}
+#gain .en {
+  margin-top: 4px;
+  font: italic calc(14px * var(--sub)) / 1.5 var(--latin);
+  color: var(--moon);
+}
+
+@media (max-width: 820px) {
+  :root {
+    --t-voice: 19px;
+  }
+  #dlg {
+    bottom: calc(var(--sb) + 1vh);
+    padding: 22px 26px 18px 20px;
+  }
+  #dWho {
+    left: 16px;
+  }
+  #note {
+    padding: 15px 18px 15px 70px;
+  }
+  #note em {
+    left: 15px;
+    font-size: 18px;
+  }
+}
+@media (max-height: 500px) {
+  :root {
+    --t-voice: 18px;
+  }
+  #bars::before,
+  #bars::after {
+    height: 5vh;
+  }
+  #dlg {
+    bottom: 8px;
+    padding: 17px 26px 12px 20px;
+  }
+  #dZh {
+    line-height: 1.5;
+  }
+  #dEn {
+    margin-top: 1px;
+    font-size: calc(13.5px * var(--sub));
+    line-height: 1.4;
+  }
+  #dPick,
+  #dPick.two {
+    grid-template-columns: 1fr 1fr;
+  }
+  #dPick button {
+    min-height: var(--tap);
+    padding: 6px 12px;
+    font-size: calc(var(--t-body) * var(--sub));
+  }
+  #cap {
+    bottom: 9vh;
+  }
+  #ff {
+    top: calc(5vh + 8px);
+  }
+  body.reveal #ff {
+    top: auto;
+    bottom: 12px;
+  }
+  body.touch #note {
+    bottom: calc(var(--sb) + 4px);
+  }
+  #gain {
+    width: min(540px, 84vw);
+    padding: 16px 30px;
+  }
+  #gain svg {
+    width: 36px;
+    height: 36px;
+  }
+  #gain h3 {
+    margin: 2px 0 4px;
+    font-size: 24px;
+  }
+  #gain h3 small {
+    display: inline;
+    margin-left: 12px;
+  }
+}

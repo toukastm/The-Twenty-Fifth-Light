@@ -8,6 +8,7 @@ import { MOON_DIR, moonL, sky } from '../engine/lighting.js';
 import { CRUISE_ALTITUDE } from '../world/landmark.js';
 import { POND } from '../world/parks.js';
 import { NPCS } from '../characters/townsfolk.js';
+import { calm } from '../ui/prefs.js';
 import { CAM, FP_DOWN, FP_UP, P, PITCH_MAX, PITCH_MIN, joy, keys, player } from './input.js';
 import { BUS } from '../world/bus.js';
 import { footprint, sparkle } from '../fx/particles.js';
@@ -224,7 +225,7 @@ export function updateCamera(dt) {
   /* first person: her eyes, with a little bob while walking */
   const fx = -Math.sin(CAM.yaw),
     fz = -Math.cos(CAM.yaw),
-    bob = Math.sin(player.phase * 2) * 0.035 * clamp(player.speed / 4, 0, 1);
+    bob = calm() ? 0 : Math.sin(player.phase * 2) * 0.035 * clamp(player.speed / 4, 0, 1);
   const fp = lerp(CAM.fpPitch, -Math.atan2(CRUISE_ALTITUDE - 1, Math.hypot(player.x, player.z)), P.active ? 0 : cin),
     fc = Math.cos(fp);
   _fpP.set(player.x + fx * 0.14, player.y + P.baseShow + 1.5 + bob, player.z + fz * 0.14);

@@ -21,7 +21,7 @@ import { ALT } from '../stage.js';
 import { shot, twoShot } from '../camera.js';
 import { choose, hold, release, say } from '../dialogue.js';
 import { setGoal, spot, unspot } from '../goals.js';
-import { faceChar } from '../blocking.js';
+import { converse, faceChar } from '../blocking.js';
 import { save } from '../save.js';
 import { at, rnd } from '../score.js';
 import { townPath } from '../thread.js';
@@ -34,21 +34,46 @@ import { memory } from './memories.js';
 /* ---------- 第二章 · 三个愿望 (in any order) ---------- */
 export function openStage() {
   STORY.phase = 'open';
+  late.chenRoom();
   placeSleigh();
   placeBei();
-  for (const k of ['skater', 'baker', 'snowman']) CAST[k].keep = true;
   if (!STORY.done.brave) fawnStage();
   else fawnJoin();
   if (!STORY.done.voice) late.bellStage();
   if (!STORY.done.warm) late.gazStage();
   openGoal();
 }
+/* Three wishes in any order, and any of them may be left half done. The goal says what can be done where you are standing:
+   close to the fawn, or to the five lanterns, it is about them; anywhere else it is the three threads again */
 export function openGoal() {
   const n = ['brave', 'voice', 'warm'].filter(k => !STORY.done[k]).length;
   if (!n) return late.clockStage();
-  setGoal('顺着金线，去听三个愿望（' + (3 - n) + '/3）', 'Follow the golden threads to three wishes', () =>
-    [!STORY.done.brave && fawnGoal(), !STORY.done.voice && CAST.ella, !STORY.done.warm && CAST.lady].filter(Boolean)
+  STORY.wish = '';
+  setGoal(
+    '顺着金线，去听三个愿望（' + (3 - n) + '/3）',
+    'Follow the golden threads to three wishes (' + (3 - n) + '/3)',
+    () =>
+      [!STORY.done.brave && fawnGoal(), !STORY.done.voice && CAST.ella, !STORY.done.warm && CAST.lady].filter(Boolean)
   );
+}
+function wishGoalStep() {
+  if (STORY.phase !== 'open' || STORY.lock) return;
+  const d = STORY.done,
+    near = (q, m) => Math.hypot(q.x - player.x, q.z - player.z) < m,
+    ring = d.gazMet && !d.warm && near(CAST.lady.c, STORY.wish === 'ring' ? 27 : 17),
+    /* the fawn leads you half across the town, so it is only let go for somebody else who is waiting right here */
+    fawn =
+      d.fawnSeen &&
+      !d.brave &&
+      (STORY.wish === 'fawn'
+        ? near(FAWN, 75) && (d.voice || !near(CAST.ella.c, 14)) && (d.warm || !near(CAST.lady.c, 14))
+        : near(FAWN, 17)),
+    want = ring ? 'ring' : fawn ? 'fawn' : '';
+  if (want === STORY.wish) return;
+  if (want === 'fawn') setFawnGoal();
+  else if (want === 'ring') late.ringGoal();
+  else openGoal();
+  STORY.wish = want;
 }
 
 /* ----- a · 会发光的鼻子 ----- */
@@ -175,9 +200,7 @@ async function kidTalk() {
   const k = CAST.kid;
   unspot(k.sp);
   hold();
-  faceChar(k.c);
-  const s = twoShot(player, k.c, { h: 1.5 });
-  shot(s.p, s.l, 1);
+  converse(k, 1, { h: 1.4 });
   await wait(0.6);
   await say('kid', '嘘！你会吓跑它的。', 'Shh! You’ll scare it away.');
   await say(
@@ -202,7 +225,7 @@ async function kidTalk() {
   FAWN.t = 2.5;
   release();
   save();
-  openGoal();
+  STORY.wish = 'fawn';
   setFawnGoal();
 }
 function setFawnGoal() {
@@ -211,6 +234,7 @@ function setFawnGoal() {
 const alertEl = $('#alert');
 export function fawnStep(dt, t) {
   const F = FAWN;
+  wishGoalStep();
   if (!F.m) return;
   F.m.g.visible =
     !ALT &&
@@ -242,12 +266,8 @@ export function fawnStep(dt, t) {
       F.near = true;
       F.st = 'graze';
       F.t = 2.4;
-      if (STORY.goal && STORY.goal.at !== FAWN) setFawnGoal();
     }
-    if (d > 24 && F.near) {
-      F.near = false;
-      if (!STORY.done.brave) openGoal();
-    }
+    if (d > 24) F.near = false;
     if (F.st === 'graze') {
       up = -0.9;
       if (near && F.t < 0) {
@@ -384,7 +404,6 @@ function fawnBolt() {
 }
 function fawnNext() {
   const F = FAWN,
-    a = FAWN_AT[F.stage],
     b = FAWN_AT[++F.stage];
   F.hop = 0.5;
   F.st = 'run';
@@ -436,7 +455,6 @@ async function fawnMeet() {
   } else if (q === 1) await say('glim', '它往前走了一步。', 'It’s taken one step closer.');
   else {
     player.pose = 'sit';
-    player.c && 0;
     await wait(2.2);
     await say('glim', '它也坐下了。离你，就一个鼻子那么远。', 'It’s sitting down too. About one nose away from you.');
     player.pose = null;

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { late, provide } from '../core/late.js';
+import { provide } from '../core/late.js';
 import { live } from '../core/live.js';
 import { RECIPIENT } from '../config/card.js';
 import '../engine/lod.js'; // evaluation order: the loader awaits that module first
-import { $, IS_TOUCH } from '../core/kit.js';
-import { MAP, removeCol } from '../core/collision.js';
+import { $ } from '../core/kit.js';
+import { removeCol } from '../core/collision.js';
 import { scene } from '../world/map.js';
 import { canvas, gpuPanel } from '../engine/renderer.js';
 import { Vec } from '../engine/lighting.js';
@@ -21,16 +21,17 @@ import { SLEIGH } from '../spectacle/sleigh.js';
 import { INV, TOUR } from '../spectacle/spectacle.js';
 import { STORY, esc, marks, tween, wait } from './clock.js';
 import { DARK, DUSK, LIT, MOODK, WAVE, moodSet, moodTo } from './mood.js';
-import { bars, cap, fade, fadeEl, ffEl, hold } from './dialogue.js';
+import { bars, cap, fade, fadeEl, hold, skipUI } from './dialogue.js';
 import { unspot } from './goals.js';
-import { goHome, putPlayer, stand } from './blocking.js';
+import { goHome, putPlayer } from './blocking.js';
+import { hWorld } from '../world/scenery.js';
 import { SAVES, dropSave, save, saveFail } from './save.js';
 import { at, chord, dieSound, music, tickSound } from './score.js';
 import { dress } from './wardrobe.js';
 import { GL } from './glim.js';
 import { PAPER, paperShow, paperSync } from './paper-stars.js';
-import { CAST } from './cast.js';
-import { gateStage, prologue, walkStage } from './chapters/prologue.js';
+import { CAST, castHome } from './cast.js';
+import { bookMake, gateStage, prologue, walkStage } from './chapters/prologue.js';
 import { bagOpen, beiProps, letterStage } from './chapters/letters.js';
 import { fawnJoin, openStage } from './chapters/fawn.js';
 import { RIG, rigMake } from './chapters/bells.js';
@@ -66,6 +67,7 @@ function starMesh(v) {
 function hudMode() {
   document.body.classList.toggle('story', STORY.on);
   document.body.classList.toggle('free', STORY.on && STORY.free);
+  document.body.classList.toggle('abroad', STORY.on && !!STORY.done.square);
   $('#stars').hidden = !STORY.on;
   $('#starN').textContent = STORY.stars.length;
   $('#bBook').hidden = !STORY.on;
@@ -81,12 +83,11 @@ function goFree(fresh) {
   STORY.free = true;
   STORY.phase = 'free';
   STORY.lock = 0;
-  STORY.fast = false;
   STORY.flow = 1;
   STORY.org = 0;
   STORY.riding = false;
   bars(false);
-  ffEl.hidden = true;
+  skipUI(false);
   Object.assign(STORY.can, { hear: true, hop: true, laugh: true, kindle: false });
   WAVE.r = 999;
   moodSet({ ...LIT, moon: 0.9, amb: 0.92 });
@@ -124,7 +125,7 @@ function goFree(fresh) {
   scatter();
   for (const n of NPCS) {
     if (n.staged) goHome(n);
-    n.keep = n.quiet = false;
+    n.quiet = false;
     n.cool = 0;
     n.ready = true;
   }
@@ -133,10 +134,20 @@ function goFree(fresh) {
       unspot(CAST[k].sp);
       CAST[k].sp = null;
     }
-  const ch = CAST.chen;
-  ch.role = 'indoor';
-  ch.pose = ch.c.pose = null;
-  ch.c.lift = ch.house ? ch.house.asset.userData.floorLevels[0] : 0;
+  /* "when it gets light, remember to go out and see the snow": he is outside his door, and has been since midnight */
+  {
+    const ch = CAST.chen,
+      h = CAST.chen.shop,
+      e = h.asset.userData.entrances[0].outside,
+      p = hWorld(h, e.x - 1.5, 0, e.z + 1.5);
+    ch.role = 'static';
+    ch.house = null;
+    ch.pose = ch.c.pose = null;
+    ch.c.place(p.x, p.z, h.ry);
+    ch.baseYaw = h.ry;
+    ch.c.gaze = 0.3;
+  }
+  castHome();
   if (beiProps) beiProps.visible = false;
   rigMake();
   RIG.glow = 0.25;
@@ -148,7 +159,6 @@ function goFree(fresh) {
   player.pose = null;
   player.y = 0;
   player.root.rotation.set(0, player.yaw, 0);
-  for (const c of MAP.roads.length ? [] : []) c;
   dress(STORY.coat || 'home');
   music('box');
   TOUR.phase = 'idle';
@@ -233,13 +243,13 @@ function resume(s) {
     gateStage();
     return false;
   }
+  CAST.zhou.quiet = true;
   if (!d.square) {
     gate();
-    stand(CAST.zhou, -1.9, 113.4, 0.35);
     walkStage();
     return false;
   }
-  stand(CAST.zhou, -1.9, 113.4, 0.35);
+  bookMake();
   sq();
   if (!d.hear) {
     letterStage();
@@ -256,6 +266,7 @@ async function lightsOut() {
   hudMode();
   const I = $('#intro');
   I.classList.add('leaving');
+  skipUI(true); // someone who starts over has seen this before
   const nm = I.querySelector('.rname');
   nm.innerHTML = marks(RECIPIENT)
     .map((c, i) => '<i style="--i:' + i + '">' + (c === ' ' ? '&nbsp;' : esc(c)) + '</i>')
@@ -318,7 +329,6 @@ function beginPlay() {
 }
 function enterGame() {
   live.started = true;
-  if (IS_TOUCH) document.body.classList.add('touch');
   $('#hud').hidden = false;
   gpuPanel.play();
   canvas.focus();
@@ -352,7 +362,6 @@ export function startWander() {
   $('#intro').classList.add('gone');
   setTimeout(() => ($('#intro').hidden = true), 900);
   $('#hud').hidden = false;
-  if (IS_TOUCH) document.body.classList.add('touch');
   live.started = true;
   gpuPanel.play();
   canvas.focus();
@@ -368,6 +377,7 @@ export function startWander() {
 
 /* reached from modules that load before this one */
 provide({
+  hudMode,
   starMesh,
   quietSanta,
   goFree

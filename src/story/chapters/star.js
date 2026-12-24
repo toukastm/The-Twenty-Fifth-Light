@@ -1,7 +1,7 @@
 import { late, provide } from '../../core/late.js';
 import { live } from '../../core/live.js';
 import '../../engine/lod.js'; // evaluation order: the loader awaits that module first
-import { $, IS_SMALL, TAU, damp, lerp, pick } from '../../core/kit.js';
+import { $, IS_SMALL, TAU, damp, lerp } from '../../core/kit.js';
 import { canvas, renderer } from '../../engine/renderer.js';
 import { Vec } from '../../engine/lighting.js';
 import { pavement } from '../../world/streets.js';
@@ -11,6 +11,7 @@ import { P, player } from '../../player/input.js';
 import { sparkle } from '../../fx/particles.js';
 import { cardBus, cel, jingle, noise, ok, sfxBus } from '../../audio/sound.js';
 import { NOTE } from '../../audio/music.js';
+import { glyph } from '../../ui/device.js';
 import { showBubble } from '../../ui/hud.js';
 import { clock } from '../../characters/behaviour.js';
 import { dust } from '../../spectacle/trails.js';
@@ -19,7 +20,7 @@ import { LIT, MOOD, MOODK, MOODT, WAVE, moodSet, moodTo } from '../mood.js';
 import { SC, shot } from '../camera.js';
 import { cap, choose, fade, fadeEl, hold, say } from '../dialogue.js';
 import { setGoal, spot, unspot } from '../goals.js';
-import { faceTo, goHome, stand, walkTo } from '../blocking.js';
+import { closer, converse, goHome, stand, walkTo } from '../blocking.js';
 import { at, chord, hohoho, music, rnd, toll } from '../score.js';
 import { dress } from '../wardrobe.js';
 import { GL, _gv } from '../glim.js';
@@ -58,6 +59,19 @@ export function gather() {
       r = 11.4 + (i % 3) * 2;
     put(n, Math.sin(a) * r, Math.cos(a) * r);
   });
+}
+/* the ones who have something to say come forward, in a half circle, while everybody else is looking up */
+export function comeForward() {
+  for (const [n, x, z] of [
+    [CAST.bei, -2.3, 8.1],
+    [CAST.chen, 0.3, 10.9],
+    [CAST.zhou, 2, 9.7],
+    [CAST.snowman, 3, 7.9]
+  ]) {
+    stand(n, x, z, Math.atan2(-x, 7.7 - z));
+    n.quiet = true;
+    if (!crowd.includes(n)) crowd.push(n);
+  }
 }
 export function scatter() {
   for (const n of crowd) {
@@ -98,7 +112,7 @@ export function treeStage() {
 export const holdEl = $('#holdUI');
 export const HOLDING = { on: false };
 export function holdUI(zh, en) {
-  holdEl.innerHTML = '<b>' + zh + '</b><small>' + en + '</small><i></i>';
+  holdEl.innerHTML = '<b>' + glyph('go') + zh + '</b><small>' + en + '</small><i></i>';
   holdEl.hidden = false;
   HOLDING.on = false;
   const mode = {
@@ -137,9 +151,8 @@ async function ascend() {
   unspot(liftSpot);
   hold();
   setGoal('');
-  const all = Object.values(CAST);
   await walkTo(0, 8.2, 2.4, Math.PI);
-  shot(new Vec(5.4, 2.1, 12.6), new Vec(0, 2.1, 6.4), 1.8);
+  shot(new Vec(2.4, 1.75, 12.5), new Vec(0, 2, 7.2), 1.8);
   GL.at = new Vec(0.1, 1.95, 7.5);
   await wait(1.2);
   await say('glim', '树顶上缺的那颗星星。……好像就是我。', 'The star that’s missing from the tree. …I think it’s me.');
@@ -164,14 +177,14 @@ async function ascend() {
         [1, 0.86, 0.5]
       );
   });
-  await wait(0.9);
+  shot(new Vec(1.5, 0.46, 10.1), new Vec(0, 0.44, 8.1), 1.1, { sway: 0.012 });
+  await wait(1.1);
   await say('glim', '你低头看看。你的脚，早就不沾雪了。', 'Look down. Your feet left the snow a moment ago.');
   music('s-hope');
   let u = 0,
     idle = 0;
   const done = holdUI('按住，向上', 'Hold to rise'),
-    bar = holdEl.querySelector('i'),
-    y0 = P.baseShow;
+    bar = holdEl.querySelector('i');
   GL.at = () => _gv.set(player.x + Math.sin(player.yaw) * 0.42, player.y + 2.2, player.z + Math.cos(player.yaw) * 0.42);
   const pos = (k, o) => {
       const a = k * TAU * 2.25,
@@ -253,6 +266,7 @@ async function ascend() {
   await fade(1, 0.28);
   GL.on = false;
   late.starMesh(true);
+  comeForward();
   moodSet({ star: 1, tree: 1 });
   MOODT.star = 1;
   STORY.done.star = true;
@@ -373,25 +387,26 @@ async function ascend() {
   }
   if (ok()) hohoho();
   document.body.classList.add('shout');
-  for (const [nat, zh, en] of [
-    ['Santa!', '圣诞老人！', 'Santa Claus!'],
-    ['Père Noël !', '是圣诞老人！', 'It’s Father Christmas!'],
-    ['Der Weihnachtsmann!', '真的是圣诞老人！', 'It really is Santa!'],
-    ['Julemanden!', '他来了！', 'He came!']
+  for (const [lang, ...shout] of [
+    ['en', 'It’s Santa!', '是圣诞老人！'],
+    ['fr', 'Le Père Noël !', 'It’s Father Christmas!', '真的是圣诞老人！'],
+    ['de', 'Der Weihnachtsmann!', 'It really is Santa!', '圣诞老人！是他！'],
+    ['da', 'Julemanden! Han kom!', 'Santa! He came!', '圣诞老人！他来了！']
   ]) {
-    const n = pick(crowd.filter(c => c.c.root.visible) || crowd);
-    showBubble(n, [nat, zh]);
+    const seen = crowd.filter(c => c.c.root.visible && !c.who),
+      own = seen.filter(c => c.lang === lang);
+    showBubble(own.length ? own[Math.floor(Math.random() * own.length)] : (seen[0] ?? crowd[0]), shout);
     await wait(0.75);
   }
   wait(3).then(() => document.body.classList.remove('shout'));
-  const S = CAST.snowman.c;
-  shot(new Vec(player.x + 2.1, 1.7, player.z + 3.9), new Vec(player.x + 0.5, 1.1, player.z), 1.5);
-  S.yaw = faceTo(S, player.x, player.z);
+  converse(CAST.zhou, 1.5);
+  await wait(0.9);
   await say(
     'zhou',
     '没有迟到。十二点整。……差点没认出来，对不起啊。',
     'Not late at all. Twelve on the dot. …I nearly didn’t know you. I’m sorry.'
   );
+  converse(CAST.snowman, 1.5, { d: 4 });
   await say(
     'snowman',
     '等一下。圣诞老人不是应该有胡子吗？我这儿有的是雪。',
@@ -407,7 +422,8 @@ async function ascend() {
     sparkle(player.x, 1.6, player.z, 30, [0.95, 0.97, 1]);
     dress('santa');
     player.happyT = 3;
-    await wait(0.6);
+    closer(player, CAST.snowman, 1.1);
+    await wait(1.5);
     await say('snowman', '完美。别靠近炉子就行。', 'Perfect. Just keep it away from the stove.');
   } else await say('snowman', '也对。圣诞老人又不是一把胡子。', 'Fair enough. Santa was never about the beard.');
   await late.packing();

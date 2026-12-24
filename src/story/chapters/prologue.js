@@ -1,26 +1,80 @@
+import * as THREE from 'three';
 import { late } from '../../core/late.js';
 import { live } from '../../core/live.js';
 import '../../engine/lod.js'; // evaluation order: the loader awaits that module first
-import { G, IS_TOUCH } from '../../core/kit.js';
+import { G } from '../../core/kit.js';
 import { colCircle } from '../../core/collision.js';
 import { Vec } from '../../engine/lighting.js';
+import { canvasTex } from '../../world/christmas-tree.js';
 import { NPCS } from '../../characters/townsfolk.js';
 import { CAM, P, player } from '../../player/input.js';
 import { sparkle } from '../../fx/particles.js';
+import { byDevice } from '../../ui/device.js';
 import { toast } from '../../ui/hud.js';
 import { SLEIGH } from '../../spectacle/sleigh.js';
 import { STORY, tween, until, wait } from '../clock.js';
 import { DARK, WAVE, moodSet } from '../mood.js';
-import { shot, twoShot } from '../camera.js';
+import { shot } from '../camera.js';
 import { cap, capEl, choose, fade, fadeEl, hold, release, say } from '../dialogue.js';
 import { setGoal, spot, unspot } from '../goals.js';
-import { faceChar, faceTo, putPlayer, stand } from '../blocking.js';
+import { closer, converse, putPlayer, stand, walkTo } from '../blocking.js';
 import { save } from '../save.js';
 import { glimSound, music } from '../score.js';
 import { dress } from '../wardrobe.js';
 import { GL } from '../glim.js';
 import { PAPER, paperShow } from '../paper-stars.js';
 import { CAST, PROPS, prop } from '../cast.js';
+
+/* The little gift tag. When it first falls out of your pocket the snow has got at it, and nobody can read who it is from;
+   it is seen once more, with the writing back (packing.js) */
+export function giftTag(run) {
+  const tex = canvasTex(512, 300, (g, w, h) => {
+      g.fillStyle = '#fdf5e2';
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#b8302a';
+      g.lineWidth = 5;
+      g.strokeRect(16, 16, w - 32, h - 32);
+      g.fillStyle = '#c8302c';
+      g.beginPath();
+      g.arc(w - 48, h / 2, 13, 0, 7);
+      g.fill();
+      g.fillStyle = '#2f3658';
+      g.font = '600 62px "Kaiti SC","STKaiti",KaiTi,"Songti SC","Noto Serif CJK SC",serif';
+      g.fillText('来自：', 44, 128);
+      g.font = 'italic 40px Georgia,serif';
+      g.fillText('From:', 48, 224);
+      if (run) {
+        /* what was written here has gone back to being water */
+        g.filter = 'blur(9px)';
+        g.fillStyle = '#7f90c4';
+        for (let i = 0; i < 9; i++) {
+          g.globalAlpha = 0.34 + (i % 3) * 0.16;
+          g.beginPath();
+          g.ellipse(206 + i * 25, (i % 2 ? 206 : 112) + (i % 3) * 14, 26 + (i % 4) * 9, 15 + (i % 3) * 9, i, 0, 7);
+          g.fill();
+        }
+        g.filter = 'none';
+        g.globalAlpha = 1;
+      } else {
+        g.fillStyle = '#a8242a';
+        g.font = '600 54px "Kaiti SC","STKaiti",KaiTi,"Songti SC","Noto Serif CJK SC",serif';
+        g.fillText('圣诞老人', 202, 126);
+        g.font = 'italic 600 38px Georgia,serif';
+        g.fillText('Santa Claus', 168, 224);
+      }
+    }),
+    mat = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }),
+    m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.246), mat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  m.away = () => {
+    PROPS.remove(m);
+    m.geometry.dispose();
+    mat.dispose();
+    tex.dispose();
+  };
+  PROPS.add(m);
+  return m;
+}
 
 /* ---------- 序章 ----------
    Nobody in this story ever says what is wrong with you. It has to be noticed: no footprints, a tag with the writing run,
@@ -43,10 +97,11 @@ export async function prologue() {
   paperShow(true);
   shot(new Vec(1.5, 3.6, 127.2), new Vec(0, 0.2, 125), 0, { sway: 0.02 });
   await wait(0.3);
+  /* nobody is about outside the gate; those who were come back once you are well up the avenue, behind you */
   for (const n of NPCS)
     if (n.role === 'walk' && n.c.z > 96 && Math.abs(n.c.x) < 30) {
       n.away = true;
-      wait(40).then(() => {
+      until(() => STORY.done.gate && Math.hypot(n.c.x - player.x, n.c.z - player.z) > 42).then(() => {
         n.away = false;
       });
     }
@@ -79,8 +134,9 @@ export async function prologue() {
   await wait(1.5);
   player.root.rotation.x = 0;
   sparkle(0, 0.6, 125.2, 14, [0.85, 0.92, 1]);
-  shot(new Vec(2.5, 1.75, 122.7), new Vec(-0.1, 1.12, 125.2), 2.2);
-  player.yaw = P.heading = faceTo(player, GL.p.x, GL.p.z);
+  GL.at = new Vec(-0.95, 1.62, 124.7);
+  shot(new Vec(2.3, 1.7, 122.5), new Vec(-0.2, 1.08, 125.2), 2.2);
+  player.yaw = P.heading = Math.PI - 0.12;
   await wait(1.8);
   const q = await choose([
     ['你是谁？', 'Who are you?'],
@@ -93,23 +149,12 @@ export async function prologue() {
   await wait(1.9);
   await say('glim', '……奇怪，雪地上一个脚印也没有。', '…Funny. There isn’t a single footprint in the snow.');
   await say('you', '……', '…');
-  shot(new Vec(1.9, 1.5, 122.9), new Vec(0, 1, 125.2), 1.8);
-  const tagP = prop(
-    b => {
-      b.add(G.box, 0, 0.03, 0, 0.36, 0.022, 0.21, 0xfdf5e2);
-      b.add(G.box, -0.05, 0.044, -0.035, 0.15, 0.004, 0.018, 0x3c4568);
-      for (let i = 0; i < 5; i++)
-        b.add(G.sphL, -0.04 + i * 0.04, 0.042, 0.035 + (i % 2) * 0.018, 0.022, 0.003, 0.013, 0x93a5cf);
-      b.add(G.sphL, 0.15, 0.044, 0, 0.02, 0.006, 0.02, 0xb8302a);
-      b.add(G.box, 0.24, 0.034, 0.02, 0.15, 0.012, 0.012, 0xc8302c, { ry: 0.5 });
-    },
-    player.x + 0.5,
-    0.015,
-    player.z - 0.75,
-    0.5
-  );
+  shot(new Vec(1.8, 1.55, 122.5), new Vec(-0.1, 1.04, 125.2), 1.8);
+  const tagP = giftTag(true);
+  tagP.position.set(player.x + 0.5, 0.05, player.z - 0.75);
+  tagP.rotation.set(-Math.PI / 2 + 0.12, 0, Math.PI + 0.35);
   sparkle(player.x + 0.5, 0.25, player.z - 0.75, 6, [0.95, 0.95, 1]);
-  shot(new Vec(1.5, 1.35, 122.6), new Vec(0.25, 0.5, 124.9), 1.6);
+  shot(new Vec(1.7, 1.75, 122.1), new Vec(0.2, 0.72, 124.95), 1.6);
   await wait(1);
   await say(
     'glim',
@@ -123,49 +168,113 @@ export async function prologue() {
   );
   await say('glim', '你醒了。走吧，走一走会暖和些。', 'And you’re awake. Come on, walking will warm you up.');
   GL.at = null;
-  PROPS.remove(tagP);
-  tagP.geometry.dispose();
+  tagP.away();
   STORY.done.woke = true;
   CAM.yaw = 0;
-  CAM.pitch = 0.22;
+  CAM.pitch = 0.3;
+  CAM.zoom = 0.78; // the pines stand close behind you here
   release();
   save();
   toast(
     '<span class="zh">' +
-      (IS_TOUCH ? '左边拖动行走 · 右边拖动看四周' : 'WASD 行走 · 拖动鼠标看四周 · Shift 跑') +
+      byDevice({
+        keys: 'WASD 行走 · 拖动鼠标看四周 · Shift 跑',
+        touch: '左边拖动行走 · 右边拖动看四周',
+        pad: '左摇杆行走 · 右摇杆看四周'
+      }) +
       '</span><span class="en">' +
-      (IS_TOUCH ? 'Drag left to walk, right to look around' : 'WASD to walk, drag to look, Shift to run') +
+      byDevice({
+        keys: 'WASD to walk, drag to look, Shift to run',
+        touch: 'Drag left to walk, right to look around',
+        pad: 'Left stick to walk, right stick to look around'
+      }) +
       '</span>',
     6000
   );
   gateStage();
 }
+/* the guest book, open on its stand at the gate: three names on the page, and a line for the next one */
+const BOOK = { x: -2.86, z: 114.36, yaw: 0.4, made: false };
+export function bookMake() {
+  if (BOOK.made) return;
+  BOOK.made = true;
+  prop(
+    b => {
+      b.add(G.cyl, 0, 0.05, 0, 0.24, 0.1, 0.24, 0x4a2f20);
+      b.add(G.cylL, 0, 0.48, 0, 0.055, 0.86, 0.055, 0x5b3a26);
+      b.add(G.box, 0, 0.92, 0, 0.94, 0.05, 0.62, 0x6b4428);
+      b.add(G.box, 0, 0.955, 0, 0.84, 0.022, 0.55, 0x7a2226);
+      for (const s of [-1, 1]) {
+        b.add(G.box, s * 0.2, 0.982, 0, 0.385, 0.034, 0.5, 0xf7edd6, { rz: s * -0.05 });
+        for (let i = 0; i < 7; i++) {
+          b.add(G.box, s * 0.2, 1.0015, -0.19 + i * 0.062, 0.32, 0.002, 0.003, 0xc9b48c, { rz: s * -0.05 });
+          if (s < 0 || i < 3)
+            b.add(
+              G.box,
+              s * 0.2 - 0.05 + (i % 3) * 0.02,
+              1.003,
+              -0.205 + i * 0.062,
+              0.13 + ((i * 5) % 4) * 0.03,
+              0.002,
+              0.016,
+              0x3c3550,
+              {
+                rz: s * -0.05
+              }
+            );
+        }
+      }
+      b.add(G.box, 0.02, 1.004, 0.16, 0.022, 0.003, 0.3, 0xb8302a);
+      b.add(G.cylL, 0.36, 1.12, -0.02, 0.008, 0.3, 0.008, 0xf2e8d2, { rz: -0.7, rx: 0.3 });
+      b.add(G.sphL, 0.45, 1.2, -0.05, 0.035, 0.13, 0.012, 0xf7f4ee, { rz: -0.7, rx: 0.3 });
+    },
+    BOOK.x,
+    0,
+    BOOK.z,
+    BOOK.yaw
+  );
+  colCircle(BOOK.x, BOOK.z, 0.42, 'guest book');
+}
+/* looking down at the page, from where a guest would stand */
+export const bookShot = T =>
+  shot(new Vec(BOOK.x + 0.52, 1.86, BOOK.z + 0.94), new Vec(BOOK.x + 0.02, 0.98, BOOK.z - 0.04), T, { sway: 0.006 });
+export const atBook = () => walkTo(BOOK.x + 0.5, BOOK.z + 1.12, 2.6);
+
 export function gateStage() {
+  STORY.phase = 'arrive';
+  late.chenRoom();
   const z = CAST.zhou;
-  stand(z, -1.9, 113.4, 0.35);
+  bookMake();
+  stand(z, -3.2, 113.6, 0.4);
   z.quiet = true;
-  setGoal('走进镇子的南门', 'Walk in through the south gate', CAST.zhou);
+  setGoal('走进镇子的南门', 'Walk in through the south gate', z);
   z.sp = spot({ n: z, r: 3.4, zh: '跟守门人说话', en: 'Talk to the gatekeeper', btn: ['说话', 'Talk'], fn: gateTalk });
+  /* nobody walks past the book */
+  until(() => STORY.done.gate || (!STORY.lock && player.z < 112.8 && (gateTalk(), true)));
 }
 async function gateTalk() {
-  unspot(CAST.zhou.sp);
+  const z = CAST.zhou;
+  unspot(z.sp);
   hold();
-  const z = CAST.zhou.c;
-  faceChar(z);
-  const s = twoShot(player, z);
-  shot(s.p, s.l, 1.2);
-  await wait(0.8);
+  const at = atBook();
+  await wait(0.35);
+  converse(z, 1.4, { d: 3.4 });
+  await at;
+  converse(z, 0.9, { d: 3.4 });
+  await wait(0.5);
   await say(
     'zhou',
     '等一等，登记一下。今晚进镇的人，都要留个名字。',
     'One moment, the guest book. Everyone who comes in tonight leaves a name.'
   );
+  bookShot(1.6);
   player.castT = 0.9;
   await wait(1.5);
   const q = await choose([
     ['（笔尖停在纸上，没有落下去）', '(The pen stops just above the paper.)'],
     ['能先空着吗？', 'Could I leave it blank for now?']
   ]);
+  converse(z, 1.4, { d: 3.4 });
   if (q === 0) await say('zhou', '没墨了？……有啊。', 'Out of ink? …No, there’s plenty.');
   await say(
     'zhou',
@@ -176,6 +285,7 @@ async function gateTalk() {
       ? 'Blank? …All right. A name sometimes needs a little while to catch up.'
       : 'We’ll leave a line empty, then. A name sometimes needs a little while to catch up.'
   );
+  closer(z);
   await say(
     'zhou',
     '不瞒你说，今晚怪得很。灯灭了，树顶的星星没了，雪停在半空。',
@@ -191,6 +301,7 @@ async function gateTalk() {
     '大家都在广场上等圣诞老人。他从来没迟到过。',
     'They’re all in the square, waiting for Santa Claus. He has never once been late.'
   );
+  converse(z, 1.8, { d: 3.4 });
   await say('glim', '……他刚才盯着你看了好久。', '…He looked at you for rather a long time, just now.');
   STORY.done.gate = true;
   release();
@@ -198,6 +309,9 @@ async function gateTalk() {
   walkStage();
 }
 export function walkStage() {
+  STORY.phase = 'arrive';
+  late.chenRoom();
+  bookMake();
   setGoal('沿着大道，走到广场', 'Follow the avenue to the square', { x: 0, z: 22 });
   const s = PAPER.list[0];
   let told = false;
@@ -228,14 +342,14 @@ async function squareScene() {
   placeSleigh();
   late.placeBei();
   const a = Math.atan2(player.x, player.z);
-  shot(new Vec(Math.sin(a) * 24, 1.5, Math.cos(a) * 24), new Vec(0, 9, 0), 3.4, { sway: 0.03 });
+  shot(new Vec(Math.sin(a - 0.1) * 24, 1.5, Math.cos(a - 0.1) * 24), new Vec(0, 9, 0), 3.4, { sway: 0.03 });
   await wait(2.6);
-  shot(new Vec(Math.sin(a) * 19, 1.4, Math.cos(a) * 19), new Vec(0, 17, 0), 5);
+  shot(new Vec(Math.sin(a - 0.24) * 19.5, 1.4, Math.cos(a - 0.24) * 19.5), new Vec(0, 16, 0), 5);
   await wait(1.2);
   await say('glim', '树顶上，本来应该有颗星星的。', 'There should be a star up there.');
   await say('glim', '看着那儿，我心里空了一块。你呢？', 'Looking at it, I feel a piece of me is missing. Do you?');
   const b = CAST.bei.c;
-  shot(new Vec(b.x + 2.6, 1.9, b.z + 3.4), new Vec(b.x, 0.95, b.z), 2.4);
+  shot(new Vec(b.x + 2.5, 1.75, b.z + 3.3), new Vec(b.x, 0.7, b.z), 2.4);
   await wait(1.6);
   await say(
     'glim',
@@ -244,6 +358,7 @@ async function squareScene() {
   );
   release();
   save();
+  late.hudMode();
   late.letterStage();
 }
 /* the old sleigh, snowed in beside the tree */

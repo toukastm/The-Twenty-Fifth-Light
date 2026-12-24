@@ -1,10 +1,12 @@
 import { late, provide } from '../core/late.js';
 import { live } from '../core/live.js';
 import '../engine/lod.js'; // evaluation order: the loader awaits that module first
-import { $, IS_TOUCH } from '../core/kit.js';
+import { $ } from '../core/kit.js';
 import { canvas } from '../engine/renderer.js';
 import { P, player } from '../player/input.js';
 import { chime } from '../audio/sound.js';
+import { nearest } from '../characters/behaviour.js';
+import { glyph } from '../ui/device.js';
 import { TOUR } from '../spectacle/spectacle.js';
 import { STORY } from './clock.js';
 import { TALK, dZh, dlg, pickMark, pickNow, sayNext } from './dialogue.js';
@@ -21,7 +23,7 @@ export function setGoal(zh, en, at = null, o = {}) {
     '</b><small>' +
     en +
     '</small></div>' +
-    (o.btn ? '<button type="button">' + o.btn + '</button>' : '');
+    (o.btn ? '<button type="button" aria-label="' + o.label + '">' + o.btn + '</button>' : '');
   if (o.btn)
     goalEl.querySelector('button').onclick = e => {
       e.stopPropagation();
@@ -68,8 +70,10 @@ export function findSpot() {
 }
 function storyPrompt() {
   const s = STORY.near;
-  if (!s) return STORY.on && !STORY.free ? '' : null;
-  return (IS_TOUCH ? '' : '<kbd>E</kbd> ') + s.zh + '<small>' + s.en + '</small>';
+  if (s) return glyph('act') + s.zh + '<small>' + s.en + '</small>';
+  if (late.canGive(nearest))
+    return glyph('act') + '跟' + nearest.name[0] + '说话<small>Talk to ' + nearest.name[1] + '</small>';
+  return STORY.on && !STORY.free ? '' : null;
 }
 function storyBtn() {
   const s = STORY.near;
@@ -111,7 +115,7 @@ addEventListener(
       return stop();
     }
     if (STORY.on && live.started && e.code === 'KeyJ' && !e.repeat) {
-      late.toggleJournal();
+      late.toggleJournal(true);
       return stop();
     }
   },

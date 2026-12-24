@@ -1,5 +1,6 @@
 import '../engine/lod.js'; // evaluation order: the loader awaits that module first
 import { $ } from '../core/kit.js';
+import { byDevice } from '../ui/device.js';
 import { P, player } from '../player/input.js';
 import { sparkle } from '../fx/particles.js';
 import { cardBus, jingle, ok } from '../audio/sound.js';
@@ -31,10 +32,13 @@ export const GIFTS_BACK = {
     zh: '笑声',
     en: 'Laughter',
     icon: 'M5 9v6h3l4 4V5L8 9H5zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11',
-    tip: [
-      '挥手（Q）的时候，你会笑出声来。附近的人会跟着暖起来。',
-      'When you wave (Q) you laugh out loud, and everyone nearby warms up.'
-    ]
+    get tip() {
+      const [zh, en] = byDevice({ keys: ['（Q）', ' (Q)'], touch: ['', ''], pad: ['', ''] });
+      return [
+        '挥手' + zh + '的时候，你会笑出声来。附近的人会跟着暖起来。',
+        'When you wave' + en + ' you laugh out loud, and everyone nearby warms up.'
+      ];
+    }
   },
   warm: {
     zh: '手心的火',

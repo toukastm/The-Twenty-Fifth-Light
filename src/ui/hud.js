@@ -3,10 +3,11 @@ import { late, provide } from '../core/late.js';
 import { live } from '../core/live.js';
 import { FINALE_AT } from '../config/card.js';
 import { $, clamp } from '../core/kit.js';
-import { camera } from '../engine/renderer.js';
+import { camera, canvas } from '../engine/renderer.js';
 import { STAR } from '../world/christmas-tree.js';
 import { LANGS } from '../characters/lines.js';
 import { NPCS } from '../characters/townsfolk.js';
+import { layer, topLayer } from './layers.js';
 import { wishSound } from '../audio/sound.js';
 import { toggleBgm } from '../audio/music.js';
 
@@ -23,7 +24,8 @@ export function showBubble(n, l) {
       };
     el.className = 'bub';
     const b = mk('b', el);
-    n.bubEl = { name: mk('span', b), tag: mk('i', b), main: mk('p', el), sub: mk('p', el) };
+    n.bubEl = { name: mk('span', b), tag: mk('i', b), main: mk('p', el), sub: mk('p', el), sub2: mk('p', el) };
+    n.bubEl.sub2.className = 'zhs';
     bubLayer.appendChild(el);
     n.bub = el;
   }
@@ -37,6 +39,8 @@ export function showBubble(n, l) {
   E.main.textContent = l[0];
   E.sub.className = subZh ? 'zhs' : 'en';
   E.sub.textContent = l[1];
+  E.sub2.textContent = l[2] || ''; // the story's French, German and Danish lines carry a Chinese subtitle as well
+  E.sub2.hidden = !l[2];
   n.bubT = Math.max(5.2, 2.2 + (lang === 'zh' ? l[0].length * 0.16 : l[0].length * 0.06));
   n.bubW = 0;
   el.classList.remove('on');
@@ -131,23 +135,31 @@ function finale() {
   }, 8000);
   $('#bFire').hidden = false;
 }
+const letterEl = $('#letter');
 $('#letterClose').addEventListener('click', () => {
-  $('#letter').classList.remove('on');
-  setTimeout(() => ($('#letter').hidden = true), 500);
+  letterEl.classList.remove('on');
+  setTimeout(() => (letterEl.hidden = true), 500);
 });
 $('#bFire').addEventListener('click', () => {
   live.fwT = Math.max(live.fwT, 20);
   live.fwNext = 0;
   live.cinT = 14;
 });
-function toggleHelp() {
+const helpEl = $('#help');
+export function toggleHelp(v = helpEl.hidden) {
   late.navMenu.hidden = true;
   toggleBgm(false);
-  const h = $('#help');
-  h.hidden = !h.hidden;
+  helpEl.hidden = !v;
+  if (v) late.helpUI();
 }
-$('#bHelp').addEventListener('click', toggleHelp);
-$('#help').addEventListener('click', toggleHelp);
+$('#helpClose').onclick = () => toggleHelp(false);
+helpEl.addEventListener('pointerdown', e => {
+  if (e.target === helpEl) toggleHelp(false);
+});
+layer(letterEl, { z: 26, read: true, close: () => $('#letterClose').click() });
+layer(helpEl, { z: 34, key: 'KeyH', close: () => toggleHelp(false) });
+/* a clicked tool must not keep the focus, or the next jump would press it again */
+$('#hud').addEventListener('click', e => e.detail && !topLayer() && canvas.focus());
 $('#bMute').addEventListener('click', e => {
   e.stopPropagation();
   toggleBgm();

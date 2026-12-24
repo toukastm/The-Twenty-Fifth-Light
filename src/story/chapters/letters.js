@@ -1,20 +1,23 @@
 import { late, provide } from '../../core/late.js';
 import '../../engine/lod.js'; // evaluation order: the loader awaits that module first
-import { $, G, IS_TOUCH } from '../../core/kit.js';
+import { $, G } from '../../core/kit.js';
 import { colCircle } from '../../core/collision.js';
 import { P, player } from '../../player/input.js';
 import { sparkle } from '../../fx/particles.js';
+import { Vec } from '../../engine/lighting.js';
+import { pavement } from '../../world/streets.js';
+import { byDevice, glyph } from '../../ui/device.js';
 import { toast } from '../../ui/hud.js';
+import { layer } from '../../ui/layers.js';
 import { STORY, wait } from '../clock.js';
-import { shot, twoShot } from '../camera.js';
+import { roomView, shot } from '../camera.js';
 import { WHO, castOf, choose, hold, release, say } from '../dialogue.js';
 import { setGoal, spot, unspot } from '../goals.js';
-import { faceChar, faceTo, stand } from '../blocking.js';
+import { closer, converse, faceChar, stand } from '../blocking.js';
 import { save } from '../save.js';
-import { DARK_LINES } from '../script-lines.js';
 import { kindle } from '../score.js';
 import { gain } from '../keepsakes.js';
-import { CAST, prop } from '../cast.js';
+import { CAST, PROPS, lineNow, prop } from '../cast.js';
 import { placeSleigh } from './prologue.js';
 
 /* ---------- 第一章 · 没有地址的信 ---------- */
@@ -46,7 +49,7 @@ export function bagOpen(v) {
     return;
   }
   bagEl.innerHTML =
-    '<div class="sheet"><h3>没有地址的信<small>Letters with no address</small></h3>' +
+    '<div class="sheet night"><h3>没有地址的信<small>Letters with no address</small></h3>' +
     LETTERS.map(
       l =>
         '<article class="' +
@@ -57,24 +60,28 @@ export function bagOpen(v) {
         l.en +
         '</small></article>'
     ).join('') +
-    '<p class="tip">想一想每封信是写给谁的，走到那个人身边，按' +
-    (IS_TOUCH ? '「说话」' : ' E ') +
-    '。<br><small>Work out who each letter is for, walk up to them and ' +
-    (IS_TOUCH ? 'tap Talk' : 'press E') +
-    '.</small></p><button type="button">收起来 · Put away</button></div>';
+    '<p class="tip">想一想每封信是写给谁的，走到那个人身边，' +
+    '<span class="nb">' +
+    byDevice({ keys: '按 ' + glyph('act'), touch: '按「说话」', pad: '按 ' + glyph('act') }) +
+    '</span><small>Work out who each letter is for, walk up to them and <span class="nb">' +
+    byDevice({ keys: 'press ' + glyph('act'), touch: 'tap Talk', pad: 'press ' + glyph('act') }) +
+    '</span></small></p><button type="button" class="plate" data-first>收起来 · Put away</button></div>';
   bagEl.hidden = false;
   bagEl.querySelector('button').onclick = e => {
     e.stopPropagation();
     bagEl.hidden = true;
   };
 }
+layer(bagEl, { z: 24, close: () => bagOpen(false) });
 bagEl.addEventListener('pointerdown', e => {
   if (e.target === bagEl) bagEl.hidden = true;
 });
 export let beiProps = null;
 export function placeBei() {
   const b = CAST.bei;
-  stand(b, 3.7, 18.6, 0.35, { pose: STORY.done.hear ? null : 'work' });
+  /* down in the snow among his letters, until somebody comes to help */
+  if (STORY.done.letters) stand(b, 3.7, 18.6, 0.35);
+  else stand(b, 3.7, 18.6, 0.35, { pose: 'sit', lift: pavement(3.7, 18.6) - 0.3 });
   b.quiet = true;
   if (!beiProps) {
     beiProps = prop(
@@ -122,10 +129,11 @@ export function placeBei() {
   beiProps.visible = true;
 }
 export function letterStage() {
+  STORY.phase = 'letters';
+  late.chenRoom();
   placeSleigh();
   placeBei();
   const b = CAST.bei;
-  for (const k of ['skater', 'baker', 'snowman']) CAST[k].keep = true;
   if (STORY.done.letters) return lettersOut();
   setGoal('看看他丢了什么', 'See what he has lost', b);
   b.sp = spot({ n: b, r: 2.9, zh: '跟邮差说话', en: 'Talk to the postman', btn: ['说话', 'Talk'], fn: beiTalk });
@@ -134,19 +142,19 @@ async function beiTalk() {
   const b = CAST.bei;
   unspot(b.sp);
   hold();
-  b.pose = b.c.pose = null;
-  faceChar(b.c);
-  b.baseYaw = b.c.yaw = faceTo(b.c, player.x, player.z);
-  const s = twoShot(player, b.c);
-  shot(s.p, s.l, 1.2);
+  converse(b);
   await wait(0.7);
   await say('bei', '别踩！……啊，对不起。地上都是信。', 'Careful! …Sorry. There are letters all over the ground.');
+  /* he gets to his feet */
+  b.pose = b.c.pose = null;
+  b.c.hopT = 0.45;
   await say(
     'bei',
     '钟一停，信封上的字就全冻掉了。寄给谁，从哪里来，都没了。',
     'When the clock stopped, the ink froze right off the envelopes. Who they’re for, where they’re from. Gone.'
   );
   await say('glim', '没写名字。可还是有人在等它们。', 'No names on them. Someone is waiting for them all the same.');
+  closer(b);
   await say(
     'bei',
     '里面的话还在。可是我不敢猜。送错一封信，比不送还糟。',
@@ -156,6 +164,7 @@ async function beiTalk() {
     ['让我试试。', 'Let me try.'],
     ['反正我也不知道该去哪儿。', 'I don’t know where I’m going anyway.']
   ]);
+  converse(b, 1.4);
   await say(
     'bei',
     q ? '那正好。信也不知道。' : '真的？……那这三封，拜托你了。',
@@ -176,29 +185,50 @@ export const lettersLeft = () => LETTERS.filter(l => !STORY.done['L_' + l.id]);
 function lettersOut() {
   const n = lettersLeft().length;
   if (!n) return lettersDone();
-  setGoal('把信交给对的人（' + (3 - n) + '/3）', 'Give each letter to the right person', null, {
-    btn: '✉',
+  setGoal('把信交给对的人（' + (3 - n) + '/3）', 'Give each letter to the right person (' + (3 - n) + '/3)', null, {
+    btn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 6.500l9 6.500 9-6.500"/></svg>',
+    label: '看看信 · The letters',
     fn: () => bagOpen()
   });
 }
 /* with letters in the bag, E next to anyone offers them one */
-let asked = 0;
+export const canGive = n =>
+  !!n &&
+  STORY.on &&
+  !STORY.free &&
+  !STORY.lock &&
+  STORY.done.letters &&
+  !STORY.done.hear &&
+  lettersLeft().length > 0 &&
+  !n.staged;
 function storyTalk(n) {
-  if (!STORY.on || STORY.free || STORY.lock || !n) return false;
-  if (!STORY.done.letters || STORY.done.hear || !lettersLeft().length || n.staged) return false;
+  if (!canGive(n)) return false;
   giveLetter(n);
   return true;
 }
 async function giveLetter(n) {
   hold();
-  n.focusT = 999;
-  n.c.speed = 0;
   const left = lettersLeft();
-  if (!P.house) {
-    const s = twoShot(player, n.c);
-    shot(s.p, s.l, 0.9);
-  }
-  faceChar(n.c);
+  /* they stop for you: a walker stands still, a skater glides to a halt */
+  const was = { role: n.role, baseYaw: n.baseYaw };
+  n.role = 'static';
+  n.staged = true; // part of the picture, so the camera does not clear them out of it
+  n.c.speed = 0;
+  n.c.pose = null;
+  if (P.house) {
+    faceChar(n.c);
+    n.baseYaw = Math.atan2(player.x - n.c.x, player.z - n.c.z);
+    n.c.yaw = n.baseYaw;
+    shot(roomView(n.house, n.c, player, n.c.lift), new Vec(n.c.x, n.c.lift + 1.08, n.c.z), 0.9, { sway: 0.012 });
+  } else converse(n, 0.9);
+  const done = () => {
+    n.role = was.role;
+    n.staged = false;
+    n.baseYaw = was.baseYaw;
+    n.c.pose = n.pose || null;
+    n.focusT = 0.6;
+    release();
+  };
   const nm = Array.isArray(n.name) ? n.name : [n.name, n.name];
   WHO.npc = [nm[0], nm[1], '#ffe7c4'];
   castOf.npc = n.c;
@@ -209,16 +239,11 @@ async function giveLetter(n) {
   });
   const l = left[i];
   if (!l) {
-    const D = DARK_LINES[n.lang] || DARK_LINES.zh,
-      x = n.keep ? n.line() : D[asked++ % D.length];
-    await say(
-      'npc',
-      n.lang === 'en' ? x[1] : n.lang === 'zh' ? x[0] : x[1],
-      n.lang === 'zh' ? x[1] : n.lang === 'en' ? x[0] : '',
-      n.lang === 'zh' || n.lang === 'en' ? {} : { nat: x[0] }
-    );
-    n.focusT = 0;
-    return release();
+    const [a, b, c] = lineNow(n);
+    if (n.lang === 'zh') await say('npc', a, b);
+    else if (n.lang === 'en') await say('npc', b, a);
+    else await say('npc', c, b, { nat: a });
+    return done();
   }
   if (CAST[l.id] !== n) {
     const w = [
@@ -241,12 +266,10 @@ async function giveLetter(n) {
           snowman: 'A nose chosen at a vegetable market. …What kind of nose is that?'
         }[l.id]
       );
-    n.focusT = 0;
-    return release();
+    return done();
   }
   await delivered(l, n);
-  n.focusT = 0;
-  release();
+  done();
   lettersOut();
 }
 async function delivered(l, n) {
@@ -291,7 +314,11 @@ async function delivered(l, n) {
   n.c.happyT = 3;
   n.c.hopT = 0.45;
   toast(
-    '<span class="zh">信送到了 · ' + (3 - lettersLeft().length) + ' / 3</span><span class="en">Letter delivered</span>',
+    '<span class="zh">信送到了 · ' +
+      (3 - lettersLeft().length) +
+      ' / 3</span><span class="en">Letter delivered · ' +
+      (3 - lettersLeft().length) +
+      ' / 3</span>',
     2400
   );
 }
@@ -313,10 +340,7 @@ async function beiGift() {
   const b = CAST.bei;
   unspot(b.sp);
   hold();
-  faceChar(b.c);
-  b.baseYaw = faceTo(b.c, player.x, player.z);
-  const s = twoShot(player, b.c);
-  shot(s.p, s.l, 1.1);
+  converse(b, 1.1);
   await wait(0.6);
   await say('bei', '三封都对了？你怎么知道的？', 'All three? How did you know?');
   await choose([
@@ -324,13 +348,36 @@ async function beiGift() {
     ['他们自己说的，只是没人注意。', 'They’d already told everyone. Nobody noticed.']
   ]);
   await say('bei', '……等一下。有样东西。', '…Wait. There’s something.');
+  /* a small parcel, still in last year's paper, held out between the two of you */
+  const f = b.c.yaw,
+    box = prop(
+      k => {
+        k.add(G.box, 0, 0, 0, 0.3, 0.22, 0.26, 0xefe2c4);
+        k.add(G.box, 0, 0, 0, 0.31, 0.23, 0.045, 0xb8302a);
+        k.add(G.box, 0, 0, 0, 0.045, 0.23, 0.27, 0xb8302a);
+        for (const q of [-1, 1]) k.add(G.sphL, q * 0.06, 0.14, 0, 0.07, 0.035, 0.035, 0xb8302a, { rz: q * 0.5 });
+        k.add(G.box, 0.09, 0.114, 0.08, 0.1, 0.004, 0.06, 0xfdf5e2, { ry: 0.4 });
+      },
+      b.c.x + Math.sin(f) * 0.52,
+      pavement(b.c.x, b.c.z) + 0.78,
+      b.c.z + Math.cos(f) * 0.52,
+      f
+    );
+  b.pose = b.c.pose = 'work';
+  sparkle(box.position.x, box.position.y + 0.2, box.position.z, 8, [1, 0.86, 0.5]);
+  closer(b, player, 1.8, { d: 2.4 });
   await say(
     'bei',
     '去年圣诞节早上，有人把它放在我门口。没写是谁送的。我一直没舍得拆。',
     'Last Christmas morning someone left this on my doorstep. It didn’t say who from. I never had the heart to open it.'
   );
   await say('bei', '不知道为什么，我觉得它是你的。', 'I don’t know why, but I think it belongs to you.');
-  await late.memory('hear');
+  await late.memory('hear', () => {
+    PROPS.remove(box);
+    box.geometry.dispose();
+    b.pose = b.c.pose = null;
+    converse(b, 0);
+  });
   await gain('hear');
   await say('glim', '等等。你的围巾，刚才是红色的吗？', 'Hold on. Was your scarf red a moment ago?');
   await say(
@@ -346,6 +393,7 @@ async function beiGift() {
 /* reached from modules that load before this one */
 provide({
   bagEl,
+  canGive,
   placeBei,
   letterStage,
   storyTalk

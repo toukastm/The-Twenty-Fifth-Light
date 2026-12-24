@@ -17,7 +17,6 @@ const MM = $('#mini'),
   MMS = IS_SMALL ? 112 : 150,
   MDPR = Math.min(2, devicePixelRatio || 1);
 MM.width = MM.height = MMS * MDPR;
-MM.style.width = MM.style.height = MMS + 'px';
 export const MAPV = {
   pxm: 2,
   x0: BND.x0 - 30,
@@ -89,8 +88,6 @@ function drawMapBase() {
   }
 }
 drawMapBase();
-MM.style.pointerEvents = 'auto';
-MM.style.cursor = 'pointer';
 MM.addEventListener('click', e => {
   e.stopPropagation();
   MAPV.whole = !MAPV.whole;
@@ -152,17 +149,19 @@ export function drawMap() {
   c.fillStyle = '#0e2136';
   c.fillRect(0, 0, W, W);
   c.drawImage(mapBase, bx(cx - rad), bz(cz - rad), rad * 2 * MAPV.pxm, rad * 2 * MAPV.pxm, 0, 0, W, W);
-  const r = Math.max(2 * MDPR, 1.6 * s);
+  const r = Math.max(2 * MDPR, 1.6 * s),
+    told = late.STORY.on && !late.STORY.free; // while the story is being told, gold on the map means only one thing: go there
   for (const n of NPCS) {
     if (n.away) continue;
     const x = wx(n.c.x),
       y = wz(n.c.z);
     if (x < -4 || y < -4 || x > W + 4 || y > W + 4) continue;
-    c.fillStyle = n.met ? '#9fb3c5' : '#ffd464';
+    const known = told || n.met;
+    c.fillStyle = known ? '#9fb3c5' : '#ffd464';
     c.beginPath();
-    c.arc(x, y, n.met ? r * 0.8 : r, 0, TAU);
+    c.arc(x, y, known ? r * 0.8 : r, 0, TAU);
     c.fill();
-    if (!n.met) {
+    if (!known) {
       c.strokeStyle = 'rgba(90,50,10,.6)';
       c.lineWidth = MDPR * 0.8;
       c.stroke();
@@ -249,8 +248,8 @@ export function drawMap() {
   c.stroke();
   c.restore();
   c.restore();
-  c.strokeStyle = 'rgba(255,255,255,.85)';
-  c.lineWidth = 2 * MDPR;
+  c.strokeStyle = '#e8c684';
+  c.lineWidth = 1.5 * MDPR;
   c.beginPath();
   c.arc(h, h, h - MDPR, 0, TAU);
   c.stroke();
