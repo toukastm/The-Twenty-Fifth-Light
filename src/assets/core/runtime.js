@@ -1,55 +1,39 @@
 import * as THREE from 'three';
 import { ChristmasAssets } from '../registry.js';
 import { makeCanvas } from '../textures/masonry.js';
-import { TEXTURE_JOBS, makeMaterials, uniforms } from '../materials/building.js';
-import { DECOR_TEXTURE_JOBS, makeNatureMaterials } from '../materials/nature.js';
-import { STREET_TEXTURE_JOBS, makeStreetMaterials } from '../materials/street.js';
+import { paintAll } from '../workshop/foreman.js';
+import { makeMaterials, uniforms } from '../materials/building.js';
+import { makeNatureMaterials } from '../materials/nature.js';
+import { makeStreetMaterials } from '../materials/street.js';
 import { makeCathedralMaterials } from '../materials/cathedral.js';
-import { INTERIOR_TEXTURE_JOBS, makeInteriorMaterials } from '../textures/interior.js';
-import { CATHEDRAL_TEXTURE_JOBS, makeCathedralInteriorMaterials } from '../materials/cathedral-interior.js';
+import { makeInteriorMaterials } from '../materials/interior.js';
+import { makeCathedralInteriorMaterials } from '../materials/cathedral-interior.js';
 
 /* ---------- Set-up and per-frame helpers ---------- */
-let preparing = null;
-
-/** Paints every Canvas texture, then mixes every material. Await it once before calling any create*() factory.
-   renderer is only asked for its maximum anisotropy. onStep(label, 0…1) is optional, for a loading bar. */
-export function prepare(renderer, onStep) {
-  return (
-    preparing ||
-    (preparing = (async () => {
-      const jobs = [
-        ...TEXTURE_JOBS,
-        ...DECOR_TEXTURE_JOBS,
-        ...INTERIOR_TEXTURE_JOBS,
-        ...STREET_TEXTURE_JOBS,
-        ...CATHEDRAL_TEXTURE_JOBS
-      ];
-      const maxAniso = renderer ? renderer.capabilities.getMaxAnisotropy() : 8;
-      for (let i = 0; i < jobs.length; i++) {
-        if (onStep) onStep(jobs[i][0], i / jobs.length);
-        await new Promise(resolve => setTimeout(resolve, 0));
-        jobs[i][1]();
-      }
-      makeMaterials(maxAniso);
-      makeNatureMaterials(maxAniso);
-      makeStreetMaterials();
-      makeInteriorMaterials();
-      makeCathedralMaterials();
-      makeCathedralInteriorMaterials();
-      readiness.done = true;
-      if (onStep) onStep('Ready', 1);
-    })())
-  );
+/** Has every texture painted and mixes every material. Call it once before any create*() factory: the factories can be used
+    at once, what it returns is a promise to await before the first frame is drawn, when all the pictures have come in.
+    renderer is only asked for its maximum anisotropy. */
+export function prepare(renderer) {
+  const maxAniso = renderer ? renderer.capabilities.getMaxAnisotropy() : 8,
+    painted = paintAll();
+  makeMaterials(maxAniso);
+  makeNatureMaterials(maxAniso);
+  makeStreetMaterials();
+  makeInteriorMaterials();
+  makeCathedralMaterials();
+  makeCathedralInteriorMaterials();
+  readiness.done = true;
+  return painted;
 }
 const readiness = { done: false };
 
-/** Publishes factories on window.ChristmasAssets. They refuse to run before prepare() has finished. */
+/** Publishes factories on window.ChristmasAssets. They refuse to run before prepare(). */
 export function registerFactories(factories) {
   for (const [name, make] of Object.entries(factories)) {
     ChristmasAssets[name] = (...args) => {
       if (!readiness.done)
         throw new Error(
-          `ChristmasAssets.${name}() was called too early: await ChristmasAssets.prepare(renderer) first`
+          `ChristmasAssets.${name}() was called too early: ChristmasAssets.prepare(renderer) comes first`
         );
       return make(...args);
     };

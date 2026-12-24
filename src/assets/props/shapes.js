@@ -156,8 +156,13 @@ const SPRAY = [
   cardGeo([0, 0], { rows: 2, arch: 0.42, cross: 0.7 }),
   cardGeo([1, 0], { rows: 2, arch: 0.42, cross: 0.7 })
 ];
+/* the same from thirty metres: one flat sheet where three sprays were */
+const FAR_SPRAY = [cardGeo([0, 0], { rows: 1, cross: 0 }), cardGeo([1, 0], { rows: 1, cross: 0 })],
+  FEWER = 3,
+  LARGER = 1.6;
 const _n = vec3(),
-  _v = vec3();
+  _v = vec3(),
+  _m = new THREE.Matrix4();
 /** one spray from p along dir; out = the way the plant faces there, for its shading; tone darkens the inside */
 export function spray(k, p, dir, size, out, tone = 1, roll = 0) {
   (k.sprays ||= []).push({
@@ -170,9 +175,11 @@ export function spray(k, p, dir, size, out, tone = 1, roll = 0) {
     v: k.sprays.length & 1
   });
 }
-/** called by the baker: the gathered sprays as one foliage geometry */
-export function spraysGeometry(list) {
-  const n = list.length * SPRAY[0].count,
+/** called by the baker: the gathered sprays as one foliage geometry; far = as they look from across the street */
+export function spraysGeometry(all, far = false) {
+  const list = far ? all.filter((_, i) => i % FEWER === 0) : all,
+    shapes = far ? FAR_SPRAY : SPRAY,
+    n = list.length * shapes[0].count,
     P = new Float32Array(n * 3),
     N = new Float32Array(n * 3),
     T = new Float32Array(n * 2),
@@ -181,11 +188,12 @@ export function spraysGeometry(list) {
     nm = new THREE.Matrix3();
   let i = 0;
   for (const f of list) {
-    const g = SPRAY[f.v];
-    nm.getNormalMatrix(f.m);
+    const g = shapes[f.v],
+      m = far ? _m.copy(f.m).scale(_v.setScalar(LARGER)) : f.m;
+    nm.getNormalMatrix(m);
     for (let j = 0; j < g.count; j++, i++) {
       _v.set(g.p[j * 3], g.p[j * 3 + 1], g.p[j * 3 + 2])
-        .applyMatrix4(f.m)
+        .applyMatrix4(m)
         .toArray(P, i * 3);
       _v.set(g.n[j * 3], g.n[j * 3 + 1], g.n[j * 3 + 2])
         .applyMatrix3(nm)

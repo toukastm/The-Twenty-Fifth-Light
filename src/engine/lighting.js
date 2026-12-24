@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { ChristmasAssets, ChristmasAnimals } from '../assets/index.js';
+import { dismissHelpers, give } from '../assets/workshop/foreman.js';
 import { late } from '../core/late.js';
 import { live } from '../core/live.js';
-import { $, IS_SMALL, damp } from '../core/kit.js';
+import { $, IS_SMALL, damp, hyp } from '../core/kit.js';
 import { TCFG } from '../core/collision.js';
 import { scene } from '../world/map.js';
 import { commitSize, renderer } from './renderer.js';
@@ -10,10 +11,13 @@ import { commitSize, renderer } from './renderer.js';
 export const A = ChristmasAssets,
   Zoo = ChristmasAnimals,
   Vec = THREE.Vector3;
-const yieldStep = () => new Promise(r => setTimeout(r, 12));
+/* let the page breathe between two pieces of work, but not more often than anybody could see */
+let breath = 0;
 export const stage = async (n, s) => {
-  progress(n, s);
-  await yieldStep();
+  progress(Math.max(1, (n - 34) * 1.515), s);
+  if (performance.now() - breath < 45) return;
+  await new Promise(r => setTimeout(r, 0));
+  breath = performance.now();
 };
 export function progress(n, s) {
   const b = $('#loading');
@@ -27,7 +31,11 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 commitSize();
 await stage(1, '冬夜初雪 · Winter light');
-await A.prepare(renderer, (s, k) => progress(2 + 32 * k, '绘制纹理 · ' + s));
+/* helpers paint the surfaces while the page builds what will wear them; thrift.js waits for the last of them */
+export const painted = A.prepare(renderer);
+/* the animals are drawn beside the page while it builds the town, and are ready long before anybody walks a dog */
+export const combed = Zoo.order([...Zoo.DOG_BREEDS, ...Zoo.CAT_BREEDS], 'high', give);
+Promise.all([painted, combed]).then(dismissHelpers);
 const look = A.applySkyPreset('night', { snow: 0.92, phase: 0.86, cloud: 0.32, wet: 0.58, wind: 0.6, twinkle: 0.94 });
 export const sky = A.createWinterSky(1140);
 scene.add(sky);
@@ -96,7 +104,7 @@ export function lightStep(dt, t) {
   if (live.lightTick <= 0) {
     live.lightTick = 0.12;
     for (const s of sources) {
-      const d = Math.hypot(s.p.x - late.player.x, s.p.z - late.player.z, s.p.y - late.P.base);
+      const d = hyp(s.p.x - late.player.x, s.p.z - late.player.z, s.p.y - late.P.base);
       s.weight =
         s.kind === 'glim'
           ? late.GL.k > 0.05

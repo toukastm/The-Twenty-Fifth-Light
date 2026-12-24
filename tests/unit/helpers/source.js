@@ -44,7 +44,7 @@ export function walk(node, visit, deferred = false, parent = null) {
 export function imports(file) {
   return tree(file)
     .body.filter(n => n.source && /^(Import|Export)/.test(n.type))
-    .map(n => n.source.value)
+    .map(n => n.source.value.replace(/\?worker.*/, '')) // a helper's own program is bundled into the page
     .filter(s => s.startsWith('.') && s.endsWith('.js'))
     .map(s => path.resolve(path.dirname(file), s));
 }

@@ -457,10 +457,10 @@
       if (F.st !== 'run') fail('the fawn let itself be rushed');
       return;
     }
-    if (seen(el) && el.dataset.s === 'go') {
-      look(Math.atan2(F.x - player.x, F.z - player.z));
-      down('KeyW');
-    } else letGo();
+    // round what stands in the way, as anybody would; the third hiding place is behind a hedge
+    const free = () => seen(el) && el.dataset.s === 'go';
+    if (free()) await walk(F, { reach: 0.6, run: false, stop: () => !free(), what: 'the fawn' });
+    letGo();
     await tick();
   }
   const flip = (s, i) => s.map((v, j) => (j === i || j === (i + 1) % 5 || j === (i + 4) % 5 ? v ^ 1 : v));

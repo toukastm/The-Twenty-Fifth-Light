@@ -1,6 +1,15 @@
-import * as THREE from 'three';
 import { TAU, clamp, hash2, lerp, phoneScreen, rng, smooth } from '../core/geometry.js';
-import { makeCanvas, mixTexel, noiseFields, sampleNoise, setTexel, surface, texOf, textures } from './masonry.js';
+import {
+  makeCanvas,
+  mixTexel,
+  noiseFields,
+  sampleNoise,
+  setTexel,
+  surface,
+  texOf,
+  textures,
+  twoChannels
+} from './masonry.js';
 const { PI, sin, cos, sqrt, abs, min, max, floor, pow } = Math;
 
 /* ---------- Procedural textures: needles, bark, iron, ribbon, gift wrap ---------- */
@@ -40,13 +49,9 @@ export function atlasFrom(name, C, A, H, Sn, strength, rough, blur = 0) {
       O[i + 3] = 255;
     }
   }
-  const cv = d => {
-      const c = makeCanvas(w, h);
-      c.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(d, w, h), 0, 0);
-      return c;
-    },
-    T = { map: texOf(C, true), alphaMap: texOf(A), normalMap: texOf(cv(N)), orm: texOf(cv(O)) };
-  for (const t of Object.values(T)) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  const cv = d => new ImageData(d, w, h),
+    T = { map: texOf(C, true), alphaMap: twoChannels(texOf(A)), normalMap: texOf(cv(N)), orm: texOf(cv(O)) };
+  for (const t of Object.values(T)) t.clamp = true;
   textures[name] = T;
 }
 export const painter = (w, h, bg) => {

@@ -1,23 +1,7 @@
 import * as THREE from 'three';
 import { late, provide } from '../../core/late.js';
-import {
-  NOISE_SIZE,
-  makeCanvas,
-  makeNoiseFields,
-  noiseFields,
-  texBrick,
-  texClay,
-  texInterior,
-  texLead,
-  texOf,
-  texPaint,
-  texPlaster,
-  texRubble,
-  texSandstone,
-  texSnow,
-  texTimber,
-  textures
-} from '../textures/masonry.js';
+import { NOISE_SIZE, makeCanvas, noiseFields, textures } from '../textures/masonry.js';
+import { toTexture } from '../textures/hang.js';
 const { min } = Math;
 
 /* ---------- Materials: masonry, wood, glass, indoor twins ---------- */
@@ -240,7 +224,10 @@ export function makeMaterials(maxAniso) {
     id.data[i * 4 + 3] = 255;
   }
   ng.putImageData(id, 0, 0);
-  uniforms.uNoise.value = texOf(nc, false, 4);
+  const noise = (uniforms.uNoise.value = toTexture(''));
+  noise.image = nc;
+  noise.anisotropy = 4;
+  noise.needsUpdate = true;
   for (const t of Object.values(textures)) for (const x of Object.values(t)) x.anisotropy = min(maxAniso, 12);
   const D = (k, mat, o = {}) => {
     mat.name = k;
@@ -434,68 +421,6 @@ export function makeMaterials(maxAniso) {
     { cast: false }
   );
 }
-export const TEXTURE_JOBS = [
-  ['Weaving noise fields', makeNoiseFields],
-  [
-    'Firing red brick',
-    () =>
-      texBrick(
-        'brickRed',
-        [
-          [158, 74, 52],
-          [146, 66, 46],
-          [172, 88, 62],
-          [134, 58, 44],
-          [164, 80, 50],
-          [150, 62, 48]
-        ],
-        [158, 149, 136],
-        1
-      )
-  ],
-  [
-    'Firing brown brick',
-    () =>
-      texBrick(
-        'brickBrown',
-        [
-          [104, 66, 56],
-          [92, 58, 52],
-          [118, 74, 60],
-          [84, 54, 50],
-          [110, 62, 52],
-          [98, 70, 62]
-        ],
-        [146, 138, 128],
-        2
-      )
-  ],
-  ['Cutting sandstone', texSandstone],
-  [
-    'Laying rubble',
-    () =>
-      texRubble(
-        'rubble',
-        8,
-        [
-          [150, 138, 120],
-          [134, 124, 110],
-          [164, 148, 124],
-          [120, 112, 104],
-          [156, 132, 108]
-        ],
-        7,
-        21
-      )
-  ],
-  ['Trowelling plaster', texPlaster],
-  ['Hewing oak', texTimber],
-  ['Brushing paint', texPaint],
-  ['Firing roof tiles', texClay],
-  ['Packing snow', texSnow],
-  ['Beating lead', texLead],
-  ['Lighting rooms', texInterior]
-];
 
 /* reached from modules that load before this one */
 provide({

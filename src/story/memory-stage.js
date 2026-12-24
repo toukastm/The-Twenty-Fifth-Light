@@ -69,6 +69,11 @@ export const MEM = (() => {
     S.add(snowP);
   }
   const M = {
+    /* the empty stage, for the rehearsal (engine/warm.js) */
+    premiere() {
+      if (!S) build();
+      return { scene: S, camera: cam };
+    },
     get scene() {
       return S;
     },

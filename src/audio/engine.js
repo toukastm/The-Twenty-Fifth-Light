@@ -164,7 +164,18 @@ function impulseOf(S, rate, seed) {
     return o;
   });
 }
-const ROOMS = {};
+const ROOMS = {},
+  TUNED = {},
+  USUAL_RATE = 48000,
+  seedOf = i => 50 + i * 7;
+/* The echoes of six rooms take a sixth of a second to work out, and sound may only begin with a click. So they are worked
+   out beforehand, one at a time (engine/warm.js), for the usual rate; at 44.1 kHz a room is then a twelfth larger. */
+export function* tuneRooms() {
+  for (const [i, name] of Object.keys(SPACES).entries()) {
+    TUNED[name] ||= impulseOf(SPACES[name], USUAL_RATE, seedOf(i));
+    yield;
+  }
+}
 export let spaceIn = null,
   hallIn = null;
 const SPACE = { snow: 1, street: 0, room: 0, minster: 0, wet: 1, echo: 0 }; // what is wanted now
@@ -173,7 +184,9 @@ function makeRoom(name, seed) {
     into = AC.createGain(),
     cv = AC.createConvolver(),
     out = AC.createGain();
-  cv.buffer = toBuffer(impulseOf(S, AC.sampleRate, seed), AC.sampleRate);
+  const ready = Math.abs(AC.sampleRate / USUAL_RATE - 1) < 0.1 && TUNED[name];
+  cv.buffer = toBuffer(ready || impulseOf(S, AC.sampleRate, seed), AC.sampleRate);
+  delete TUNED[name];
   into.gain.value = name === 'hall' ? 1 : 0;
   out.gain.value = S.level;
   into.connect(cv);
@@ -264,7 +277,7 @@ export function attach(ctx) {
 
   /* reverberation */
   spaceIn = G();
-  for (const [i, k] of Object.keys(SPACES).entries()) ROOMS[k] = makeRoom(k, 50 + i * 7);
+  for (const [i, k] of Object.keys(SPACES).entries()) ROOMS[k] = makeRoom(k, seedOf(i));
   hallIn = ROOMS.hall.into;
 
   /* music and musical cues. townBus is what the minster fades when its own music takes over */

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { textures } from '../textures/masonry.js';
-import { texBarks, texCast, texNeedles, texPaper, texRibbon } from '../textures/nature.js';
 import { materialLibrary, pbrMaterial, standardMaterial, uniforms, weathered } from './building.js';
 const { min } = Math;
 
@@ -247,10 +246,3 @@ export function makeNatureMaterials(maxAniso) {
     { cast: false }
   );
 }
-export const DECOR_TEXTURE_JOBS = [
-  ['Painting spruce needles', texNeedles],
-  ['Growing bark', texBarks],
-  ['Casting iron', texCast],
-  ['Weaving ribbon', texRibbon],
-  ['Printing gift wrap', texPaper]
-];

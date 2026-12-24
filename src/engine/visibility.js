@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { provide } from '../core/late.js';
+import { hyp } from '../core/kit.js';
 import { TCFG } from '../core/collision.js';
 import { camera } from './renderer.js';
 import { dom } from '../world/landmark.js';
@@ -19,20 +20,20 @@ const frustum = new THREE.Frustum(),
   spHere = new THREE.Sphere();
 export function cullTown() {
   const eye = camera.position;
-  if (BUS.g.visible && eye.y < 3.05 && Math.hypot(BUS.x - eye.x, BUS.z - eye.z) < 2.99)
+  if (BUS.g.visible && eye.y < 3.05 && hyp(BUS.x - eye.x, BUS.z - eye.z) < 2.99)
     BUS.g.visible = BUS.driver.root.visible = false;
   for (const n of NPCS) {
     if (!n.c.root.visible) continue;
     const c = n.c,
       y = eye.y - (c.lift || 0);
-    if (y > -0.22 && y < 2.62 * c.scale && Math.hypot(eye.x - c.x, eye.z - c.z) < 0.87 * c.scale) {
+    if (y > -0.22 && y < 2.62 * c.scale && hyp(eye.x - c.x, eye.z - c.z) < 0.87 * c.scale) {
       c.root.visible = false;
       if (n.dog) n.dog.model.visible = n.dog.leash.visible = false;
     }
   }
   frustum.setFromProjectionMatrix(frMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const h of HOUSES) {
-    const d = Math.hypot(eye.x - h.x, eye.z - h.z);
+    const d = hyp(eye.x - h.x, eye.z - h.z);
     const close = d < 31,
       indoor = !!P.house && P.base < 8 && CAM.fpK < 0.2;
     spHere.center.set(h.x, h.H * 0.5, h.z);

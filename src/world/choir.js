@@ -77,6 +77,7 @@ function verseSprite() {
   c.height = 288;
   const tx = new THREE.CanvasTexture(c);
   tx.colorSpace = THREE.SRGBColorSpace;
+  tx.userData.redrawn = true; // keeps its canvas, see engine/thrift.js
   const m = new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false, fog: false, opacity: 0 });
   const sp = new THREE.Sprite(m);
   sp.scale.set(6.3, 1.772, 1);

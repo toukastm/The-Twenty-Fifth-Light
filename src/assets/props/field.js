@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, toLinearRgb } from '../core/geometry.js';
+import { Kit, measure, toLinearRgb } from '../core/geometry.js';
 import { materialLibrary } from '../materials/building.js';
 import { DRY, WEATHERED, spraysGeometry } from './shapes.js';
 
@@ -28,7 +28,6 @@ export function bake(kit) {
     for (const [key, geo] of p.geos)
       for (const [m, c] of list) add(key, geo, m, p.tint && !p.tint.includes(key) ? undefined : c);
   const out = new Map(),
-    v = new THREE.Vector3(),
     nm = new THREE.Matrix3();
   for (const [key, list] of jobs) {
     let size = 0;
@@ -54,24 +53,39 @@ export function bake(kit) {
           dst = geo.attributes[name].array,
           s = L[name];
         if (!src) continue;
+        const from = src.array,
+          e = m && (name === 'position' || name === 'aSnow' ? _l.setFromMatrix4(m) : nm).elements,
+          turned = e && name !== 'position' && name !== 'aSnow',
+          [ox, oy, oz] = m && name === 'position' ? m.elements.slice(12, 15) : [0, 0, 0],
+          light = LIGHTER[key] || 1,
+          [tr, tg, tb] = tint || [1, 1, 1];
         for (let i = 0; i < n; i++) {
           const a = flip ? i - (i % 3) + ((3 - (i % 3)) % 3) : i,
             q = (o + i) * s;
           if (s === 2) {
-            dst[q] = src.array[a * 2];
-            dst[q + 1] = src.array[a * 2 + 1];
+            dst[q] = from[a * 2];
+            dst[q + 1] = from[a * 2 + 1];
             continue;
           }
-          v.fromArray(src.array, a * 3);
+          let x = from[a * 3],
+            y = from[a * 3 + 1],
+            z = from[a * 3 + 2];
           if (name === 'color') {
-            v.multiplyScalar(LIGHTER[key] || 1);
-            if (tint) v.set(v.x * tint[0], v.y * tint[1], v.z * tint[2]);
-          } else if (m) {
-            if (name === 'position') v.applyMatrix4(m);
-            else if (name === 'aSnow') v.applyMatrix4(m).sub(_o.setFromMatrixPosition(m));
-            else v.applyMatrix3(nm).normalize();
+            x *= light * tr;
+            y *= light * tg;
+            z *= light * tb;
+          } else if (e) {
+            const X = e[0] * x + e[3] * y + e[6] * z + ox,
+              Y = e[1] * x + e[4] * y + e[7] * z + oy,
+              Z = e[2] * x + e[5] * y + e[8] * z + oz,
+              l = turned ? 1 / (Math.sqrt(X * X + Y * Y + Z * Z) || 1) : 1;
+            x = X * l;
+            y = Y * l;
+            z = Z * l;
           }
-          v.toArray(dst, q);
+          dst[q] = x;
+          dst[q + 1] = y;
+          dst[q + 2] = z;
         }
       }
       o += n;
@@ -80,7 +94,7 @@ export function bake(kit) {
   }
   return out;
 }
-const _o = new THREE.Vector3();
+const _l = new THREE.Matrix3();
 
 /** a finished model (a tree from the wood, say) taken apart into the same plain geometries */
 function bakeModel(group) {
@@ -226,12 +240,13 @@ export class PropField {
       plain = kind.coarse && bakeModel(kind.coarse());
     for (const [key, geo] of k.model ? bakeModel(k.model) : bake(k)) {
       geo.computeBoundingBox();
-      geo.computeBoundingSphere();
+      measure(geo);
       box.union(geo.boundingBox);
       let far = null;
-      if (kind.far > kind.near && !kind.drop.includes(key)) {
+      if (key === 'foliage' && k.sprays && kind.far > kind.near) far = spraysGeometry(k.sprays, true);
+      else if (kind.far > kind.near && !kind.drop.includes(key)) {
         far = plain ? plain.get(key) || null : kind.cell ? coarse(geo, kind.cell) : geo;
-        if (far && far !== geo) far.computeBoundingSphere();
+        if (far && far !== geo) measure(far);
       }
       kind.geos.push({ key, geo, far, id: -1, farId: -1 });
       kind.triangles[0] += geo.attributes.position.count / 3;

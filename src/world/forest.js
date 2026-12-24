@@ -136,6 +136,17 @@ function likeness(parts, limit, cast) {
       tone.array.fill(c, n * 3, n * 3 + 3);
       n++;
     },
+    /* many at once, from a list made beforehand */
+    addAll(matrices, tones) {
+      const count = Math.min(tones.length / 3, limit - n);
+      if (count * 3 < tones.length) {
+        matrices = matrices.subarray(0, count * 16);
+        tones = tones.subarray(0, count * 3);
+      }
+      shared.array.set(matrices, n * 16);
+      tone.array.set(tones, n * 3);
+      n += count;
+    },
     commit() {
       for (const m of meshes) {
         m.count = n;
@@ -181,7 +192,22 @@ const stand = (geometry, limit) => likeness([{ name: 'distant', geometry, materi
 const plots = [...cells.values()].map(list => {
   const x = list.reduce((s, t) => s + t.x, 0) / list.length,
     z = list.reduce((s, t) => s + t.z, 0) / list.length;
-  return { list, x, z, r: Math.max(...list.map(t => Math.hypot(t.x - x, t.z - z))) + 5 };
+  /* what the plot looks like from far away never changes: one list for each distant form */
+  const bySort = [[], [], [], []];
+  for (const t of list) bySort[t.bare ? 3 : t.look].push(t);
+  return {
+    list,
+    x,
+    z,
+    r: Math.max(...list.map(t => Math.hypot(t.x - x, t.z - z))) + 5,
+    grown: Math.max(...list.map(t => t.grown)),
+    away: false,
+    stands: bySort.map(s =>
+      s.length
+        ? [new Float32Array(s.flatMap(t => t.far)), new Float32Array(s.flatMap(t => [t.tone, t.tone, t.tone]))]
+        : null
+    )
+  };
 });
 
 /* ---------- choosing ---------- */
@@ -215,16 +241,28 @@ export function chooseTrees(force) {
   const k = perf.mode === 2 ? 1.25 : tier === 2 ? 0.55 : tier ? 0.75 : 1;
   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const plot of plots) {
-    const gap = Math.hypot(plot.x - eye.x, plot.z - eye.z) - plot.r;
+    const gap = Math.sqrt((plot.x - eye.x) ** 2 + (plot.z - eye.z) ** 2) - plot.r;
     /* trees close behind your back still throw their shadow into the picture */
     if (gap > 34) {
       ball.center.set(plot.x, plot.list[0].y + 7, plot.z);
       ball.radius = plot.r + MARGIN + gap * 0.05;
       if (!frustum.intersectsSphere(ball)) continue;
+      /* nearly all of the wood: nobody in this plot is close enough to be more than a dark shape */
+      if (gap / (k * plot.grown) > REACH[2] + 2) {
+        if (!plot.away) for (const t of plot.list) t.lod = 3;
+        plot.away = true;
+        const form = (gap + plot.r) / k > SILHOUETTE ? 1 : 0;
+        for (let i = 0; i < 4; i++) {
+          const s = plot.stands[i];
+          if (s) (i === 3 ? BARE : DISTANT[i][form]).addAll(s[0], s[1]);
+        }
+        continue;
+      }
     }
+    plot.away = false;
     for (const t of plot.list) {
       /* what counts is how large it stands in the picture, so a tall tree is drawn well from farther away */
-      const d = Math.hypot(t.x - eye.x, t.y + 3 - eye.y, t.z - eye.z) / (k * t.grown);
+      const d = Math.sqrt((t.x - eye.x) ** 2 + (t.y + 3 - eye.y) ** 2 + (t.z - eye.z) ** 2) / (k * t.grown);
       let lod = d < REACH[0] ? 0 : d < REACH[1] ? 1 : d < REACH[2] ? 2 : 3;
       /* a tree on the border keeps the likeness it has */
       if (Math.abs(lod - t.lod) === 1 && Math.abs(d - REACH[Math.min(lod, t.lod)]) < 1.6) lod = t.lod;

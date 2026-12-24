@@ -1,7 +1,7 @@
 /* How people move. A step is built from the ground up: the foot that carries the weight stands still on the snow while the
    body travels over it, and everything above follows from that. The upper body is a set of wishes that are eased towards;
    the feet are not eased, or they would slide. */
-import { TAU, angWrap, clamp, lerp } from '../../core/kit.js';
+import { TAU, angWrap, clamp, hyp, lerp } from '../../core/kit.js';
 import { standing } from './rig.js';
 
 const { sin, cos, abs, max, min, pow, PI, exp, atan2, floor } = Math;
@@ -508,7 +508,7 @@ export function animate(c, dt, face) {
     const dx = c.lookX - c.x,
       dz = c.lookZ - c.z,
       a = angWrap(atan2(dx, dz) - c.yaw),
-      d = max(0.4, Math.hypot(dx, dz)),
+      d = max(0.4, hyp(dx, dz)),
       e = atan2(c.lookY - ((c.lift || 0) + c.y + 1.54 * c.scale * (c.seated ? 0.8 : 1)), d);
     gy = clamp(a, -1.35, 1.35) * c.lookK * (abs(a) > 2.2 ? 0 : 1);
     gp = clamp(-e, -0.7, 0.6) * c.lookK;

@@ -757,12 +757,43 @@ class VertexAccumulator {
     g.setAttribute('uv', B(this.t, 2));
     g.setAttribute('color', B(this.c, 3));
     if (this.d) g.setAttribute('aSnow', B(this.d, 3));
-    g.computeBoundingSphere();
+    measure(g);
     g.computeBoundingBox();
     return g;
   }
 }
-export const scratchColor = new THREE.Color();
+/** bounding sphere of a plain geometry, straight from its numbers: three.js reads every corner twice through an object */
+export function measure(g) {
+  const p = g.attributes.position.array;
+  let x0 = Infinity,
+    y0 = Infinity,
+    z0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity,
+    z1 = -Infinity;
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i],
+      y = p[i + 1],
+      z = p[i + 2];
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+  }
+  const x = (x0 + x1) / 2,
+    y = (y0 + y1) / 2,
+    z = (z0 + z1) / 2;
+  let far = 0;
+  for (let i = 0; i < p.length; i += 3) {
+    const d = (p[i] - x) ** 2 + (p[i + 1] - y) ** 2 + (p[i + 2] - z) ** 2;
+    if (d > far) far = d;
+  }
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), sqrt(far));
+  return g;
+}
+export const scratchColor = /* @__PURE__ */ new THREE.Color();
 const colorCache = new Map();
 export const toLinearRgb = c => {
   if (c === undefined) return [1, 1, 1];
@@ -852,7 +883,7 @@ export class Kit {
         let nx = nm[0] * a + nm[3] * b + nm[6] * c,
           ny = nm[1] * a + nm[4] * b + nm[7] * c,
           nz = nm[2] * a + nm[5] * b + nm[8] * c;
-        const l = hypot(nx, ny, nz) || 1;
+        const l = sqrt(nx * nx + ny * ny + nz * nz) || 1;
         an[q * 3] = nx / l;
         an[q * 3 + 1] = ny / l;
         an[q * 3 + 2] = nz / l;
@@ -888,7 +919,7 @@ export class Kit {
             X = uy * vz - uz * vy,
             Y = uz * vx - ux * vz,
             Z = ux * vy - uy * vx,
-            l = hypot(X, Y, Z);
+            l = sqrt(X * X + Y * Y + Z * Z);
           an[q] = l > 1e-12 ? X / l : 0;
           an[q + 1] = l > 1e-12 ? Y / l : 1;
           an[q + 2] = l > 1e-12 ? Z / l : 0;

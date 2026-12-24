@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { TAU, clamp, hash2, lerp, rng, smooth } from '../core/geometry.js';
 const { PI, sin, cos, sqrt, abs, min, max, floor } = Math;
 
@@ -63,17 +62,24 @@ export function makeNoiseFields() {
   };
 }
 export const sampleNoise = (f, x, y) => f[((y | 0) & NOISE_MASK) * NOISE_SIZE + ((x | 0) & NOISE_MASK)];
+/* a page paints on canvases of its own, a helper (workshop/bench.worker.js) on ones without a page */
 export const makeCanvas = (w, h = w) => {
+  if (typeof document === 'undefined') {
+    const c = new OffscreenCanvas(w, h);
+    c.getContext('2d', { willReadFrequently: true }); // the first asking decides: these pixels are wanted back
+    return c;
+  }
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   return c;
 };
-export const texOf = (canvas, srgb, aniso = 8) => {
-  const t = new THREE.CanvasTexture(canvas);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = aniso;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+/** a painted sheet: its pixels, and what the renderer has to know about them. textures/hang.js makes a texture of it; the
+    painting itself knows nothing of three.js, so that a helper without a page can do it. srgb: it holds colours.
+    clamp: it does not repeat. two: only red and green matter, half the memory of four */
+export const texOf = (image, srgb = false) => ({ image, srgb, clamp: false, two: false });
+export const twoChannels = t => {
+  t.two = true;
   return t;
 };
 export const textures = {};
@@ -117,12 +123,13 @@ export function surface(name, size, normalStrength, px, packHeight = false) {
       N[j + 3] = 255;
     }
   }
-  const cv = d => {
-    const c = makeCanvas(size);
-    c.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(d, size, size), 0, 0);
-    return c;
-  };
-  return (textures[name] = { map: texOf(cv(C), true), normalMap: texOf(cv(N)), orm: texOf(cv(R)) });
+  const cv = d => new ImageData(d, size, size);
+  const orm = texOf(cv(R));
+  return (textures[name] = {
+    map: texOf(cv(C), true),
+    normalMap: texOf(cv(N)),
+    orm: packHeight ? orm : twoChannels(orm)
+  });
 }
 export const mixTexel = (o, c, t) => {
   o.r += (c[0] - o.r) * t;

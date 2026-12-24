@@ -1,18 +1,9 @@
 import * as THREE from 'three';
 import { S, TAU, clamp, hash1, lerp, rng, vadd, vcross, vnorm, vsub } from './maths.js';
 import { DETAIL, TAIL_N, buildAnatomy } from './anatomy.js';
-import {
-  Builder,
-  addCharts,
-  addCurls,
-  addLids,
-  addTufts,
-  addWet,
-  buildCollar,
-  makeCanvas,
-  paintCoat,
-  paintWet
-} from './coat.js';
+import { Builder, buildCollar, makeCanvas } from './coat.js';
+import { framed } from '../textures/hang.js';
+import { drawBreed } from './drawing.js';
 import { CAT_BREEDS, DOG_BREEDS, SHEETS } from './breeds.js';
 import { REST_STATES, TRAIL, applyPose, legData, makeSkeleton, poseRest, poseWalk, settleRest } from './motion.js';
 const { sin, cos, abs, min, max } = Math;
@@ -24,8 +15,8 @@ const { sin, cos, abs, min, max } = Math;
 const cache = new Map(); // "breed|quality" -> shared geometry, textures, materials
 const collarMats = new Map();
 
-function canvasTexture(canvas, colour) {
-  const t = new THREE.CanvasTexture(canvas);
+function canvasTexture(colour) {
+  const t = new THREE.Texture();
   if (colour) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   t.generateMipmaps = true;
@@ -77,7 +68,32 @@ function furMaterial(opts, rim, sheen) {
   return m;
 }
 
-function getBreed(id, quality) {
+const ordered = new Map(); // "breed|quality" -> what to do with the drawing when a helper brings it
+function shape(arrays, g = new THREE.BufferGeometry()) {
+  for (const [name, { array, size }] of Object.entries(arrays)) {
+    const a = new THREE.BufferAttribute(array, size);
+    if (name === 'index') g.setIndex(a);
+    else g.setAttribute(name, a);
+  }
+  return g;
+}
+/** order breeds ahead of time: give(message) is workshop/foreman.js. Animals can be created at once, and get their coats when
+    the drawings come in: await what this returns before one of them is looked at */
+function order(ids, quality, give) {
+  return Promise.all(
+    ids.map(async id => {
+      const key = id + '|' + quality;
+      ordered.set(key, null);
+      const drawing = (await give({ breed: id, quality })) || drawBreed(id, quality);
+      const put = ordered.get(key);
+      ordered.delete(key);
+      if (put) put(drawing);
+      else if (!cache.has(key)) getBreed(id, quality, drawing);
+    })
+  );
+}
+
+function getBreed(id, quality, drawing) {
   const sheet = SHEETS[id];
   if (!sheet)
     throw new Error(
@@ -96,27 +112,13 @@ function getBreed(id, quality) {
 
   const A = buildAnatomy(sheet, q);
   if (!A.isCat) A.collar = buildCollar(A);
-  const fur = new Builder(),
-    wet = new Builder(),
-    D = A.D;
-  addCharts(A, fur);
-  addLids(A, fur);
-  if (sheet.curls) addCurls(A, fur, sheet.curls * D.tufts);
-  else addTufts(A, fur, (sheet.tufts || 0) * D.tufts);
-  addWet(A, wet);
-
-  const coat = paintCoat(A, D.atlas),
-    w = paintWet(A);
-  const map = canvasTexture(coat.colour, true),
-    relief = canvasTexture(coat.relief, false);
-  const wMap = canvasTexture(w.colour, true),
-    wRel = canvasTexture(w.relief, false),
-    wGlow = canvasTexture(w.glow, true);
+  const textures = [true, false, true, false, true].map(canvasTexture),
+    [map, relief, wMap, wRel, wGlow] = textures,
+    geo = { fur: new THREE.BufferGeometry(), wet: new THREE.BufferGeometry() };
   const furMat = furMaterial(
     {
       map,
       bumpMap: relief,
-      bumpScale: coat.height,
       roughnessMap: relief,
       roughness: 1,
       metalness: 0,
@@ -145,8 +147,18 @@ function getBreed(id, quality) {
   );
   furMat.name = id + '_fur';
   wetMat.name = id + '_wet';
+  const put = ({ height, pictures, shapes }) => {
+    pictures.forEach((p, i) => {
+      textures[i].image = framed(p);
+      textures[i].needsUpdate = true;
+    });
+    furMat.bumpScale = height;
+    shape(shapes.fur, geo.fur);
+    shape(shapes.wet, geo.wet);
+  };
+  if (!drawing && ordered.has(key)) ordered.set(key, put);
+  else put(drawing || drawBreed(id, q));
 
-  const geo = { fur: fur.geometry(), wet: wet.geometry() };
   const reach = max(A.L, A.hc[1] + A.sk[1]) * 1.15 + 0.1;
   const sphere = new THREE.Sphere(new THREE.Vector3(0, A.wy * 0.6, 0), reach);
   geo.fur.boundingSphere = sphere.clone();
@@ -161,7 +173,7 @@ function getBreed(id, quality) {
     sphere,
     furMat,
     wetMat,
-    textures: [map, relief, wMap, wRel, wGlow],
+    textures,
     legs: legData(A),
     chains: {},
     tailAxes: [],
@@ -247,10 +259,10 @@ function collarParts(A) {
       );
     }
   B.grid(first, nt, 5);
-  const metal = B.geometry();
+  const metal = shape(B.arrays());
   metal.deleteAttribute('skinIndex');
   metal.deleteAttribute('skinWeight');
-  return { strap: C.strap, metal, anchor: vadd(ringC, D, sz * 0.3) };
+  return { strap: shape(C.strap), metal, anchor: vadd(ringC, D, sz * 0.3) };
 }
 
 function strapMaterial(colour) {
@@ -281,10 +293,13 @@ function strapMaterial(colour) {
         r.fillStyle = 'rgb(230,190,0)';
         r.fillRect(x, y - 1, 5, 2);
       }
-    const map = canvasTexture(cv, true),
-      rel = canvasTexture(rl, false);
+    const map = canvasTexture(true),
+      rel = canvasTexture(false);
+    map.image = cv;
+    rel.image = rl;
     for (const t of [map, rel]) {
       t.wrapS = THREE.RepeatWrapping;
+      t.needsUpdate = true;
     }
     const m = new THREE.MeshStandardMaterial({
       map,
@@ -498,5 +513,6 @@ export const ChristmasAnimals = {
   createCat,
   updateAnimal,
   preload,
+  order,
   dispose
 };
