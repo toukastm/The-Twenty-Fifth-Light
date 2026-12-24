@@ -9,11 +9,12 @@ import Bench from './bench.worker.js?worker&inline';
    does it all itself, in the same way and with the same result. */
 const cores = navigator.hardwareConcurrency || 2,
   HELPERS = typeof OffscreenCanvas === 'undefined' ? 0 : Math.min(3, Math.max(1, cores - 1));
-let benches = [];
+let benches = [],
+  refused = false;
 const queue = [];
 
 function hire() {
-  if (benches.length || !HELPERS) return;
+  if (benches.length || refused || !HELPERS) return;
   try {
     for (let i = 0; i < HELPERS; i++) {
       const worker = new Bench(),
@@ -37,7 +38,9 @@ function hire() {
 }
 /* a page that may not have helpers finds out at the first one: whatever was given away comes back */
 function strike(why) {
-  console.warn('painting without helpers: ' + why);
+  if (refused) return;
+  refused = true;
+  console.info('painting without helpers: ' + why);
   const open = [...benches.map(b => b.job).filter(Boolean), ...queue.splice(0)];
   for (const b of benches) b.worker.terminate();
   benches = [];

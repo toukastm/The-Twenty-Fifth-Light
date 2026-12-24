@@ -4,6 +4,8 @@
           draw calls, triangles, programs, textures and memory for the standard views, with the largest contributors
      … perf.mjs step      processor time of one step() by module and by function, and what it allocates
      … perf.mjs spikes    a walk round the town: the steps that took much longer than their neighbours, and what they did
+     … perf.mjs rehearsal the whole of engine/warm.js as a real graphics card would run it, at once and in the margins of
+                          frames, across two story scenes: what it leaves behind (nothing), and its longest steps
      … perf.mjs load      where the time goes between the first line of code and "ready"
      … perf.mjs programs  every compiled shader program, grouped, with what tells it from its neighbours
      … perf.mjs soak [minutes]   what grows during a long evening in town
@@ -341,6 +343,138 @@ async function spikes(page) {
     for (const [k, v] of top) console.log(pad(v.toFixed(1), 8) + '  ' + k);
   }
 }
+/* Runs in the page. Everything the rehearsal touches and must put back, and the picture itself */
+function rehearsal([interrupted, silent]) {
+  const T = window.__T,
+    c = document.createElement('canvas'),
+    g = c.getContext('2d', { willReadFrequently: true });
+  c.width = 480;
+  c.height = 270;
+  const picture = () => {
+      T.renderer.shadowMap.needsUpdate = true;
+      T.POST_U.uSeed.value = 0;
+      T.late.storyRender();
+      g.drawImage(T.canvas, 0, 0, 480, 270);
+      return g.getImageData(0, 0, 480, 270).data;
+    },
+    things = () => {
+      const all = [];
+      T.scene.traverse(o => all.push([o, o.visible, o.frustumCulled, o.geometry, o.count, o.parent]));
+      return all;
+    };
+  const scenes = play => {
+    // a memory or the desk opens in the middle of it, and closes again
+    for (const stage of [T.MEM, T.late.DESK]) {
+      stage.open();
+      for (let k = 0; k < 3; k++) {
+        play();
+        T.late.storyRender();
+      }
+      stage.close();
+    }
+  };
+  if (interrupted) scenes(() => {}); // they leave a mood behind, with or without a rehearsal
+  T.view([-15, 3.2, 21], [3, 6, -4], { quality: 0 });
+  /* where the time of a long step goes */
+  const parts = {},
+    clock = (o, name, label = name) => {
+      const f = o[name];
+      o[name] = function (...a) {
+        const t = performance.now();
+        try {
+          return f.apply(this, a);
+        } finally {
+          parts[label] = (parts[label] || 0) + performance.now() - t;
+        }
+      };
+      return () => (o[name] = f);
+    },
+    undo = [
+      clock(T.renderer, 'compile'),
+      clock(T.renderer, 'render', 'draw'),
+      clock(T.renderer, 'initTexture', 'send a picture'),
+      clock(T.WORLD, 'build', 'WORLD.build')
+    ];
+  const before = picture(),
+    was = things(),
+    memory = { ...T.renderer.info.memory },
+    programs = T.renderer.info.programs.length,
+    steps = [];
+  let opened = 0;
+  T.live.started = interrupted; // only in the game does it wait for a closed curtain; keep it closed here
+  T.fadeEl.dataset.v = 1;
+  const step = f => {
+    for (const k in parts) delete parts[k];
+    const t = performance.now(),
+      out = f();
+    steps.push([performance.now() - t, steps.length, { ...parts }]);
+    return out;
+  };
+  if (!interrupted) {
+    const p = T.programme();
+    while (!step(() => p.next().done));
+  } else {
+    if (!silent) T.rehearse();
+    for (let i = 0; silent ? i < silent : T.rehearsing(); i++) {
+      step(T.late.warmStep);
+      if (i % 40 === 0) T.late.storyRender();
+      if (i % 150 === 75) {
+        opened += 2;
+        scenes(T.late.warmStep);
+      }
+    }
+  }
+  for (const f of undo) f();
+  T.fadeEl.dataset.v = 0;
+  const now = things(),
+    moved = was.filter((w, i) => !now[i] || w.some((v, k) => v !== now[i][k])).map(w => w[0].name || w[0].type),
+    after = picture();
+  let worst = 0,
+    sum = 0;
+  for (let i = 0; i < after.length; i++) {
+    const d = Math.abs(after[i] - before[i]);
+    worst = Math.max(worst, d);
+    sum += d;
+  }
+  return {
+    after: Array.from(after),
+    steps: steps.length,
+    seconds: +(steps.reduce((s, x) => s + x[0], 0) / 1000).toFixed(1),
+    'longest steps, ms': steps
+      .toSorted((a, b) => b[0] - a[0])
+      .slice(0, 8)
+      .map(([ms, i, p]) => {
+        const [what, long] = Object.entries(p).sort((a, b) => b[1] - a[1])[0] || ['arithmetic', ms];
+        return `${Math.round(ms)} #${i}: ${what} ${Math.round(long)}`;
+      }),
+    programs: programs + ' → ' + T.renderer.info.programs.length,
+    geometries: memory.geometries + ' → ' + T.renderer.info.memory.geometries,
+    textures: memory.textures + ' → ' + T.renderer.info.memory.textures,
+    'story scenes opened in between': opened,
+    'not put back': [...new Set(moved)].join(', ') || 'nothing',
+    'picture differs by, of 255': `${(sum / after.length).toFixed(3)} on average, ${worst} at most`
+  };
+}
+async function rehearsalReport(page) {
+  const run = async (...how) => {
+    await page.reload({ waitUntil: 'commit' }); // from cold, each time
+    await ready(page);
+    const { after, ...r } = await page.evaluate(rehearsal, how);
+    return [after, r];
+  };
+  console.log('at once:');
+  console.log((await run(false))[1]);
+  const [played, r] = await run(true),
+    [silent, s] = await run(true, r.steps); // the same frames and scenes, with nothing rehearsed
+  let sum = 0;
+  played.forEach((v, i) => (sum += Math.abs(v - silent[i])));
+  console.log('in the margins of frames:');
+  console.log({
+    ...r,
+    'not put back without any rehearsal': s['not put back'],
+    'picture differs from the same evening without rehearsal by': (sum / played.length).toFixed(3)
+  });
+}
 async function loading(page) {
   const fileOf = await readable(page, false),
     cdp = await page.context().newCDPSession(page);
@@ -417,7 +551,7 @@ async function soak(page, args) {
   console.table(rows);
 }
 
-const REPORTS = { views, programs, step, spikes, load: loading, soak };
+const REPORTS = { views, programs, step, spikes, rehearsal: rehearsalReport, load: loading, soak };
 export default async function ({ page, args }) {
   // several reports in one go: `views full programs step` is views(full), programs(), step()
   const jobs = [];

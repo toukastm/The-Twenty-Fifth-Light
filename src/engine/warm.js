@@ -11,6 +11,7 @@ import { tuneRooms } from '../audio/engine.js';
 import { cutPatterns } from '../characters/people/crowd.js';
 import { pictures } from './thrift.js';
 import { SLEIGH } from '../spectacle/sleigh.js';
+import { fadeEl } from '../story/dialogue.js';
 import { MEM } from '../story/memory-stage.js';
 import { WORLD } from '../story/chapters/flight.js';
 
@@ -25,7 +26,8 @@ const COVER = 11, // milliseconds of rehearsal in a frame of the cover, which is
 const lab = window.__TEST === 'lab',
   software = MEANS.software && !lab;
 
-const corner = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }),
+const WAIT = Symbol('wait'),
+  corner = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }),
   hall = new THREE.Scene();
 hall.matrixWorldAutoUpdate = false;
 /* draw one thing under the lights of its own scene into a corner nobody sees, and if asked, its shadow */
@@ -110,6 +112,8 @@ export function* programme() {
     if (o.name === 'person') person ||= o;
   });
   for (const make of [MEM.premiere, late.DESK.premiere, () => (WORLD.build(), { scene: WORLD.S, camera: WORLD.cam })]) {
+    // building one takes longer than a frame: while the cover is up, or behind a closed curtain, or not at all
+    while (live.started && !(fadeEl.dataset.v > 0.98)) yield WAIT;
     const { scene: sc, camera: cam, guests = [] } = make();
     yield;
     yield* cast(sc, cam, [person, SLEIGH.root, ...guests]);
@@ -121,17 +125,19 @@ export const rehearsing = () => !!running;
 function warmStep() {
   if (!running || late.ALT) return;
   const until = performance.now() + (live.started ? PLAY : COVER);
-  do
-    if (running.next().done) {
+  do {
+    const { done, value } = running.next();
+    if (value === WAIT) return;
+    if (done) {
       running = null;
       corner.dispose();
       return;
     }
-  while (performance.now() < until);
+  } while (performance.now() < until);
 }
-/* all of it at once, for the laboratory */
+/* for the laboratory: begin again, to be played in the margins of the frames that follow */
 export function rehearse() {
-  for (const _ of programme());
+  running = programme();
 }
 /* what the first picture needs, and no more: the rest comes while she reads the cover */
 export function dressRehearsal() {
