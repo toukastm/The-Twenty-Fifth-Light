@@ -6,9 +6,14 @@ import { TCFG } from '../core/collision.js';
 import { GLOW_MAT } from '../core/glow-points.js';
 import { FOG_COL } from '../world/map.js';
 import './post/film.js'; // before any material is compiled
+import { MEANS, SOFTWARE } from './post/means.js';
 
 export const canvas = $('#c');
-export const renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_SMALL, powerPreference: 'high-performance' });
+export const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: !IS_SMALL && !MEANS.hdr,
+  powerPreference: 'high-performance'
+});
 // All drawing-buffer changes are committed once, at the start of a frame.
 // The browser can never present a cleared buffer between resize and draw.
 
@@ -25,10 +30,7 @@ export const gpuPanel = (() => {
   let active = false,
     hadLoss = 0;
   function identify(text) {
-    const sw =
-      /SwiftShader|llvmpipe|softpipe|software rasterizer|software renderer|Microsoft Basic Render Driver|\bWARP\b|lavapipe/i.test(
-        text
-      );
+    const sw = SOFTWARE.test(text);
     const match = text.match(/\b(?:GeForce\s+)?(?:RTX|GTX)\s*[\d]{3,4}(?:\s*Ti)?(?:\s+SUPER)?(?:\s+Laptop(?: GPU)?)?/i);
     if (sw)
       return [

@@ -9,7 +9,7 @@ export const LENS_GLSL = /* glsl */ `
 uniform vec2 uZ; uniform vec3 uLens; /* focus distance, strength, radius in half-size pixels */
 float metres(float d){ return uZ.x/(uZ.y-d); }
 /* -1 fully soft in front … 0 sharp … 1 fully soft behind. A little slack around the subject keeps a whole face sharp */
-float soft(float z){ float k = (z-uLens.x)/z; k = sign(k)*max(abs(k)-.1, 0.0)*1.25; return clamp(k < 0.0 ? k*.4 : k, -1.0, 1.0)*uLens.y; }`;
+float soft(float z){ float k = (z-uLens.x)/z; k = sign(k)*max(abs(k)-.16, 0.0)*1.3; return clamp(k < 0.0 ? k*.4 : k, -1.0, 1.0)*uLens.y; }`;
 
 const TAKE = /* glsl */ `
 uniform sampler2D tMap, tDepth; out vec4 o;

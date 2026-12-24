@@ -119,7 +119,7 @@ export function lightStep(dt, t) {
     if (a && a.kind === 'glim' && l.userData.follow === a) l.position.copy(a.p);
     l.intensity = damp(
       l.intensity,
-      l.userData.follow === a && a.weight ? a.i * sourceLevel(a) * (0.994 + 0.006 * Math.sin(t * 4 + i)) : 0,
+      l.userData.follow === a && a.weight ? 0.82 * a.i * sourceLevel(a) * (0.994 + 0.006 * Math.sin(t * 4 + i)) : 0,
       13,
       dt
     );

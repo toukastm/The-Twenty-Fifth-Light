@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { late } from '../../core/late.js';
-import { IS_SMALL, clamp, damp } from '../../core/kit.js';
-import { camera, canvas, gpuPanel, perf, renderer } from '../renderer.js';
+import { clamp, damp } from '../../core/kit.js';
+import { camera, canvas, perf, renderer } from '../renderer.js';
+import { MEANS } from './means.js';
 import { buffer, compilePasses, draw } from './screen.js';
 import { Bloom } from './bloom.js';
 import { AIR_U, Air } from './air.js';
@@ -20,11 +20,8 @@ import { lanternStep, lightAir, outdoorsIn } from './lanterns.js';
 
    The direct path (no buffers at all, each material tone-maps itself with the same film) is chosen once, while loading:
    for software renderers, and where half-float buffers cannot be drawn into. */
-const gl = renderer.getContext(),
-  HDR_OK = !!gl.getExtension('EXT_color_buffer_float'),
-  LAB = window.__TEST === 'lab';
 export const post = {
-  on: HDR_OK && (LAB || gpuPanel.kind !== 'soft'),
+  on: MEANS.hdr,
   /* what the running tier provides; the fake halos make room for the real ones by these */
   air: false,
   lens: 0
@@ -34,11 +31,6 @@ const TIERS = [
   { samples: 2, air: 2, lens: 0, start: 2, levels: 5, bloom: 0.23 },
   { samples: 2, air: 0, lens: 0, start: 4, levels: 4, bloom: 0.27 }
 ];
-const maxSamples = (() => {
-  if (!HDR_OK || IS_SMALL) return 0;
-  const s = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES);
-  return s && s.length ? s[0] : 0;
-})();
 
 const slot = () => ({ value: null });
 export const POST_U = {
@@ -72,7 +64,7 @@ function build() {
   scrap();
   const light = buffer(w, h, {
     depthBuffer: true,
-    samples: Math.min(T.samples, maxSamples),
+    samples: Math.min(T.samples, MEANS.samples),
     resolveDepthBuffer: !!T.air
   });
   if (T.air) {
@@ -175,6 +167,7 @@ export function drawFrame(scene, cam) {
    promise when the driver can compile in parallel. */
 export function compileFor(scene, cam) {
   if (post.on) {
+    const gl = renderer.getContext();
     build();
     renderer.setRenderTarget(set.light);
     /* half-float drawing is promised by the extension; a driver that breaks the promise gets the direct path */
@@ -191,7 +184,7 @@ export function compileFor(scene, cam) {
 }
 /* for the laboratory: look at the other path without reloading */
 export function postPath(hdr) {
-  post.on = hdr && HDR_OK;
+  post.on = hdr && MEANS.hdr;
   if (!post.on) {
     scrap();
     post.air = false;
