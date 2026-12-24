@@ -42,7 +42,9 @@ scene.fog.color.copy(look.fog.color);
 renderer.toneMappingExposure = RIG.exposure;
 export const hemi = new THREE.HemisphereLight(0x8fa8f2, 0x6a4f96, RIG.sky);
 scene.add(hemi);
-export const MOON_DIR = look.sun.direction.clone(),
+/* The moon you see hangs in the north-west; its light is cheated round to the south-west, as on a film set, so that the
+   fronts people walk towards are lit, but far enough west to rake across them and to draw long shadows on the snow. */
+export const MOON_DIR = new Vec(-0.637, 0.588, 0.498).normalize(),
   moonL = new THREE.DirectionalLight(0xc9dafc, RIG.moon);
 moonL.position.copy(MOON_DIR).multiplyScalar(220);
 scene.add(moonL, moonL.target);

@@ -33,10 +33,11 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
    frame. When the frame is a scene-linear buffer instead (three.js then leaves TONE_MAPPING undefined) those numbers have
    to be turned back into light. Every transparent ShaderMaterial that does not run the colour-space chunk itself is
    treated so, here, once: authors of new effects need not know. (Transparent, because three.js bakes its reflection maps
-   with opaque ShaderMaterials of its own.) Alpha is bent as well: faint veils were tuned by eye in sRGB. */
+   with opaque ShaderMaterials of its own.) Alpha is bent as well: faint veils were tuned by eye in sRGB, and where light
+   is added it is the product of colour and alpha that was meant, so there the whole curve applies. */
 const TO_LIGHT = /* glsl */ `
 #ifndef TONE_MAPPING
-  { vec3 k = max(gl_FragColor.rgb, vec3(0.0)); gl_FragColor = vec4(k*k*(.34*k+.6)*(1.0+.9*max(k.r,max(k.g,k.b))), pow(clamp(gl_FragColor.a,0.0,1.0),1.45)); }
+  { vec3 k = max(gl_FragColor.rgb, vec3(0.0)); gl_FragColor = vec4(k*k*(.34*k+.6)*(1.0+.4*max(k.r,max(k.g,k.b))), pow(clamp(gl_FragColor.a,0.0,1.0), VEIL)); }
 #endif
 }`;
 /* One broken pixel (a zero-length normal at the rim of some triangle) is a black dot on a canvas, but bloom would make it
@@ -46,9 +47,15 @@ THREE.ShaderChunk.opaque_fragment = THREE.ShaderChunk.opaque_fragment.replace(
   `if ( ! ( dot( outgoingLight, vec3( 1.0 ) ) < 200.0 ) ) outgoingLight = vec3( 0.0 );
 gl_FragColor = vec4( outgoingLight, diffuseColor.a );`
 );
+const forDisplay = m =>
+  m.transparent && !m.isRawShaderMaterial && !/colorspace_fragment|TONE_MAPPING/.test(m.fragmentShader);
 THREE.ShaderMaterial.prototype.onBeforeCompile = function (shader) {
-  const f = shader.fragmentShader;
-  if (!this.transparent || this.isRawShaderMaterial || f.includes('colorspace_fragment') || f.includes('TONE_MAPPING'))
-    return;
-  shader.fragmentShader = f.slice(0, f.lastIndexOf('}')) + TO_LIGHT;
+  if (!forDisplay(this)) return;
+  const f = shader.fragmentShader,
+    veil = this.blending === THREE.AdditiveBlending ? '2.1' : '1.45';
+  shader.fragmentShader = f.slice(0, f.lastIndexOf('}')) + TO_LIGHT.replace('VEIL', veil);
+};
+/* two materials may share a source and differ only in blending */
+THREE.ShaderMaterial.prototype.customProgramCacheKey = function () {
+  return forDisplay(this) ? 'display' + this.blending : this.onBeforeCompile.toString();
 };

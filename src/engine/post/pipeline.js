@@ -45,7 +45,7 @@ export const POST_U = {
   uLens: { value: new THREE.Vector3(10, 0, 6) },
   uFogC: { value: new THREE.Color() },
   uFogD: { value: 0 },
-  uDeep: { value: 1.35 },
+  uDeep: { value: 1.7 },
   uExposure: { value: 1 },
   uBloom: { value: 0.2 },
   uSeed: { value: 0 }
