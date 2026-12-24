@@ -4,7 +4,7 @@ import { late, provide } from '../core/late.js';
 import { live } from '../core/live.js';
 import { scene } from '../world/map.js';
 import { camera, renderer } from './renderer.js';
-import { SOFTWARE } from './post/means.js';
+import { MEANS } from './post/means.js';
 import { compileFor, forPicture, post } from './post/pipeline.js';
 import { likenesses } from './lod.js';
 import { tuneRooms } from '../audio/engine.js';
@@ -20,8 +20,10 @@ import { WORLD } from '../story/chapters/flight.js';
    out of sight, a little at a time: while the cover is up, and then in the margins of the first minutes of play. */
 const COVER = 11, // milliseconds of rehearsal in a frame of the cover, which is drawn twenty times a second
   PLAY = 2.5; // … and in a frame of the game
-const lab = window.__TEST === 'lab', // compiles only what it looks at, unless a script calls rehearse()
-  software = SOFTWARE.test(String(renderer.getContext().getParameter(renderer.getContext().RENDERER)));
+/* A software renderer would take longer to draw everything than to meet it. The laboratory is one, and rehearses only when a
+   script asks for it, but then all of it, as on a real graphics card */
+const lab = window.__TEST === 'lab',
+  software = MEANS.software && !lab;
 
 const corner = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }),
   hall = new THREE.Scene();

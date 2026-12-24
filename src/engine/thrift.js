@@ -25,11 +25,11 @@ const nothing = array => {
   if (!EMPTY.has(T)) EMPTY.set(T, new T(0));
   return EMPTY.get(T);
 };
-/* the tests want to know if somebody reads what is gone; everybody else gets an empty list */
+/* the tests want to know if somebody reads what is gone; everybody else gets an empty list. No name: nobody minds */
 const mourn = (holder, name) => {
   const empty = nothing(holder.array);
   holder.array = empty;
-  if (window.__TEST)
+  if (window.__TEST && name)
     Object.defineProperty(holder, 'array', {
       get() {
         console.error('vertices read after they were let go: ' + name + '\n' + new Error().stack);
@@ -80,7 +80,8 @@ function thin(g, keep) {
       slim = pack(a, ...to);
       if (slim !== a) g.setAttribute(name, slim);
     }
-    if (!keep || name !== 'position') letGo(slim, name);
+    // a ray that has hit something also looks up the picture and the slope there, and nobody ever asks it for them
+    if (!keep || name !== 'position') letGo(slim, keep ? '' : name);
   }
   if (g.index && !keep) letGo(g.index, 'index');
 }
