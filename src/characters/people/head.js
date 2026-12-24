@@ -194,7 +194,7 @@ export function addEyes(c, lashes, q) {
             k = v === 0 && q ? 1.01 : 1.06,
             e = (from + span * t) * up;
           inSocket(side, x, r * sin(e), r * cos(e), k, o);
-          o.s = 0.93;
+          o.s = up > 0 ? 0.8 : 0.9;
         },
         { kind: K.skin, tone: T.skin, bone, flip: up < 0 }
       );
@@ -206,7 +206,7 @@ export function addEyes(c, lashes, q) {
       q ? 10 : 4,
       q ? 2 : 1,
       (u, v, o) => {
-        const x = -cos(PI * u) * 1.01,
+        const x = -cos(PI * u) * 0.97,
           r = sqrt(max(0, 1 - x * x)),
           outer = smooth(-0.2, 1, x * side),
           e = LIDS.up - 0.05 + v * (0.1 + 0.1 * outer * (lashes ? 1 : 0.4));
@@ -216,8 +216,8 @@ export function addEyes(c, lashes, q) {
     );
     if (lashes && q)
       for (const [x0, long] of [
-        [0.8, 0.2],
-        [0.96, 0.3]
+        [0.78, 0.17],
+        [0.95, 0.2]
       ]) {
         const x = side * x0,
           r = sqrt(1 - x * x),
@@ -379,14 +379,16 @@ const sideLock = (c, q, s, low, w = 0.034, start = 0.55) =>
     c,
     q,
     [
-      [s * 1.02, start, 0.012],
-      [s * 1.18, mix(start, low, 0.5), 0.022],
-      [s * 1.15, low, 0.012]
+      [s * 1.05, start + 0.1, 0.004],
+      [s * 1.17, mix(start, low, 0.45), 0.018],
+      [s * 1.2, mix(start, low, 0.8), 0.014],
+      [s * 1.17, low - 0.06, 0.006]
     ],
     [
-      [w, 0.018],
-      [w * 0.95, 0.018],
-      [w * 0.3, 0.005]
+      [w * 0.5, 0.008],
+      [w, 0.014],
+      [w * 0.8, 0.012],
+      [w * 0.1, 0.003]
     ]
   );
 /* hair that hangs free from the back of the head: to = how low it falls, from = how far to the front it reaches. It begins
@@ -545,7 +547,7 @@ export const HAIR = {
         );
   },
   buns(c, q, hat) {
-    cap(c, q, { vol: 0.03, hat, nape: -0.4, parted: 0.009 });
+    cap(c, q, { vol: 0.03, hat, parted: 0.008 });
     fringe(c, q, { n: 7, low: 0.4, hat, sweep: 0.1, wide: 1.02 });
     for (const s of [-1, 1]) {
       sideLock(c, q, s, -0.42, 0.03);
@@ -572,7 +574,7 @@ export const HAIR = {
     }
   },
   pony(c, q, hat) {
-    cap(c, q, { vol: 0.026, hat, high: -0.03, nape: -0.34 });
+    cap(c, q, { vol: 0.026, hat, high: -0.03, nape: -0.5 });
     fringe(c, q, { n: 5, low: 0.42, sweep: 0.42, hat });
     for (const s of [-1, 1]) sideLock(c, q, s, -0.36, 0.024);
     const y = hat ? CY - 0.05 : CY + 0.12,
@@ -650,7 +652,7 @@ export const HAIR = {
     for (const s of [-1, 1]) sideLock(c, q, s, -0.5, 0.04, 0.5);
   },
   braids(c, q, hat) {
-    cap(c, q, { vol: 0.027, hat, nape: -0.42, parted: 0.01 });
+    cap(c, q, { vol: 0.027, hat, parted: 0.01 });
     fringe(c, q, { n: 6, low: 0.42, sweep: -0.2, hat });
     for (const s of [-1, 1]) {
       sideLock(c, q, s, -0.2, 0.026);
@@ -664,43 +666,43 @@ export const HAIR = {
         const w = smooth(CY - 0.12, CY - 0.34, y);
         return [J.head, 1 - w, J.chest, w];
       };
-      c.tube(
-        pts,
-        [
-          [0.036, 0.034],
-          [0.045, 0.04],
-          [0.042, 0.037],
-          [0.028, 0.026]
-        ],
-        q ? 9 : 5,
-        {
-          kind: K.hair,
-          tone: T.hair,
-          tile: 0.08,
-          steps: q ? 24 : 4,
-          bone,
-          warp: q
-            ? (o, t, a) => {
-                const k = 0.0095 * abs(sin(t * 19 + (cos(a) > 0 ? 0 : PI / 2))),
-                  w = 1 + (k - 0.004) * 16;
-                const i = min(2, Math.floor(t * 3)),
-                  e = t * 3 - i,
-                  x = mix(pts[i][0], pts[i + 1][0], e),
-                  z = mix(pts[i][2], pts[i + 1][2], e);
-                o.x = x + (o.x - x) * w;
-                o.z = z + (o.z - z) * w;
-                o.s = 0.7 + 34 * k;
-              }
-            : null
+      if (q) {
+        /* two rows of strands, each tucked under the last one from the other side */
+        const n = 19;
+        for (let i = 0; i < n; i++) {
+          const f = (i / (n - 1)) * 2.999,
+            k = Math.floor(f),
+            t = f - k,
+            side = i % 2 ? 1 : -1,
+            at = j => mix(pts[k][j], pts[k + 1][j], t),
+            w = mix(0.036, 0.024, i / n) * (i < 3 ? 0.9 : 1);
+          c.ball(
+            at(0) + side * w * 0.42,
+            at(1),
+            at(2),
+            w * 0.8,
+            w * 1.02,
+            w * 0.86,
+            8,
+            { kind: K.hair, tone: T.hair, tile: 0.06, bone },
+            (o, nx, ny) => {
+              o.x -= side * ny * w * 0.55;
+              o.s = 0.72 + 0.28 * smooth(-0.6, 0.5, -ny) * (0.8 + 0.2 * nx * side);
+            }
+          );
         }
-      );
-      ribbon(c, q, pts[3][0], pts[3][1] + 0.022, pts[3][2] - 0.008, 0.03, T.accent, J.chest, 'y');
+      } else c.tube(pts, [0.036, 0.042, 0.04, 0.027], 5, { kind: K.hair, tone: T.hair, tile: 0.08, steps: 4, bone });
+      ribbon(c, q, pts[3][0], pts[3][1] - 0.018, pts[3][2], 0.019, T.accent, J.chest, 'y');
       c.tube(
-        [pts[3], [pts[3][0], pts[3][1] - 0.035, pts[3][2]], [pts[3][0], pts[3][1] - 0.085, pts[3][2] - 0.004]],
         [
-          [0.016, 0.016],
-          [0.028, 0.024],
-          [0.004, 0.004]
+          [pts[3][0], pts[3][1] - 0.01, pts[3][2]],
+          [pts[3][0], pts[3][1] - 0.05, pts[3][2]],
+          [pts[3][0], pts[3][1] - 0.1, pts[3][2] - 0.004]
+        ],
+        [
+          [0.014, 0.014],
+          [0.026, 0.022],
+          [0.003, 0.003]
         ],
         q ? 7 : 4,
         { kind: K.hair, tone: T.hair, tile: 0.08, steps: q ? 6 : 2, bone: J.chest }
@@ -709,7 +711,7 @@ export const HAIR = {
   },
   /* a grandmother's knot */
   knot(c, q, hat) {
-    cap(c, q, { vol: 0.03, hat, high: -0.02, groove: 0.007, nape: -0.36 });
+    cap(c, q, { vol: 0.03, hat, high: -0.02, groove: 0.007, nape: -0.5 });
     for (const s of [-1, 1])
       for (let i = 0; i < 3; i++)
         lock(
@@ -871,11 +873,17 @@ export const WHISKERS = {
   goatee(c, q) {
     moustache(c, q, { w: 0.085, r: 0.013, droop: 0.026 });
     c.tube(
-      [onFace(0, -0.2, 0.004, FACES.om), [0, CY - 0.262, CZ + 0.175], [0, CY - 0.33, CZ + 0.165]],
       [
-        [0.034, 0.02],
-        [0.032, 0.024],
-        [0.004, 0.004]
+        onFace(0, -0.176, 0.001, FACES.om),
+        onFace(0, -0.206, 0.012, FACES.om),
+        [0, CY - 0.262, CZ + 0.192],
+        [0, CY - 0.325, CZ + 0.186]
+      ],
+      [
+        [0.008, 0.004],
+        [0.032, 0.014],
+        [0.034, 0.022],
+        [0.003, 0.003]
       ],
       q ? 9 : 4,
       {
@@ -929,9 +937,9 @@ export function addGlasses(c, half, q) {
   }
   c.tube(
     [
-      [-0.034, y + 0.012, z + 0.012],
-      [0, y + 0.026, z + 0.018],
-      [0.034, y + 0.012, z + 0.012]
+      [-0.046, y + 0.012, z + 0.008],
+      [0, y + (half ? 0.038 : 0.024), z + (half ? 0.036 : 0.024)],
+      [0.046, y + 0.012, z + 0.008]
     ],
     [0.005],
     q ? 5 : 3,

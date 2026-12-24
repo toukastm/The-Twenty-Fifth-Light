@@ -101,7 +101,7 @@ export const LOOKS = {
     cuff: 0x6d8aa4,
     mitt: 0xc8302c,
     blush: 1.05,
-    lines: 0.35,
+    lines: 0.22,
     smile: 0.6,
     /* a baker who tastes everything */
     body: { leg: 0.93, torso: 1, girth: 1.3, shoulder: 0.94, armGirth: 1.3, head: 1.08, foot: 1.14 }
@@ -196,8 +196,7 @@ export const LOOKS = {
     fluff: true,
     accent: 0xc8302c,
     freckles: 1,
-    smile: 0.65,
-    props: ['string']
+    smile: 0.75
   },
   lady: {
     hat: 'beret',
@@ -219,7 +218,7 @@ export const LOOKS = {
     accent: 0x8e2c48,
     props: ['brooch'],
     lips: 1,
-    lines: 0.35,
+    lines: 0.22,
     scale: 0.98
   },
   man: {
@@ -240,7 +239,7 @@ export const LOOKS = {
     boots: 0x4a3226,
     pants: 0x3b3330,
     whiskers: 'dapper',
-    lines: 0.4,
+    lines: 0.3,
     scale: 1.04
   },
   skater: {
@@ -274,17 +273,38 @@ export const FACE = {
   skin: 0xffe2cc,
   hair: 0x2e211c,
   hairStyle: 'buns',
+  cut: 'buns',
   eyeCol: 0x5a3a24,
+  freckles: 0,
+  furCuff: true,
+  body: {}, // no chance differences: the same person in every coat
   scale: 1
+};
+/* at home, before and after: a cream coat and a red scarf, to be found in any snowfall */
+export const HOME = {
+  ...FACE,
+  coat: 0xf6eee0,
+  hat: 'beanie',
+  hatCol: 0xfaf8f4,
+  hatCol2: 0xc8302f,
+  scarf: 0xc8302f,
+  scarf2: 0xf4f2f0,
+  boots: 0x7a4a2e,
+  mitt: 0xc8302f,
+  fluff: true,
+  button: 0xb03030,
+  trim: 0xf6e4e0,
+  pants: 0x3a3046,
+  coatStyle: 'duffle'
 };
 /* what is left of somebody who has given everything away: the colour has gone out of face, hair and cloth. It comes back
    a little with every memory (vital, 0 … 1, also opens the eyes and straightens the back) */
 const LIFE = [
-  { vital: 0, skin: 0xe3d6d2, hair: 0x3d3838, eyeCol: 0x4d443f, coat: 0x868d9b },
-  { vital: 0.32, skin: 0xead9d1, hair: 0x393231, eyeCol: 0x51433a, coat: 0x8b909c },
-  { vital: 0.55, skin: 0xf1dcd0, hair: 0x352c2a, eyeCol: 0x544032, coat: 0x91939c },
-  { vital: 0.76, skin: 0xf8dfce, hair: 0x312623, eyeCol: 0x573d2b, coat: 0x99979d },
-  { vital: 0.92, skin: 0xfde1cd, hair: 0x2e221e, eyeCol: 0x5a3b26, coat: 0xa39c9e }
+  { vital: 0, skin: 0xe3d6d2, hair: 0x3d3838, eyeCol: 0x4d443f, coat: 0x8b8a8b },
+  { vital: 0.32, skin: 0xead9d1, hair: 0x393231, eyeCol: 0x51433a, coat: 0x908e8e },
+  { vital: 0.55, skin: 0xf1dcd0, hair: 0x352c2a, eyeCol: 0x544032, coat: 0x959190 },
+  { vital: 0.76, skin: 0xf8dfce, hair: 0x312623, eyeCol: 0x573d2b, coat: 0x9b9592 },
+  { vital: 0.92, skin: 0xfde1cd, hair: 0x2e221e, eyeCol: 0x5a3b26, coat: 0xa59b95 }
 ];
 /* the player's clothes at each step of the story: 0 … 5 memories, or Santa's coat (with a beard of snow, if you like) */
 export function outfit(stage, beard) {
@@ -321,6 +341,7 @@ export function outfit(stage, beard) {
     belt: stage >= 4,
     button: stage >= 4 ? 0xe0b458 : 0x6f778a,
     accent: stage >= 1 ? 0xc8302f : 0x767d8b,
+    furCuff: stage >= 3,
     pants: 0x474a56,
     coatStyle: 'duffle'
   };

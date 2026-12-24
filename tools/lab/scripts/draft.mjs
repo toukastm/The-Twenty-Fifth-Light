@@ -20,7 +20,7 @@ const load = f => import(path.join(SRC, f));
 const { faceOf, figureGeometry, paint, shapeOf } = await load('characters/people/figure.js'),
   { animate, newMotion } = await load('characters/people/motion.js'),
   { newPose, solve } = await load('characters/people/rig.js'),
-  { LOOKS, outfit, randomLook } = await load('characters/people/looks.js'),
+  { HOME, LOOKS, outfit, randomLook } = await load('characters/people/looks.js'),
   { KIND } = await load('characters/people/skeleton.js');
 
 const argv = process.argv.slice(2),
@@ -34,11 +34,6 @@ const argv = process.argv.slice(2),
   [CW, CH] = String(flag('size') || '300x420').split('x').map(Number),
   [who = 'youhome', views = 'front,quarter,side,back,face', out = '.lab/shots/draft.png', pose = ''] = argv;
 
-const HOME = {
-  coat: 0xf6eee0, skin: 0xffe2cc, hair: 0x2e211c, hairStyle: 'buns', hat: 'beanie', hatCol: 0xfaf8f4, hatCol2: 0xd23a3a,
-  scarf: 0xd23a3a, scarf2: 0xf4f2f0, boots: 0x7a4a2e, mitt: 0xd23a3a, fluff: true, button: 0xd23a3a, trim: 0xf4dada,
-  eyeCol: 0x5a3a24, pants: 0x3a3046, coatStyle: 'duffle', scale: 1
-};
 const drawn = [];
 function lookOf(n) {
   if (n.startsWith('you')) return { home: HOME, santa: outfit('santa'), beard: outfit('santa', true) }[n.slice(3)] || outfit(+n.slice(3) || 0);
@@ -122,7 +117,7 @@ function paintFace(col, x, y, free, F, feat) {
   const w = mix(0.215 * wide, 0.085, round),
     t = Math.max(-1, Math.min(1, x / w)),
     arc = 1 - t * t,
-    line = smile * 0.075 * (t * t - 0.62) * (1 - round),
+    line = smile * 0.105 * (t * t - 0.6) * (1 - round),
     up = line + open * mix(0.045, 0.095, round) * arc ** mix(0.75, 0.5, round) * (1 - 0.55 * Math.max(smile, 0)),
     dn = line - open * mix(0.13, 0.095, round) * arc ** 0.55,
     my = y + 0.555,

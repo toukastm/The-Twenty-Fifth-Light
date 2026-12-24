@@ -152,7 +152,7 @@ export function paint(L, S, out) {
   if (S.snow) wool(T.hat, 0xc23b3b);
   put(T.hair, L.hair ?? 0x3a2a22, lightOf(L.hair ?? 0x3a2a22) < 0.05 ? 1.7 : 0.92);
   put(T.brow, L.brow ?? L.hair ?? 0x3a2a22, S.old || S.who === 's' ? 0.92 : 0.6);
-  put(T.eye, L.eyeCol ?? 0x5a3a24, 1.25);
+  put(T.eye, L.eyeCol ?? 0x5a3a24, lightOf(L.eyeCol ?? 0x5a3a24) < 0.07 ? 2 : 1.25); // brown eyes must not go black at night
   put(T.boots, L.boots ?? 0x5a3b28);
   wool(T.pants, L.pants ?? 0x2f3448);
   wool(T.mitt, L.mitt ?? 0xd23a3a);
@@ -221,15 +221,15 @@ export function figureGeometry(L, S, q = 1) {
   add('coat|' + fig, (c, q) => addCoat(c, fig, q));
   if (L.robe) add('surplice', addSurplice);
   else {
-    const o = { scarf, fur: !!L.fur, belt: !!L.belt };
-    add(['tailor', fig, style, o.scarf, o.fur, o.belt].join('|'), (c, q) => addTailoring(c, fig, style, o, q));
+    const o = { scarf, fur: !!L.fur, belt: !!L.belt, apron: !!L.apron };
+    add(['tailor', fig, style, ...Object.values(o)].join('|'), (c, q) => addTailoring(c, fig, style, o, q));
     if (L.trim) add('trim|' + fig, (c, q) => addTrim(c, fig, q));
     if (L.santaCoat) add('front|' + fig, (c, q) => addFurFront(c, fig, q));
     if (L.belt) add('belt|' + fig, (c, q) => addBelt(c, fig, q));
     if (L.apron) add('apron|' + fig, (c, q) => addApron(c, fig, q));
     if (scarf) add('scarf|' + fig, (c, q) => addScarf(c, fig, q));
   }
-  const cuff = L.robe ? null : L.santaCoat || (L.trim && S.h % 2) ? 'fur' : 'rib';
+  const cuff = L.robe ? null : L.santaCoat || (L.furCuff ?? (L.trim && S.h % 2)) ? 'fur' : 'rib';
   add('sleeves|' + !!L.robe + cuff, (c, q) =>
     addSleeves(c, L.robe ? { wide: true, tone: T.white, kind: KIND.linen } : { cuff }, q)
   );

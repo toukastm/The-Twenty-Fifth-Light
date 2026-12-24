@@ -172,7 +172,7 @@ function seam(c, fig, pts, w, lift, o = {}) {
       onCoat(fig, pts[i][0] + (dy * e) / R, pts[i][1] - da * e, edge ? -0.003 : lift, p);
       p.u = u;
       p.v = L[i] / 0.1;
-      p.m = 1;
+      p.m = o.thread ?? 1;
     },
     { kind: K.stitch, tone: T.coat, bone: torso, ...o }
   );
@@ -227,22 +227,23 @@ function button(r, tone, kind, bone, q) {
   return b;
 }
 /* collar, front edge, fastenings and pockets of each cut */
-export function addTailoring(c, fig, style, { scarf, fur, belt }, q) {
+export function addTailoring(c, fig, style, { scarf, fur, belt, apron }, q) {
   const hem = hemOf(fig),
     top = scarf ? 1.17 : 1.2,
     front = style === 'duffle' ? 0.05 : style === 'pea' ? 0.075 : 0.03,
     edge = angleAt(fig, front, 0.9);
   if (q) {
-    seam(
-      c,
-      fig,
-      Array.from({ length: 15 }, (_, i) => {
-        const y = mix(hem + 0.004, top, i / 14);
-        return [angleAt(fig, front, y), y];
-      }),
-      0.032,
-      0.007
-    );
+    if (style !== 'plain' && !apron)
+      seam(
+        c,
+        fig,
+        Array.from({ length: 15 }, (_, i) => {
+          const y = mix(hem + 0.004, top, i / 14);
+          return [angleAt(fig, front, y), y];
+        }),
+        0.032,
+        0.007
+      );
     seam(
       c,
       fig,
@@ -296,16 +297,17 @@ export function addTailoring(c, fig, style, { scarf, fur, belt }, q) {
         [0, 1, 2, 3].map(i => [a + s * (i - 1.5) * 0.09, y + 0.05 - i * 0.03]),
         0.034,
         0.009,
-        { tone: T.coatDark }
+        { tone: T.coat, shade: 0.8, thread: 0 }
       );
   }
-  /* fastenings */
-  if (style === 'pea') {
+  /* fastenings, unless an apron hides them */
+  const closed = apron ? 'under an apron' : style;
+  if (closed === 'pea') {
     const b = button(0.0175, T.button, K.metal, J.chest, q),
       h = button(0.0175, T.button, K.metal, J.hips, q);
     for (const y of belt ? [1.08, 0.98, 0.72] : [1.08, 0.97, 0.86, 0.75])
       for (const s of [-1, 1]) pin(c, fig, angleAt(fig, s * (y > 1.02 ? 0.082 : 0.07), y), y, 0.004, y > 0.9 ? b : h);
-  } else if (style === 'duffle') {
+  } else if (closed === 'duffle') {
     for (const y of belt ? [1.07, 0.97, 0.7] : [1.08, 0.97, 0.86, 0.74]) {
       const bone = y > 0.9 ? J.chest : J.hips,
         t = new Clay();
@@ -344,7 +346,7 @@ export function addTailoring(c, fig, style, { scarf, fur, belt }, q) {
       );
       pin(c, fig, angleAt(fig, 0.018, y), y, 0.004, t);
     }
-  } else if (style === 'parka') {
+  } else if (closed === 'parka') {
     if (q) {
       const b = button(0.014, T.button, K.metal, J.chest, q),
         h = button(0.014, T.button, K.metal, J.hips, q);
@@ -379,7 +381,7 @@ export function addTailoring(c, fig, style, { scarf, fur, belt }, q) {
       { kind: K.fur, tone: fur ? T.trim : T.cream, bone: J.chest, steps: q ? 22 : 7, up: [0, 1, 0], tile: 0.16 }
     );
   else if (!scarf) {
-    const open = 0.2;
+    const open = 0.07;
     c.grid(
       q ? 24 : 8,
       q ? 6 : 3,
@@ -521,18 +523,31 @@ export function addApron(c, fig, q) {
     },
     o
   );
-  for (const s of [-1, 1])
+  /* braces: up the chest, over the shoulders, down to the waistband behind */
+  for (const s of [-1, 1]) {
+    const top = [s * 0.128, 1.248, -0.012],
+      strap = { ...o, bone: J.chest, steps: 10, cap: 1 };
+    c.tube(
+      [coatPoint(fig, A(1.09, s * 0.095), 1.08, 0.014), coatPoint(fig, s * 0.86, 1.185, 0.016), top],
+      [[0.017, 0.004]],
+      6,
+      {
+        ...strap,
+        up: [0, 0.5, 1]
+      }
+    );
     c.tube(
       [
-        coatPoint(fig, A(1.09, s * 0.095), 1.09, 0.012),
-        coatPoint(fig, s * 0.72, 1.18, 0.012),
-        [s * 0.092, 1.262, -0.03],
-        [s * 0.05, 1.25, -0.105]
+        top,
+        coatPoint(fig, PI - s * 0.8, 1.18, 0.016),
+        coatPoint(fig, PI - s * 0.42, 1.04, 0.014),
+        coatPoint(fig, PI - s * 0.3, 0.89, 0.014)
       ],
       [[0.017, 0.004]],
       6,
-      { ...o, bone: J.chest, steps: 14, up: [0, 0.4, 1] }
+      { ...strap, up: [0, 0.5, -1] }
     );
+  }
   /* the pocket, and a bow behind */
   patch(c, fig, -0.34, 0.34, 0.68, 0.79, 0.022, { ...o, shade: 0.95 }, 6, 5);
   for (const s of [-1, 1])
@@ -594,8 +609,8 @@ export function addSleeves(c, { cuff, wide, tone = T.coat, kind = K.wool }, q) {
       wr = REST[A + 2][1];
     const R = wide ? [0.074, 0.078, 0.084, 0.1, 0.116] : [0.074, 0.071, 0.063, 0.058, 0.055];
     c.grid(
-      q ? 12 : 5,
-      q ? 15 : 5,
+      q ? 14 : 5,
+      q ? 16 : 5,
       (u, v, p) => {
         const a = u * TAU,
           L = top + 0.062 - (wr + 0.012);
@@ -607,13 +622,13 @@ export function addSleeves(c, { cuff, wide, tone = T.coat, kind = K.wool }, q) {
         if (y > top) r = R[0] * sqrt(max(0, 1 - pow((y - top) / 0.062, 2)));
         /* a few creases where the arm bends */
         const e = bump(y - el, 0.07);
-        r += e * 0.0045 * sin((y - el) * 150 + cos(a) * 1.5) + (v > 0.97 ? -0.006 : 0);
-        p.x = x + sin(a) * r * 0.98 - s * 0.01 * smooth(top - 0.05, top + 0.06, y);
+        r += e * 0.002 * sin((y - el) * 150 + cos(a) * 1.5) + (v > 0.97 ? -0.006 : 0);
+        p.x = x + sin(a) * r * 0.98 - s * 0.036 * smooth(top - 0.09, top + 0.05, y);
         p.y = y;
         p.z = cos(a) * r;
         p.u = (a * 0.065) / 0.22;
         p.v = y / 0.22;
-        p.s = 1 - 0.1 * e - 0.22 * smooth(0.2, 1, -sin(a) * s) * smooth(1.0, 1.15, y);
+        p.s = 1 - 0.1 * e - 0.25 * smooth(-0.2, 0.9, -sin(a) * s) * smooth(0.95, 1.12, y);
       },
       {
         kind,
@@ -1683,22 +1698,6 @@ export const PROP = {
       },
       { kind: K.linen, tone: T.white, bone: J.chest }
     );
-  },
-  /* mittens on a string, for somebody who loses them */
-  string(c, fig, q) {
-    if (!q) return;
-    for (const s of [-1, 1])
-      c.tube(
-        [
-          [s * 0.1, 1.236, 0.055],
-          coatPoint(fig, s * 0.95, 1.13, 0.012),
-          coatPoint(fig, s * 1.2, 1.0, 0.018),
-          [s * 0.205, 0.9, 0.12]
-        ],
-        [0.0042],
-        5,
-        { kind: K.felt, tone: T.mitt, bone: J.chest, steps: 12 }
-      );
   }
 };
 

@@ -95,7 +95,7 @@ function swatches() {
         const h = blank();
         for (let y = 0; y < N; y++)
           for (let x = 0; x < N; x++) {
-            const band = Math.floor(x / 32) & 1,
+            const band = Math.floor(x / 16) & 1,
               d = band ? x + y : x - y + N,
               th = Math.sin((d / 8) * TAU * 0.5);
             h[y * N + x] = 0.5 + th * th * 0.34 + fibre[y * N + x] * 0.8;
@@ -183,7 +183,7 @@ function swatches() {
         if (v < lo) lo = v;
         if (v > hi) hi = v;
       }
-    const k = { nap: 1.5, knit: 2.6, rib: 2.6, twill: 1.7, hair: 1.5, hide: 1.3, fur: 1.7, stitch: 2.4 }[name];
+    const k = { nap: 1.5, knit: 2.6, rib: 2.6, twill: 1.25, hair: 1.5, hide: 1.3, fur: 1.7, stitch: 2.4 }[name];
     for (let y = 0; y < N; y++)
       for (let x = 0; x < N; x++) {
         const i = at + (y * N + x) * 4,
@@ -358,7 +358,7 @@ vec3 paintFace(vec3 skin, vec2 p, float on, inout float rough, inout vec2 dent) 
   float w = mix(0.215 * wide, 0.085, o);
   vec2 m = vec2(p.x, p.y + 0.555);
   float t = clamp(m.x / w, -1.0, 1.0), arc = 1.0 - t * t;
-  float line = smile * 0.075 * (t * t - 0.62) * (1.0 - o);
+  float line = smile * 0.105 * (t * t - 0.6) * (1.0 - o);
   float up = line + open * mix(0.045, 0.095, o) * pow(arc, mix(0.75, 0.5, o)) * (1.0 - 0.55 * max(smile, 0.0));
   float dn = line - open * mix(0.13, 0.095, o) * pow(arc, 0.55);
   float half_ = 0.5 * (up - dn), mid = 0.5 * (up + dn);
@@ -479,9 +479,9 @@ const FRAGMENT_LIGHT_END = /* glsl */ `
   if (gGlint > 0.0) {
     /* two catchlights that stay put while the eye turns */
     vec3 n = normalize(vNormal);
-    float a = smoothstep(0.955, 0.972, dot(n, normalize(vec3(-0.36, 0.44, 0.82))));
-    float b = smoothstep(0.985, 0.992, dot(n, normalize(vec3(0.34, -0.30, 0.90))));
-    reflectedLight.directSpecular += (a + b * 0.45) * (vec3(0.16) + around * 0.22) * vDye.a;
+    float a = smoothstep(0.966, 0.976, dot(n, normalize(vec3(-0.36, 0.40, 0.84))));
+    float b = smoothstep(0.988, 0.994, dot(n, normalize(vec3(0.36, -0.30, 0.88))));
+    reflectedLight.directSpecular += (a + b * 0.3) * (vec3(0.34) + around * 0.30) * vDye.a;
   }
   reflectedLight.directSpecular += gSparkle * around * 0.5;
 }

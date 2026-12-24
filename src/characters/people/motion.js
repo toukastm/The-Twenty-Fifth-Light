@@ -197,7 +197,7 @@ export function animate(c, dt, face) {
   }
   let hemF = 0,
     hemB = run * 0.18 + go * 0.03,
-    smile = lerp(-0.3, c.look.smile ?? 0.42, vital),
+    smile = lerp(-0.3, c.look.smile ?? 0.55, vital),
     open = 0,
     wideM = c.look.mouth ?? 1,
     round = 0,
