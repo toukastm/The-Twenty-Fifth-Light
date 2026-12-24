@@ -127,4 +127,6 @@ import './ui/settings.js';
 import './player/gamepad.js';
 import './engine/start.js';
 import './dev/test-hooks.js';
+import './engine/thrift.js';
+import './engine/warm.js';
 import './engine/ready.js';

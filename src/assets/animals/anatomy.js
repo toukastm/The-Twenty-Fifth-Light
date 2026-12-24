@@ -55,7 +55,7 @@ export const DETAIL = {
     tail: [16, 28],
     ear: [22, 16],
     tufts: 1,
-    atlas: 1024,
+    atlas: 512,
     eye: [18, 12]
   },
   medium: {

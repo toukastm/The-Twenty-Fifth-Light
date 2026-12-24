@@ -20,8 +20,9 @@ import { firstOf } from '../ui/places.js';
 
 // Distant geometry uses the actual construction meshes. Preserve the originals,
 // material UVs, per-instance tints, source normals and snow displacements.
-const detailCache = new WeakMap(),
-  staticSets = new Set();
+let detailCache = new WeakMap(),
+  unravelled = new WeakMap();
+const staticSets = new Set();
 function staticSet(root) {
   root.updateMatrixWorld(true);
   staticSets.add(root);
@@ -114,7 +115,6 @@ function lodGeometry(g, cell, permitEmpty = false) {
   cache.set(ck, q);
   return q;
 }
-const unravelled = new WeakMap();
 function unravel(g) {
   let q = unravelled.get(g);
   if (!q) {
@@ -664,3 +664,34 @@ export function chooseDetail(indoor) {
   }
 }
 for (const h of HOUSES) h.fastSphere = new THREE.Sphere(new Vec(h.x, h.H * 0.5, h.z), 12);
+/* the half-way shapes are of no use once every likeness has been made */
+export function clearWorkshop() {
+  detailCache = new WeakMap();
+  unravelled = new WeakMap();
+}
+/* the shapes that are not in the scene at this moment, for whoever looks after memory (thrift.js) */
+export const likenesses = {
+  /* … and one mesh that wears each of them */
+  pairs: () =>
+    [
+      ...housesFar.flatMap(b => b.forms.flatMap((f, i) => f.map(g => [b.meshes[i], g]))),
+      ...[...roofs.values()].flat().map(r => [r.o, r.far]),
+      ...[...spires, ...treeNodes].flatMap(s => s.forms.map(g => [s.o, g])),
+      ...wood.flatMap(w => [w.source, w.mid, w.far].map(g => [w.o, g])),
+      ...sceneryRoad.flatMap(r => r.parts.flatMap(p => [p.g, p.mid, p.other].map(g => [p.q, g]))),
+      ...pets.map(p => [p.o, p.far]),
+      ...arches.map(a => [a.o, a.far]),
+      ...chapelGreens.map(a => [a.o, a.slim])
+    ].filter((p, i, all) => p[1] && all.findIndex(q => q[1] === p[1]) === i),
+  roofs: () => [...roofs.values()].flat().flatMap(r => [r.near, r.far]),
+  rest: () => [
+    ...housesFar.flatMap(b => b.forms.flat()),
+    ...spires.flatMap(s => s.forms),
+    ...treeNodes.flatMap(t => t.forms),
+    ...wood.flatMap(w => [w.source, w.mid, w.far]),
+    ...sceneryRoad.flatMap(r => r.parts.flatMap(p => [p.g, p.mid, p.other])),
+    ...pets.flatMap(p => [p.near, p.far]),
+    ...arches.flatMap(a => [a.full, a.far]),
+    ...chapelGreens.flatMap(a => [a.full, a.slim])
+  ]
+};

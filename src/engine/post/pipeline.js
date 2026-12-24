@@ -164,8 +164,8 @@ export function drawFrame(scene, cam) {
 }
 
 /* Compile a scene for the buffer it will be drawn into (three.js would otherwise prepare it for the canvas). Returns the
-   promise when the driver can compile in parallel. */
-export function compileFor(scene, cam) {
+   promise when the driver can compile in parallel. `what` is the part of the scene to prepare, if not all of it. */
+export function compileFor(scene, cam, what = scene) {
   if (post.on) {
     const gl = renderer.getContext();
     build();
@@ -177,10 +177,19 @@ export function compileFor(scene, cam) {
       post.on = post.air = false;
     } else compilePasses();
   }
-  const later = renderer.extensions.has('KHR_parallel_shader_compile') ? renderer.compileAsync(scene, cam) : null;
-  if (!later) renderer.compile(scene, cam);
+  const later = renderer.extensions.has('KHR_parallel_shader_compile') ? renderer.compileAsync(what, cam, scene) : null;
+  if (!later) renderer.compile(what, cam, scene);
   renderer.setRenderTarget(null);
   return later;
+}
+/* do something to the renderer as if the picture's own buffer were being drawn */
+export function forPicture(f) {
+  if (post.on) {
+    build();
+    renderer.setRenderTarget(set.light);
+  }
+  f();
+  renderer.setRenderTarget(null);
 }
 /* for the laboratory: look at the other path without reloading */
 export function postPath(hdr) {

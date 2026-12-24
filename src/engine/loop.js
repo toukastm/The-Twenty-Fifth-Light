@@ -179,5 +179,6 @@ export function frame(now) {
     rest -= dt;
   }
   if (inTown > 0 && !late.ALT) dressScene(inTown);
+  late.warmStep();
   late.storyRender();
 }

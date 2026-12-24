@@ -76,6 +76,11 @@ export const texOf = (canvas, srgb, aniso = 8) => {
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 };
+/* two channels are all that occlusion and roughness, or a cut-out, ask for: half the memory of four */
+export const twoChannels = t => {
+  t.format = THREE.RGFormat;
+  return t;
+};
 export const textures = {};
 
 /** Author a surface. px(x,y,o) fills o.r,o.g,o.b (0–255 sRGB), o.h (0–1 height), o.q (roughness), o.ao */
@@ -122,7 +127,12 @@ export function surface(name, size, normalStrength, px, packHeight = false) {
     c.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(d, size, size), 0, 0);
     return c;
   };
-  return (textures[name] = { map: texOf(cv(C), true), normalMap: texOf(cv(N)), orm: texOf(cv(R)) });
+  const orm = texOf(cv(R));
+  return (textures[name] = {
+    map: texOf(cv(C), true),
+    normalMap: texOf(cv(N)),
+    orm: packHeight ? orm : twoChannels(orm)
+  });
 }
 export const mixTexel = (o, c, t) => {
   o.r += (c[0] - o.r) * t;

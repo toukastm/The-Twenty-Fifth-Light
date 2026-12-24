@@ -639,6 +639,11 @@ const DESK = (() => {
     S.add(steam.pts);
   }
   const D = {
+    /* the room without the town on the desk, for the rehearsal (engine/warm.js) */
+    premiere() {
+      if (!S) build();
+      return { scene: S, camera: cam, guests: [PINE] };
+    },
     get S() {
       return S;
     },
